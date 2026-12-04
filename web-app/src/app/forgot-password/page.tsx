@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/Branding';
 import OtpCodeInput from '@/components/OtpCodeInput';
+import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 import styles from '../register/register.module.css';
 
 export default function ForgotPasswordPage() {
@@ -34,7 +35,9 @@ export default function ForgotPasswordPage() {
   }
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setLoading(true);
+    event.preventDefault(); setError('');
+    if (!isValidNewPassword(password)) { setError(PASSWORD_RULE_MESSAGE); return; }
+    setLoading(true);
     try {
       await post('/api/auth/password-reset/confirm', { email: email.trim().toLowerCase(), code, new_password: password });
       setStage('done'); setNotice('');
@@ -51,7 +54,7 @@ export default function ForgotPasswordPage() {
     {stage !== 'done' && <form className={styles.form} onSubmit={stage === 'request' ? requestCode : confirm}>
       {stage === 'request' ? <div className={styles.field}><label htmlFor="reset-email">Email</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required /></div> : <>
         <OtpCodeInput id="reset-code" value={code} onChange={setCode} disabled={loading} />
-        <div className={styles.field}><label htmlFor="reset-password">Mật khẩu mới</label><input id="reset-password" type="password" autoComplete="new-password" minLength={6} value={password} onChange={event => setPassword(event.target.value)} required /></div>
+        <div className={styles.field}><label htmlFor="reset-password">Mật khẩu mới</label><input id="reset-password" type="password" autoComplete="new-password" placeholder="Ít nhất 8 ký tự, gồm cả chữ và số" value={password} onChange={event => setPassword(event.target.value)} required /></div>
       </>}
       <button className={styles.submit} type="submit" disabled={loading}>{loading ? 'Đang xử lý...' : stage === 'request' ? 'Gửi mã xác nhận' : 'Đổi mật khẩu'}</button>
       {stage === 'confirm' && <div className={styles.otpActions}><button type="button" className={styles.textButton} disabled={loading} onClick={() => { setStage('request'); setError(''); setNotice(''); }}>Sửa email</button><button type="button" className={styles.textButton} disabled={loading} onClick={() => { void requestCode(); }}>Gửi lại mã</button></div>}

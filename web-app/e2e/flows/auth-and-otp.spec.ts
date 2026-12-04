@@ -66,4 +66,31 @@ test.describe('Flow: Auth & Email OTP registration', () => {
     await expect(page).toHaveURL(/\/login/);
     expect(pageErrors, 'Unexpected uncaught page errors').toEqual([]);
   });
+
+  test('registering with password without digits shows the password rule message without calling the API', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let registerApiCalled = false;
+    await page.route('**/api/auth/register', async (route) => {
+      registerApiCalled = true;
+      await route.abort();
+    });
+
+    await page.goto('/register', { waitUntil: 'networkidle' });
+    await page.locator('#register-name').fill('Student Weak Password');
+    await page.locator('#register-identifier').fill('sv_weak_pw');
+    await page.locator('#register-email').fill('weak-password@example.com');
+    await page.locator('#register-password').fill('abcdefgh');
+    await page.getByRole('button', { name: 'Gửi mã xác nhận' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số' }),
+    ).toBeVisible();
+    expect(registerApiCalled, 'Register API should not be called for invalid password').toBe(false);
+    await expect(page).toHaveURL(/\/register/);
+    expect(pageErrors, 'Unexpected uncaught page errors').toEqual([]);
+  });
 });

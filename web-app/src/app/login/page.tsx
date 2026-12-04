@@ -13,7 +13,7 @@ export default function LoginPage() {
     setError(''); setLoading(true);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
-      const data = await res.json(); if (!res.ok) throw new Error(data.detail || 'Đăng nhập thất bại');
+      const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(typeof data.detail === 'string' && data.detail ? data.detail : 'Đăng nhập thất bại');
       localStorage.setItem('user', JSON.stringify(data));
       const next = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null; const home = data.role === 'ADMIN' ? '/admin' : data.role === 'STUDENT' ? '/student' : '/dashboard'; router.replace(next && (data.role === 'ADMIN' ? next.startsWith('/admin') : data.role === 'STUDENT' ? ['/student', '/shifts', '/notifications'].some((path: string) => next.startsWith(path)) : ['/dashboard', '/shifts', '/candidates', '/notifications'].some((path: string) => next.startsWith(path))) ? next : home);
     } catch (err: unknown) { setError(err instanceof Error ? err.message : 'Đã xảy ra lỗi'); } finally { setLoading(false); }
