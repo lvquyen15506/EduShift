@@ -43,9 +43,7 @@ export async function waitForOtpCode(
         if (afterMs && createdMs && createdMs < afterMs - 2000) {
           continue;
         }
-        const matchesRecipient = (msg.To ?? []).some(
-          (addr) => addr.Address.trim().toLowerCase() === target,
-        );
+        const matchesRecipient = (msg.To ?? []).some((addr) => addr.Address.trim().toLowerCase() === target);
         if (!matchesRecipient) {
           continue;
         }

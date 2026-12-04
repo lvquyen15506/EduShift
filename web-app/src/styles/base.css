@@ -1,0 +1,39 @@
+:root {
+  --ink: #25181d;
+  --muted: #574048;
+  --canvas: #fff8f8;
+  --surface: #fff;
+  --pink: #d23284;
+  --magenta: #b10e6b;
+  --blush: #fbe2e9;
+  --soft: #fff0f3;
+  --green: #006c49;
+  --mint: #6cf8bb;
+  --red: #ba1a1a;
+  --red-soft: #ffdad6;
+  --line: #f1dfe5;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), Inter, Arial, sans-serif;
+}
+button,
+a {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}

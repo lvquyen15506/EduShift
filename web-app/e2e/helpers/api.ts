@@ -25,7 +25,10 @@ export async function adminLogin(): Promise<LoginResponse> {
   return apiLogin(admin.identifier, admin.password);
 }
 
-export async function createUnverifiedEmployerViaApi(prefix: string, password = 'EduShift123!'): Promise<{
+export async function createUnverifiedEmployerViaApi(
+  prefix: string,
+  password = 'EduShift123!',
+): Promise<{
   id: string;
   username: string;
   email: string;
@@ -58,7 +61,10 @@ export async function createUnverifiedEmployerViaApi(prefix: string, password = 
   return { id: created.id, username, email, password, companyName };
 }
 
-export async function createVerifiedEmployerViaApi(prefix: string, password = 'EduShift123!'): Promise<{
+export async function createVerifiedEmployerViaApi(
+  prefix: string,
+  password = 'EduShift123!',
+): Promise<{
   id: string;
   username: string;
   email: string;

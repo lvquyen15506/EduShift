@@ -21,7 +21,8 @@ function allowed(path: string, role: Role) {
   if (path === '/profile' || path.startsWith('/profiles/')) return role === 'STUDENT' || role === 'EMPLOYER';
   if (path.startsWith('/admin')) return role === 'ADMIN';
   if (path.startsWith('/student')) return role === 'STUDENT';
-  if (path.startsWith('/dashboard') || path.startsWith('/candidates') || path.startsWith('/shifts/new')) return role === 'EMPLOYER';
+  if (path.startsWith('/dashboard') || path.startsWith('/candidates') || path.startsWith('/shifts/new'))
+    return role === 'EMPLOYER';
   if (path.startsWith('/checkout')) return role === 'EMPLOYER';
   if (path.startsWith('/student/shifts')) return role === 'STUDENT';
   if (path.startsWith('/shifts')) return role === 'EMPLOYER';
@@ -130,7 +131,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
   if (state?.path !== pathname || state.status !== 'ready') {
-    return <div className="auth-loading"><Spin description="Đang xác thực..." /></div>;
+    return (
+      <div className="auth-loading">
+        <Spin description="Đang xác thực..." />
+      </div>
+    );
   }
   return <>{children}</>;
 }

@@ -7,11 +7,7 @@ import {
 } from '../helpers/api';
 import { loginViaUi, newRoleContext } from '../helpers/auth';
 import { uniquePrefix } from '../helpers/env';
-import {
-  createShiftViaUi,
-  futureDateString,
-  stubExternalGeocoding,
-} from '../helpers/shifts';
+import { createShiftViaUi, futureDateString, stubExternalGeocoding } from '../helpers/shifts';
 
 test.describe('Flow: Employer Free plan quota', () => {
   test('new e2e employer verified by admin creates 5 shifts, 6th is blocked and points to pricing', async ({
