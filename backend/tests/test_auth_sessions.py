@@ -38,7 +38,8 @@ def clean_attempts():
 
 
 def _create_user(role='STUDENT', password='ValidPass123'):
-    from app import main, models
+    from app import models
+    from app.core.security import pwd_context
     from app.database import SessionLocal
 
     marker = uuid.uuid4().hex[:12]
@@ -48,7 +49,7 @@ def _create_user(role='STUDENT', password='ValidPass123'):
         user = models.User(
             username=username,
             email=email,
-            password_hash=main.pwd_context.hash(password),
+            password_hash=pwd_context.hash(password),
             role=role,
         )
         db.add(user)
@@ -76,10 +77,13 @@ def _delete_user(user_id):
 
 
 def test_login_and_register_verify_web_vs_mobile(clean_attempts, monkeypatch, verified_register):
-    from app import main, models
+    from app import models
+    from app.core.config import ALGORITHM, SECRET_KEY
     from app.database import SessionLocal
+    from app.main import app
+    from app.services import otp as otp_service
 
-    client = TestClient(main.app)
+    client = TestClient(app)
     uid, _, email, password = _create_user()
     marker = uuid.uuid4().hex[:10]
     reg_email = f'reg_{marker}@example.com'
@@ -102,7 +106,7 @@ def test_login_and_register_verify_web_vs_mobile(clean_attempts, monkeypatch, ve
 
         raw_cookie_token = web_res.cookies.get('edushift_refresh')
         assert raw_cookie_token
-        claims = jwt.decode(web_body['access_token'], main.SECRET_KEY, algorithms=[main.ALGORITHM])
+        claims = jwt.decode(web_body['access_token'], SECRET_KEY, algorithms=[ALGORITHM])
         assert claims['sub'] == str(uid)
         assert claims['role'] == 'STUDENT'
         assert claims['tv'] == 0
@@ -115,7 +119,7 @@ def test_login_and_register_verify_web_vs_mobile(clean_attempts, monkeypatch, ve
             assert row is not None
 
         # Mobile login returns refresh_token in JSON body and sets no cookie.
-        mobile_client = TestClient(main.app)
+        mobile_client = TestClient(app)
         mob_res = mobile_client.post(
             '/api/auth/login',
             json={'identifier': email, 'password': password, 'client': 'mobile'},
@@ -128,9 +132,7 @@ def test_login_and_register_verify_web_vs_mobile(clean_attempts, monkeypatch, ve
 
         # Production sets Secure on cookie.
         monkeypatch.setenv('APP_ENV', 'production')
-        prod_res = TestClient(main.app).post(
-            '/api/auth/login', json={'identifier': email, 'password': password}
-        )
+        prod_res = TestClient(app).post('/api/auth/login', json={'identifier': email, 'password': password})
         assert prod_res.status_code == 200
         assert 'secure' in prod_res.headers.get('set-cookie', '').lower()
         monkeypatch.delenv('APP_ENV', raising=False)
@@ -138,7 +140,7 @@ def test_login_and_register_verify_web_vs_mobile(clean_attempts, monkeypatch, ve
         # Mobile register/verify returns refresh_token in JSON body without cookie.
         sent = []
         monkeypatch.setattr(
-            main, 'send_otp_email', lambda addr, code, purpose: sent.append((addr, code, purpose))
+            otp_service, 'send_otp_email', lambda addr, code, purpose: sent.append((addr, code, purpose))
         )
         req_reg = mobile_client.post(
             '/api/auth/register',
@@ -172,13 +174,14 @@ def test_login_and_register_verify_web_vs_mobile(clean_attempts, monkeypatch, ve
 
 
 def test_refresh_rotation_grace_and_reuse_revocation(clean_attempts):
-    from app import main, models
+    from app import models
     from app.database import SessionLocal
+    from app.main import app
 
     uid, _, email, password = _create_user()
     try:
-        # Web cookie rotation & reuse after 60s grace window.
-        web_client = TestClient(main.app)
+        # Web logout/rotation & reuse after 60s grace window.
+        web_client = TestClient(app)
         login_res = web_client.post('/api/auth/login', json={'identifier': email, 'password': password})
         assert login_res.status_code == 200
         token_1 = login_res.cookies.get('edushift_refresh')
@@ -194,7 +197,7 @@ def test_refresh_rotation_grace_and_reuse_revocation(clean_attempts):
         assert token_2 and token_2 != token_1
 
         # Parallel tab reuse within 60s grace works and stays in the same family.
-        grace_client = TestClient(main.app)
+        grace_client = TestClient(app)
         grace_client.cookies.set('edushift_refresh', token_1)
         grace_res = grace_client.post('/api/auth/refresh')
         assert grace_res.status_code == 200, grace_res.text
@@ -214,7 +217,7 @@ def test_refresh_rotation_grace_and_reuse_revocation(clean_attempts):
             db.commit()
 
         # Replaying token_1 after grace period fails (401) and revokes the whole family.
-        stale_client = TestClient(main.app)
+        stale_client = TestClient(app)
         stale_client.cookies.set('edushift_refresh', token_1)
         reused = stale_client.post('/api/auth/refresh')
         assert reused.status_code == 401
@@ -228,7 +231,7 @@ def test_refresh_rotation_grace_and_reuse_revocation(clean_attempts):
         assert grace_client.post('/api/auth/refresh').status_code == 401
 
         # Mobile refresh rotation works via JSON body and sets no cookie.
-        mob_client = TestClient(main.app)
+        mob_client = TestClient(app)
         mob_login = mob_client.post(
             '/api/auth/login', json={'identifier': email, 'password': password, 'client': 'mobile'}
         )
@@ -255,12 +258,13 @@ def test_refresh_rotation_grace_and_reuse_revocation(clean_attempts):
 
 
 def test_logout_logout_all_and_password_reset_revocation(clean_attempts, monkeypatch):
-    from app import main
+    from app.main import app
+    from app.services import otp as otp_service
 
     uid, _, email, password = _create_user()
     try:
         # Web logout revokes presented cookie token without requiring access token and returns 204.
-        web_client = TestClient(main.app)
+        web_client = TestClient(app)
         login_web = web_client.post('/api/auth/login', json={'identifier': email, 'password': password})
         assert login_web.status_code == 200
         cookie_tok = login_web.cookies.get('edushift_refresh')
@@ -274,7 +278,7 @@ def test_logout_logout_all_and_password_reset_revocation(clean_attempts, monkeyp
         assert web_client.post('/api/auth/refresh').status_code == 401
 
         # Mobile logout revokes body token.
-        mob_client = TestClient(main.app)
+        mob_client = TestClient(app)
         login_mob = mob_client.post(
             '/api/auth/login', json={'identifier': email, 'password': password, 'client': 'mobile'}
         )
@@ -284,10 +288,10 @@ def test_logout_logout_all_and_password_reset_revocation(clean_attempts, monkeyp
         assert mob_client.post('/api/auth/refresh', json={'refresh_token': mob_refresh}).status_code == 401
 
         # logout-all requires access token and revokes all access + refresh tokens.
-        assert TestClient(main.app).post('/api/auth/logout-all').status_code == 401
+        assert TestClient(app).post('/api/auth/logout-all').status_code == 401
 
-        s1 = TestClient(main.app)
-        s2 = TestClient(main.app)
+        s1 = TestClient(app)
+        s2 = TestClient(app)
         l1 = s1.post('/api/auth/login', json={'identifier': email, 'password': password})
         l2 = s2.post('/api/auth/login', json={'identifier': email, 'password': password, 'client': 'mobile'})
         h1 = {'Authorization': 'Bearer ' + l1.json()['access_token']}
@@ -313,7 +317,7 @@ def test_logout_logout_all_and_password_reset_revocation(clean_attempts, monkeyp
 
         sent = []
         monkeypatch.setattr(
-            main, 'send_otp_email', lambda addr, code, purpose: sent.append((addr, code, purpose))
+            otp_service, 'send_otp_email', lambda addr, code, purpose: sent.append((addr, code, purpose))
         )
         assert s1.post('/api/auth/password-reset/request', json={'email': email}).status_code == 202
         reset_res = s1.post(
@@ -332,8 +336,11 @@ def test_logout_logout_all_and_password_reset_revocation(clean_attempts, monkeyp
 
 
 def test_admin_deactivate_role_change_and_token_claims(clean_attempts):
-    from app import main, models
+    from app import models
+    from app.core.config import ALGORITHM, SECRET_KEY
+    from app.core.security import create_token
     from app.database import SessionLocal
+    from app.main import app
 
     admin_id, _, _, _ = _create_user(role='ADMIN')
     user_id, _, email, password = _create_user(role='STUDENT')
@@ -341,12 +348,12 @@ def test_admin_deactivate_role_change_and_token_claims(clean_attempts):
         with SessionLocal() as db:
             admin = db.query(models.User).filter_by(id=admin_id).one()
             user = db.query(models.User).filter_by(id=user_id).one()
-            admin_headers = {'Authorization': 'Bearer ' + main.create_token(admin)}
+            admin_headers = {'Authorization': 'Bearer ' + create_token(admin)}
 
             # Expired access token -> 401.
-            expired = main.create_token(user, expires_delta=timedelta(seconds=-10))
+            expired = create_token(user, expires_delta=timedelta(seconds=-10))
             assert (
-                TestClient(main.app)
+                TestClient(app)
                 .get('/api/auth/me', headers={'Authorization': 'Bearer ' + expired})
                 .status_code
                 == 401
@@ -356,28 +363,28 @@ def test_admin_deactivate_role_change_and_token_claims(clean_attempts):
             exp = datetime.now(UTC) + timedelta(minutes=10)
             missing_tv = jwt.encode(
                 {'sub': str(user.id), 'role': user.role, 'exp': exp, 'type': 'access'},
-                main.SECRET_KEY,
-                algorithm=main.ALGORITHM,
+                SECRET_KEY,
+                algorithm=ALGORITHM,
             )
             wrong_type = jwt.encode(
                 {'sub': str(user.id), 'role': user.role, 'tv': 0, 'exp': exp, 'type': 'refresh'},
-                main.SECRET_KEY,
-                algorithm=main.ALGORITHM,
+                SECRET_KEY,
+                algorithm=ALGORITHM,
             )
             assert (
-                TestClient(main.app)
+                TestClient(app)
                 .get('/api/auth/me', headers={'Authorization': 'Bearer ' + missing_tv})
                 .status_code
                 == 401
             )
             assert (
-                TestClient(main.app)
+                TestClient(app)
                 .get('/api/auth/me', headers={'Authorization': 'Bearer ' + wrong_type})
                 .status_code
                 == 401
             )
 
-        client = TestClient(main.app)
+        client = TestClient(app)
         login_res = client.post(
             '/api/auth/login', json={'identifier': email, 'password': password, 'client': 'mobile'}
         )

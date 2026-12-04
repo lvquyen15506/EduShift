@@ -8,11 +8,11 @@ import pytest
 @pytest.fixture
 def verified_register(monkeypatch):
     def create(client, body):
-        from app import main
+        from app.services import otp as otp_service
 
         sent = []
         monkeypatch.setattr(
-            main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
+            otp_service, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
         )
         payload = dict(body)
         payload.setdefault('email', (payload.get('username') or uuid.uuid4().hex) + '@example.com')

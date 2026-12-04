@@ -17,7 +17,8 @@ def test_verified_employer_invites_and_decides_applications(verified_register):
 
     from fastapi.testclient import TestClient
 
-    from app.main import app, create_token, pwd_context
+    from app.core.security import create_token, pwd_context
+    from app.main import app
     from app.models import User
 
     client = TestClient(app)

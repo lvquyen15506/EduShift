@@ -1,0 +1,334 @@
+import re
+import uuid
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
+
+from .. import models
+from ..core.deps import get_db, require_role
+from ..core.security import pwd_context, revoke_user_sessions
+from ..schemas.admin import AdminUserCreate, AdminUserUpdate, SystemSettingUpdate, VerificationUpdate
+from ..schemas.notifications import NotificationPolicyUpdate
+from ..services.admin import (
+    DEFAULT_SYSTEM_SETTINGS,
+    admin_user_dict,
+    audit_admin,
+    ensure_admin_remains,
+    setting_dict,
+)
+from ..services.notifications import (
+    build_notification,
+    notification_policy_dict,
+    validate_notification_template,
+)
+from ..services.shifts import shift_dict
+
+router = APIRouter()
+
+
+@router.get('/api/admin/dashboard')
+def admin_dashboard(user: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)):
+    users = db.query(models.User).order_by(models.User.created_at.desc()).limit(8).all()
+    return {
+        'stats': {
+            'users': db.query(models.User).count(),
+            'students': db.query(models.Student).count(),
+            'employers': db.query(models.Employer).count(),
+            'shifts': db.query(models.JobShift).count(),
+            'applications': db.query(models.Application).count(),
+            'unverified_employers': db.query(models.Employer)
+            .filter(models.Employer.is_verified.is_(False))
+            .count(),
+        },
+        'recent_users': [
+            {
+                'id': str(u.id),
+                'name': u.student_profile.full_name
+                if u.student_profile
+                else u.employer_profile.company_name
+                if u.employer_profile
+                else u.username or u.email,
+                'email': u.email,
+                'role': u.role,
+                'created_at': u.created_at.isoformat(),
+            }
+            for u in users
+        ],
+    }
+
+
+@router.get('/api/admin/settings')
+def admin_settings(actor: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)):
+    rows = {row.key: row for row in db.query(models.SystemSetting).all()}
+    result = []
+    for key, (value, group_name, is_public) in DEFAULT_SYSTEM_SETTINGS.items():
+        result.append(
+            setting_dict(rows[key])
+            if key in rows
+            else {
+                'key': key,
+                'value': value,
+                'group_name': group_name,
+                'is_public': is_public,
+                'updated_at': None,
+            }
+        )
+    result.extend(setting_dict(row) for key, row in rows.items() if key not in DEFAULT_SYSTEM_SETTINGS)
+    return result
+
+
+@router.put('/api/admin/settings/{key}')
+def update_system_setting(
+    key: str,
+    req: SystemSettingUpdate,
+    actor: models.User = Depends(require_role('ADMIN')),
+    db: Session = Depends(get_db),
+):
+    if key not in DEFAULT_SYSTEM_SETTINGS:
+        raise HTTPException(404, 'Không tìm thấy cấu hình')
+    if key == 'brand_logo_url' and req.value:
+        if req.value.startswith('data:') and not re.fullmatch(
+            r'data:image/(jpeg|png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+', req.value
+        ):
+            raise HTTPException(422, 'Logo phải là ảnh PNG, JPG, WEBP hoặc SVG hợp lệ')
+        if len(req.value) > 1_400_000:
+            raise HTTPException(413, 'Logo không được vượt quá 1 MB')
+    _, group_name, is_public = DEFAULT_SYSTEM_SETTINGS[key]
+    row = db.query(models.SystemSetting).filter_by(key=key).with_for_update().first()
+    if row is None:
+        row = models.SystemSetting(key=key, value=req.value, group_name=group_name, is_public=is_public)
+        db.add(row)
+    else:
+        row.value = req.value
+    audit_admin(db, actor.id, 'SYSTEM_SETTING_UPDATE', key, {'value': req.value})
+    db.commit()
+    db.refresh(row)
+    return setting_dict(row)
+
+
+@router.get('/api/admin/users')
+def admin_users(
+    q: str | None = None,
+    role: str | None = None,
+    user: models.User = Depends(require_role('ADMIN')),
+    db: Session = Depends(get_db),
+):
+    query = db.query(models.User)
+    if q:
+        term = '%' + q.strip()[:100] + '%'
+        query = query.filter(or_(models.User.username.ilike(term), models.User.email.ilike(term)))
+    if role:
+        if role not in {'ADMIN', 'STUDENT', 'EMPLOYER'}:
+            raise HTTPException(422, 'Vai trò không hợp lệ')
+        query = query.filter(models.User.role == role)
+    return [admin_user_dict(u) for u in query.order_by(models.User.created_at.desc()).limit(500).all()]
+
+
+@router.post('/api/admin/users', status_code=201)
+def admin_create_user(
+    req: AdminUserCreate, actor: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)
+):
+    u = models.User(
+        username=req.username,
+        email=str(req.email).lower(),
+        password_hash=pwd_context.hash(req.password),
+        role=req.role,
+    )
+    try:
+        db.add(u)
+        db.flush()
+        if req.role == 'STUDENT':
+            db.add(models.Student(user_id=u.id, full_name=req.name))
+        elif req.role == 'EMPLOYER':
+            db.add(models.Employer(user_id=u.id, company_name=req.name, is_verified=False))
+        audit_admin(db, actor.id, 'USER_CREATE', u.id, {'role': req.role})
+        db.commit()
+        db.refresh(u)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, 'Username hoặc email đã tồn tại') from exc
+    return admin_user_dict(u)
+
+
+@router.get('/api/admin/users/{target_id}')
+def admin_get_user(
+    target_id: uuid.UUID, actor: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)
+):
+    u = db.query(models.User).filter_by(id=target_id).first()
+    if not u:
+        raise HTTPException(404, 'Không tìm thấy tài khoản')
+    return admin_user_dict(u)
+
+
+@router.patch('/api/admin/users/{target_id}')
+def admin_update_user(
+    target_id: uuid.UUID,
+    req: AdminUserUpdate,
+    actor: models.User = Depends(require_role('ADMIN')),
+    db: Session = Depends(get_db),
+):
+    u = db.query(models.User).filter_by(id=target_id).with_for_update().first()
+    if not u:
+        raise HTTPException(404, 'Không tìm thấy tài khoản')
+    if u.deleted_at is not None:
+        raise HTTPException(409, 'Tài khoản đã xóa mềm')
+    changes = req.model_dump(exclude_unset=True)
+    role_changed = 'role' in changes and changes['role'] != u.role
+    if role_changed:
+        if u.role == 'ADMIN':
+            ensure_admin_remains(db, u)
+        if u.student_profile and (u.student_profile.applications or u.student_profile.schedules):
+            raise HTTPException(409, 'Tài khoản có lịch sử, không thể đổi vai trò')
+        if u.employer_profile and (
+            u.employer_profile.shifts or db.query(models.EmployerPayment).filter_by(employer_id=u.id).first()
+        ):
+            raise HTTPException(409, 'Tài khoản có lịch sử, không thể đổi vai trò')
+        if u.student_profile:
+            db.delete(u.student_profile)
+        if u.employer_profile:
+            db.delete(u.employer_profile)
+        db.flush()
+        u.role = changes['role']
+        if u.role == 'STUDENT':
+            db.add(models.Student(user_id=u.id, full_name=changes.get('name') or u.username))
+        elif u.role == 'EMPLOYER':
+            db.add(models.Employer(user_id=u.id, company_name=changes.get('name') or u.username))
+    if changes.get('is_active') is False and u.is_active:
+        if u.id == actor.id:
+            raise HTTPException(409, 'Không thể tự vô hiệu hóa tài khoản')
+        if u.role == 'ADMIN':
+            ensure_admin_remains(db, u)
+    for field in ('username', 'email', 'is_active'):
+        if field in changes:
+            if changes[field] is None:
+                raise HTTPException(422, 'Không thể đặt giá trị rỗng')
+            setattr(u, field, str(changes[field]).lower() if field == 'email' else changes[field])
+    if changes.get('name') and not role_changed:
+        if u.student_profile:
+            u.student_profile.full_name = changes['name']
+        elif u.employer_profile:
+            u.employer_profile.company_name = changes['name']
+    if role_changed or changes.get('is_active') is False:
+        revoke_user_sessions(db, u)
+    audit_admin(db, actor.id, 'USER_UPDATE', u.id, {k: v for k, v in changes.items() if k != 'password'})
+    try:
+        db.commit()
+        db.refresh(u)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, 'Username hoặc email đã tồn tại') from exc
+    return admin_user_dict(u)
+
+
+@router.delete('/api/admin/users/{target_id}')
+def admin_delete_user(
+    target_id: uuid.UUID, actor: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)
+):
+    u = db.query(models.User).filter_by(id=target_id).with_for_update().first()
+    if not u:
+        raise HTTPException(404, 'Không tìm thấy tài khoản')
+    if u.id == actor.id:
+        raise HTTPException(409, 'Không thể tự xóa tài khoản')
+    if u.role == 'ADMIN' and u.is_active and u.deleted_at is None:
+        ensure_admin_remains(db, u)
+    u.deleted_at = datetime.utcnow()
+    u.is_active = False
+    revoke_user_sessions(db, u)
+    audit_admin(db, actor.id, 'USER_SOFT_DELETE', u.id, {})
+    db.commit()
+    return {'id': str(u.id), 'deleted_at': u.deleted_at}
+
+
+@router.get('/api/admin/notification-policies')
+def admin_notification_policies(
+    actor: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)
+):
+    return [
+        notification_policy_dict(p)
+        for p in db.query(models.NotificationPolicy).order_by(models.NotificationPolicy.kind).all()
+    ]
+
+
+@router.patch('/api/admin/notification-policies/{kind}')
+def update_notification_policy(
+    kind: str,
+    req: NotificationPolicyUpdate,
+    actor: models.User = Depends(require_role('ADMIN')),
+    db: Session = Depends(get_db),
+):
+    policy = db.query(models.NotificationPolicy).filter_by(kind=kind).with_for_update().first()
+    if not policy:
+        raise HTTPException(404, 'Không tìm thấy loại thông báo')
+    changes = req.model_dump(exclude_unset=True)
+    for key, value in changes.items():
+        if value is None:
+            raise HTTPException(422, 'Giá trị rỗng không hợp lệ')
+        if key.endswith('_template'):
+            validate_notification_template(value)
+        setattr(policy, key, value)
+    policy.version += 1
+    policy.updated_at = datetime.utcnow()
+    audit_admin(
+        db,
+        actor.id,
+        'NOTIFICATION_POLICY_UPDATE',
+        actor.id,
+        {'kind': kind, 'version': policy.version, 'changes': changes},
+    )
+    db.commit()
+    db.refresh(policy)
+    return notification_policy_dict(policy)
+
+
+@router.get('/api/admin/notification-policies/{kind}/preview')
+def preview_notification_policy(
+    kind: str, actor: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)
+):
+    policy = db.query(models.NotificationPolicy).filter_by(kind=kind).first()
+    if not policy:
+        raise HTTPException(404, 'Không tìm thấy loại thông báo')
+    title, body = 'EduShift có cập nhật', 'Mở ứng dụng để xem thông báo.'
+    return {
+        'title': policy.title_template.replace('{title}', title).replace('{body}', body),
+        'body': policy.body_template.replace('{title}', title).replace('{body}', body),
+    }
+
+
+@router.get('/api/admin/shifts')
+def admin_shifts(user: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)):
+    shifts = (
+        db.query(models.JobShift)
+        .options(joinedload(models.JobShift.applications))
+        .order_by(models.JobShift.created_at.desc())
+        .all()
+    )
+    return [{**shift_dict(s), 'company_name': s.employer.company_name} for s in shifts]
+
+
+@router.patch('/api/admin/employers/{employer_id}/verify')
+def verify_employer(
+    employer_id: uuid.UUID,
+    req: VerificationUpdate,
+    user: models.User = Depends(require_role('ADMIN')),
+    db: Session = Depends(get_db),
+):
+    employer = db.query(models.Employer).filter(models.Employer.user_id == employer_id).first()
+    if not employer:
+        raise HTTPException(404, 'Không tìm thấy doanh nghiệp')
+    employer.is_verified = req.is_verified
+    db.add(
+        build_notification(
+            db,
+            user_id=employer_id,
+            title='Trạng thái xác minh doanh nghiệp',
+            body='Doanh nghiệp đã được xác minh.'
+            if req.is_verified
+            else 'Trạng thái xác minh doanh nghiệp đã bị thu hồi.',
+            kind='VERIFICATION',
+        )
+    )
+    db.commit()
+    return {'id': str(employer_id), 'is_verified': employer.is_verified}

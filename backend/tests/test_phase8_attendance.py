@@ -17,7 +17,8 @@ def test_attendance_reviews_and_private_location(verified_register):
 
     from fastapi.testclient import TestClient
 
-    from app.main import app, create_token, pwd_context
+    from app.core.security import create_token, pwd_context
+    from app.main import app
     from app.models import JobShift, Student, User
 
     client = TestClient(app)

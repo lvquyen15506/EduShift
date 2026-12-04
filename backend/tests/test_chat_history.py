@@ -8,10 +8,11 @@ from app.models import Employer, User
 def test_chat_advice_history_is_private_and_can_be_cleared(verified_register, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from app import main
+    from app.main import app
+    from app.services import chat as chat_service
 
-    monkeypatch.setattr(main, '_gemini_chat', lambda *args: None)
-    client = TestClient(main.app)
+    monkeypatch.setattr(chat_service, '_gemini_chat', lambda *args: None)
+    client = TestClient(app)
     marker = uuid.uuid4().hex[:10]
     student = verified_register(
         client,

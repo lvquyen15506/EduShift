@@ -17,12 +17,14 @@ def test_registration_otp_attempts_expiry_and_reuse(monkeypatch):
 
     from fastapi.testclient import TestClient
 
-    from app import main, models
+    from app import models
+    from app.main import app
+    from app.services import otp as otp_service
 
-    client = TestClient(main.app)
+    client = TestClient(app)
     sent = []
     monkeypatch.setattr(
-        main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
+        otp_service, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
     )
     marker = uuid.uuid4().hex
     email = marker + '@example.com'
@@ -91,9 +93,11 @@ def test_password_reset_requires_code_and_changes_password(monkeypatch, verified
 
     from fastapi.testclient import TestClient
 
-    from app import main, models
+    from app import models
+    from app.main import app
+    from app.services import otp as otp_service
 
-    client = TestClient(main.app)
+    client = TestClient(app)
     marker = uuid.uuid4().hex
     email = marker + '@example.com'
     body = {
@@ -106,7 +110,7 @@ def test_password_reset_requires_code_and_changes_password(monkeypatch, verified
     assert verified_register(client, body).status_code == 201
     sent = []
     monkeypatch.setattr(
-        main, 'send_otp_email', lambda address, code, purpose: sent.append((address, code, purpose))
+        otp_service, 'send_otp_email', lambda address, code, purpose: sent.append((address, code, purpose))
     )
     try:
         assert (
