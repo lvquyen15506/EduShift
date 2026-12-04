@@ -3,8 +3,8 @@
 from datetime import datetime, timedelta
 
 from app import models
+from app.core.security import pwd_context
 from app.database import Base, SessionLocal, engine
-from app.main import pwd_context
 
 
 def get_or_create_user(db, username, email, password, role):

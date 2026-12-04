@@ -2,8 +2,9 @@ import uuid
 
 from fastapi.testclient import TestClient
 
+from app.core.security import create_token
 from app.database import SessionLocal
-from app.main import app, create_token
+from app.main import app
 from app.models import AdminAudit, User
 
 

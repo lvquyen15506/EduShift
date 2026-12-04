@@ -18,7 +18,8 @@ def test_privacy_and_permission_boundaries(verified_register):
 
     from fastapi.testclient import TestClient
 
-    from app.main import app, create_token, pwd_context
+    from app.core.security import create_token, pwd_context
+    from app.main import app
     from app.models import AdminAudit, Employer, Notification, User
 
     client = TestClient(app)

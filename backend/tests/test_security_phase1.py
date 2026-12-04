@@ -36,7 +36,7 @@ def clear_login_attempts():
 
 
 def test_production_config_validation():
-    from app.main import validate_runtime_config
+    from app.core.config import validate_runtime_config
 
     good_secret = 'x' * 32
     good_cors = 'https://edushift.site, https://www.edushift.site'
@@ -72,10 +72,12 @@ def test_production_config_validation():
 
 
 def test_login_lockout_and_success_reset(clear_login_attempts):
-    from app import main, models
+    from app import models
+    from app.core.security import pwd_context
     from app.database import SessionLocal
+    from app.main import app
 
-    client = TestClient(main.app)
+    client = TestClient(app)
     marker = uuid.uuid4().hex[:12]
     username = f'lock_{marker}'
     email = f'{username}@example.com'
@@ -85,7 +87,7 @@ def test_login_lockout_and_success_reset(clear_login_attempts):
         user = models.User(
             username=username,
             email=email,
-            password_hash=main.pwd_context.hash(password),
+            password_hash=pwd_context.hash(password),
             role='STUDENT',
         )
         db.add(user)
@@ -118,10 +120,11 @@ def test_login_lockout_and_success_reset(clear_login_attempts):
 
 
 def test_login_ip_limit_proxy_headers_and_purge(clear_login_attempts, monkeypatch):
-    from app import main, models
+    from app import models
     from app.database import SessionLocal
+    from app.main import app
 
-    client = TestClient(main.app)
+    client = TestClient(app)
     marker = uuid.uuid4().hex[:10]
 
     # Seed an old row (>1 day) to verify opportunistic purge.
@@ -179,11 +182,14 @@ def test_login_ip_limit_proxy_headers_and_purge(clear_login_attempts, monkeypatc
 
 
 def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts, monkeypatch):
-    from app import main, models
+    from app import models
+    from app.core.security import pwd_context
     from app.database import SessionLocal
+    from app.main import app
+    from app.services import otp as otp_service
 
-    client = TestClient(main.app)
-    monkeypatch.setattr(main, 'send_otp_email', lambda *args, **kwargs: None)
+    client = TestClient(app)
+    monkeypatch.setattr(otp_service, 'send_otp_email', lambda *args, **kwargs: None)
     marker = uuid.uuid4().hex[:10]
     existing_email = f'reset_exist_{marker}@example.com'
     missing_email = f'reset_missing_{marker}@example.com'
@@ -192,7 +198,7 @@ def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts,
         user = models.User(
             username=f'rst_{marker}',
             email=existing_email,
-            password_hash=main.pwd_context.hash('ValidPass123'),
+            password_hash=pwd_context.hash('ValidPass123'),
             role='STUDENT',
         )
         db.add(user)
@@ -234,13 +240,16 @@ def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts,
 
 
 def test_password_policy_on_new_passwords_and_legacy_login(clear_login_attempts, monkeypatch):
-    from app import main, models
+    from app import models
+    from app.core.security import create_token, pwd_context
     from app.database import SessionLocal
+    from app.main import app
+    from app.services import otp as otp_service
 
-    client = TestClient(main.app)
+    client = TestClient(app)
     sent = []
     monkeypatch.setattr(
-        main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
+        otp_service, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
     )
     marker = uuid.uuid4().hex[:10]
     expected_err = 'Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số'
@@ -320,20 +329,20 @@ def test_password_policy_on_new_passwords_and_legacy_login(clear_login_attempts,
         admin = models.User(
             username=f'adm_{marker}',
             email=f'adm_{marker}@example.com',
-            password_hash=main.pwd_context.hash('AdminPass123'),
+            password_hash=pwd_context.hash('AdminPass123'),
             role='ADMIN',
         )
         legacy_user = models.User(
             username=f'legacy_{marker}',
             email=f'legacy_{marker}@example.com',
-            password_hash=main.pwd_context.hash('123456'),
+            password_hash=pwd_context.hash('123456'),
             role='STUDENT',
         )
         db.add_all([admin, legacy_user])
         db.commit()
         admin_id = admin.id
         legacy_id = legacy_user.id
-        admin_headers = {'Authorization': 'Bearer ' + main.create_token(admin)}
+        admin_headers = {'Authorization': 'Bearer ' + create_token(admin)}
 
     created_admin_target_id = None
     try:

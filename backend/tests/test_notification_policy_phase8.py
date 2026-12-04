@@ -3,11 +3,13 @@ from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 
+from app.core.security import create_token
 from app.database import SessionLocal
 from app.email_delivery import EmailDeliveryError
-from app.main import app, build_notification, create_token
+from app.main import app
 from app.models import AdminAudit, NotificationPolicy, PushToken, User
 from app.push_worker import deliver_email_once, deliver_once
+from app.services.notifications import build_notification
 
 
 def test_notification_version_channels_and_email_retry(monkeypatch):

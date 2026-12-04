@@ -4,8 +4,8 @@ import json
 import sys
 
 from app import models
+from app.core.security import pwd_context
 from app.database import Base, SessionLocal, engine
-from app.main import pwd_context
 
 
 def import_json(path):

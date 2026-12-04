@@ -20,7 +20,7 @@ Base URL: `http://localhost:8000` · OpenAPI: `/docs` · ReDoc: `/redoc`.
 
 Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
 
-## Danh sách Endpoints (78 routes trong `backend/app/main.py`)
+## Danh sách Endpoints (78 routes trong `backend/app/routers/`)
 
 ### Hệ thống, Xác thực & Hồ sơ
 
