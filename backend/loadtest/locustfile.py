@@ -7,8 +7,8 @@ Exercises:
 """
 
 import os
-from locust import HttpUser, between, task
 
+from locust import HttpUser, between, task
 
 STUDENT_IDENTIFIER = os.getenv('EDUSHIFT_STUDENT_IDENTIFIER', 'sv001')
 STUDENT_PASSWORD = os.getenv('EDUSHIFT_STUDENT_PASSWORD', 'EduShift123!')

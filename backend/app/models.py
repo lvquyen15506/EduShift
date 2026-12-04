@@ -1,9 +1,23 @@
-from datetime import datetime
 import uuid
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
+
 from .database import Base
+
 
 class User(Base):
     __tablename__ = 'users'
@@ -17,8 +31,12 @@ class User(Base):
     token_version = Column(Integer, nullable=False, default=0, server_default='0')
     avatar_data = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    student_profile = relationship('Student', back_populates='user', uselist=False, cascade='all, delete-orphan')
-    employer_profile = relationship('Employer', back_populates='user', uselist=False, cascade='all, delete-orphan')
+    student_profile = relationship(
+        'Student', back_populates='user', uselist=False, cascade='all, delete-orphan'
+    )
+    employer_profile = relationship(
+        'Employer', back_populates='user', uselist=False, cascade='all, delete-orphan'
+    )
     notifications = relationship('Notification', back_populates='user', cascade='all, delete-orphan')
     chat_messages = relationship('ChatMessage', back_populates='user', cascade='all, delete-orphan')
     refresh_tokens = relationship('RefreshToken', back_populates='user', cascade='all, delete-orphan')
@@ -27,11 +45,14 @@ class User(Base):
 class ChatMessage(Base):
     __tablename__ = 'chat_messages'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = Column(
+        UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True
+    )
     role = Column(String(20), nullable=False)
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     user = relationship('User', back_populates='chat_messages')
+
 
 class Student(Base):
     __tablename__ = 'students'
@@ -48,6 +69,7 @@ class Student(Base):
     schedules = relationship('Schedule', back_populates='student', cascade='all, delete-orphan')
     applications = relationship('Application', back_populates='student', cascade='all, delete-orphan')
 
+
 class Employer(Base):
     __tablename__ = 'employers'
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
@@ -59,12 +81,16 @@ class Employer(Base):
     user = relationship('User', back_populates='employer_profile')
     shifts = relationship('JobShift', back_populates='employer', cascade='all, delete-orphan')
 
+
 class EmployerFollow(Base):
     __tablename__ = 'employer_follows'
-    student_id = Column(UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), primary_key=True)
-    employer_id = Column(UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), primary_key=True)
+    student_id = Column(
+        UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), primary_key=True
+    )
+    employer_id = Column(
+        UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), primary_key=True
+    )
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-
 
 
 class EmployerPlan(Base):
@@ -79,9 +105,12 @@ class EmployerPlan(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
+
 class EmployerSubscription(Base):
     __tablename__ = 'employer_subscriptions'
-    employer_id = Column(UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), primary_key=True)
+    employer_id = Column(
+        UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), primary_key=True
+    )
     plan_id = Column(UUID(as_uuid=True), ForeignKey('employer_plans.id'), nullable=False)
     posts_used = Column(Integer, nullable=False, default=0)
     free_posts_used = Column(Integer, nullable=False, default=0)
@@ -93,10 +122,13 @@ class EmployerSubscription(Base):
     plan = relationship('EmployerPlan')
     employer = relationship('Employer')
 
+
 class EmployerPayment(Base):
     __tablename__ = 'employer_payments'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    employer_id = Column(UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False)
+    employer_id = Column(
+        UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False
+    )
     plan_id = Column(UUID(as_uuid=True), ForeignKey('employer_plans.id'), nullable=False)
     amount = Column(Integer, nullable=False)
     post_limit = Column(Integer, nullable=True)
@@ -107,6 +139,7 @@ class EmployerPayment(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     confirmed_at = Column(DateTime, nullable=True)
 
+
 class AdminAudit(Base):
     __tablename__ = 'admin_audit'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -116,6 +149,7 @@ class AdminAudit(Base):
     detail = Column(Text, nullable=False, default='')
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
+
 class SystemSetting(Base):
     __tablename__ = 'system_settings'
     key = Column(String(120), primary_key=True)
@@ -124,23 +158,31 @@ class SystemSetting(Base):
     is_public = Column(Boolean, nullable=False, default=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
+
 class Schedule(Base):
     __tablename__ = 'schedules'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    student_id = Column(UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False)
+    student_id = Column(
+        UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False
+    )
     start_time = Column(DateTime, nullable=False)
     end_time = Column(DateTime, nullable=False)
     title = Column(String(200))
     type = Column(String(20), nullable=False, default='STUDY')
     source = Column(String(20), nullable=False, default='MANUAL')
-    application_id = Column(UUID(as_uuid=True), ForeignKey('applications.id', ondelete='CASCADE'), unique=True, nullable=True)
+    application_id = Column(
+        UUID(as_uuid=True), ForeignKey('applications.id', ondelete='CASCADE'), unique=True, nullable=True
+    )
     student = relationship('Student', back_populates='schedules')
     application = relationship('Application')
+
 
 class JobShift(Base):
     __tablename__ = 'shifts'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    employer_id = Column(UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False)
+    employer_id = Column(
+        UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False
+    )
     title = Column(String(200), nullable=False)
     description = Column(Text)
     location = Column(String(300), nullable=False)
@@ -156,11 +198,14 @@ class JobShift(Base):
     employer = relationship('Employer', back_populates='shifts')
     applications = relationship('Application', back_populates='shift', cascade='all, delete-orphan')
 
+
 class Application(Base):
     __tablename__ = 'applications'
     __table_args__ = (UniqueConstraint('student_id', 'shift_id', name='uq_application_student_shift'),)
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    student_id = Column(UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False)
+    student_id = Column(
+        UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False
+    )
     shift_id = Column(UUID(as_uuid=True), ForeignKey('shifts.id', ondelete='CASCADE'), nullable=False)
     match_score = Column(Float, default=0)
     match_reasons = Column(Text, default='')
@@ -175,15 +220,19 @@ class Application(Base):
     student = relationship('Student', back_populates='applications')
     shift = relationship('JobShift', back_populates='applications')
 
+
 class Review(Base):
     __tablename__ = 'reviews'
     __table_args__ = (UniqueConstraint('application_id', 'reviewer_role', name='uq_review_application_role'),)
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    application_id = Column(UUID(as_uuid=True), ForeignKey('applications.id', ondelete='CASCADE'), nullable=False)
+    application_id = Column(
+        UUID(as_uuid=True), ForeignKey('applications.id', ondelete='CASCADE'), nullable=False
+    )
     reviewer_role = Column(String(20), nullable=False)
     rating = Column(Integer, nullable=False)
     comment = Column(Text, default='')
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
 
 class Notification(Base):
     __tablename__ = 'notifications'
@@ -207,6 +256,7 @@ class Notification(Base):
     push_sent_at = Column(DateTime, nullable=True)
     user = relationship('User', back_populates='notifications')
 
+
 class NotificationPolicy(Base):
     __tablename__ = 'notification_policies'
     kind = Column(String(30), primary_key=True)
@@ -218,12 +268,14 @@ class NotificationPolicy(Base):
     version = Column(Integer, nullable=False, default=1)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
+
 class PushToken(Base):
     __tablename__ = 'push_tokens'
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     token = Column(String(250), unique=True, nullable=False)
     platform = Column(String(20), nullable=False)
     registered_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
 
 class EmailOtp(Base):
     __tablename__ = 'email_otps'
@@ -256,7 +308,9 @@ class LoginAttempt(Base):
 class RefreshToken(Base):
     __tablename__ = 'refresh_tokens'
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id = Column(
+        UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True
+    )
     token_hash = Column(String(64), unique=True, nullable=False)
     family_id = Column(UUID(as_uuid=True), nullable=False, index=True)
     expires_at = Column(DateTime, nullable=False)

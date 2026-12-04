@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 110
+target-version = 'py311'
+exclude = ['venv', '__pycache__']
+
+[tool.ruff.lint]
+select = ['E', 'F', 'W', 'I', 'B', 'UP']
+ignore = [
+    # FastAPI uses Depends(), Query(), Body(), and Header() as parameter defaults.
+    'B008',
+    # Keep long DDL/SQL strings, HTML templates, and Vietnamese copy readable without forced wrapping.
+    'E501',
+]
+
+[tool.ruff.format]
+quote-style = 'single'

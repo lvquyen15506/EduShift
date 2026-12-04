@@ -11,7 +11,9 @@ def verified_register(monkeypatch):
         from app import main
 
         sent = []
-        monkeypatch.setattr(main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose)))
+        monkeypatch.setattr(
+            main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
+        )
         payload = dict(body)
         payload.setdefault('email', (payload.get('username') or uuid.uuid4().hex) + '@example.com')
         requested = client.post('/api/auth/register', json=payload)

@@ -1,15 +1,16 @@
 """Phase 1 security hardening tests: fail-fast config, brute-force protection, and password policy."""
 
-from datetime import datetime, timedelta
 import uuid
+from datetime import datetime, timedelta
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 
 def _require_db():
     try:
         from app.database import engine
+
         with engine.connect() as connection:
             connection.exec_driver_sql('SELECT 1')
     except Exception as exc:
@@ -19,8 +20,8 @@ def _require_db():
 @pytest.fixture
 def clear_login_attempts():
     _require_db()
-    from app.database import SessionLocal
     from app import models
+    from app.database import SessionLocal
 
     def _clear():
         with SessionLocal() as db:
@@ -71,8 +72,8 @@ def test_production_config_validation():
 
 
 def test_login_lockout_and_success_reset(clear_login_attempts):
-    from app.database import SessionLocal
     from app import main, models
+    from app.database import SessionLocal
 
     client = TestClient(main.app)
     marker = uuid.uuid4().hex[:12]
@@ -117,32 +118,38 @@ def test_login_lockout_and_success_reset(clear_login_attempts):
 
 
 def test_login_ip_limit_proxy_headers_and_purge(clear_login_attempts, monkeypatch):
-    from app.database import SessionLocal
     from app import main, models
+    from app.database import SessionLocal
 
     client = TestClient(main.app)
     marker = uuid.uuid4().hex[:10]
 
     # Seed an old row (>1 day) to verify opportunistic purge.
     with SessionLocal() as db:
-        db.add(models.LoginAttempt(
-            identifier_key=f'stale_{marker}',
-            ip='198.51.100.1',
-            action='login',
-            success=False,
-            created_at=datetime.utcnow() - timedelta(days=2),
-        ))
+        db.add(
+            models.LoginAttempt(
+                identifier_key=f'stale_{marker}',
+                ip='198.51.100.1',
+                action='login',
+                success=False,
+                created_at=datetime.utcnow() - timedelta(days=2),
+            )
+        )
         db.commit()
 
     # 30 failed attempts across unique identifiers from the same IP block the 31st.
     for i in range(30):
-        res = client.post('/api/auth/login', json={'identifier': f'ip_{marker}_{i}@example.com', 'password': 'bad'})
+        res = client.post(
+            '/api/auth/login', json={'identifier': f'ip_{marker}_{i}@example.com', 'password': 'bad'}
+        )
         assert res.status_code == 401
 
     with SessionLocal() as db:
         assert db.query(models.LoginAttempt).filter_by(identifier_key=f'stale_{marker}').count() == 0
 
-    blocked = client.post('/api/auth/login', json={'identifier': f'fresh_{marker}@example.com', 'password': 'bad'})
+    blocked = client.post(
+        '/api/auth/login', json={'identifier': f'fresh_{marker}@example.com', 'password': 'bad'}
+    )
     assert blocked.status_code == 429
 
     # Without TRUST_PROXY_HEADERS=true, X-Forwarded-For is ignored so client still maps to testclient (blocked).
@@ -172,8 +179,8 @@ def test_login_ip_limit_proxy_headers_and_purge(clear_login_attempts, monkeypatc
 
 
 def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts, monkeypatch):
-    from app.database import SessionLocal
     from app import main, models
+    from app.database import SessionLocal
 
     client = TestClient(main.app)
     monkeypatch.setattr(main, 'send_otp_email', lambda *args, **kwargs: None)
@@ -209,9 +216,13 @@ def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts,
 
         # OTP verify IP limit blocks after 30 failed verification attempts from the same IP.
         for i in range(30):
-            res = client.post('/api/auth/register/verify', json={'email': f'otp_{marker}_{i}@example.com', 'code': '000000'})
+            res = client.post(
+                '/api/auth/register/verify', json={'email': f'otp_{marker}_{i}@example.com', 'code': '000000'}
+            )
             assert res.status_code == 400
-        otp_ip_blocked = client.post('/api/auth/register/verify', json={'email': f'otp_{marker}_31@example.com', 'code': '000000'})
+        otp_ip_blocked = client.post(
+            '/api/auth/register/verify', json={'email': f'otp_{marker}_31@example.com', 'code': '000000'}
+        )
         assert otp_ip_blocked.status_code == 429
     finally:
         with SessionLocal() as db:
@@ -223,66 +234,86 @@ def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts,
 
 
 def test_password_policy_on_new_passwords_and_legacy_login(clear_login_attempts, monkeypatch):
-    from app.database import SessionLocal
     from app import main, models
+    from app.database import SessionLocal
 
     client = TestClient(main.app)
     sent = []
-    monkeypatch.setattr(main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose)))
+    monkeypatch.setattr(
+        main, 'send_otp_email', lambda email, code, purpose: sent.append((email, code, purpose))
+    )
     marker = uuid.uuid4().hex[:10]
     expected_err = 'Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số'
 
     # Register rejects weak passwords with 422 and custom message.
     for weak in ('abcdefgh', '12345678', 'abc1'):
-        res = client.post('/api/auth/register', json={
-            'role': 'STUDENT',
-            'username': f'pw_{marker}',
-            'full_name': 'Weak User',
-            'email': f'pw_{marker}@example.com',
-            'password': weak,
-        })
+        res = client.post(
+            '/api/auth/register',
+            json={
+                'role': 'STUDENT',
+                'username': f'pw_{marker}',
+                'full_name': 'Weak User',
+                'email': f'pw_{marker}@example.com',
+                'password': weak,
+            },
+        )
         assert res.status_code == 422, f'{weak}: {res.text}'
         assert expected_err in res.text
 
     # Register accepts valid passwords ('abc12345' and seed password 'EduShift123!').
     email_ok = f'pw_ok_{marker}@example.com'
-    res_ok = client.post('/api/auth/register', json={
-        'role': 'STUDENT',
-        'username': f'pw_ok_{marker}',
-        'full_name': 'Valid User',
-        'email': email_ok,
-        'password': 'abc12345',
-    })
+    res_ok = client.post(
+        '/api/auth/register',
+        json={
+            'role': 'STUDENT',
+            'username': f'pw_ok_{marker}',
+            'full_name': 'Valid User',
+            'email': email_ok,
+            'password': 'abc12345',
+        },
+    )
     assert res_ok.status_code == 202, res_ok.text
     verify = client.post('/api/auth/register/verify', json={'email': email_ok, 'code': sent[-1][1]})
     assert verify.status_code == 201, verify.text
 
     # Seed password format remains valid for registration too.
     email_seed = f'pw_seed_{marker}@example.com'
-    res_seed = client.post('/api/auth/register', json={
-        'role': 'EMPLOYER',
-        'company_name': f'Seed Co {marker}',
-        'email': email_seed,
-        'password': 'EduShift123!',
-    })
+    res_seed = client.post(
+        '/api/auth/register',
+        json={
+            'role': 'EMPLOYER',
+            'company_name': f'Seed Co {marker}',
+            'email': email_seed,
+            'password': 'EduShift123!',
+        },
+    )
     assert res_seed.status_code == 202, res_seed.text
 
     # Password reset confirm enforces new password policy.
     assert client.post('/api/auth/password-reset/request', json={'email': email_ok}).status_code == 202
     reset_code = sent[-1][1]
     for weak in ('abcdefgh', '12345678', 'abc1'):
-        res_reset = client.post('/api/auth/password-reset/confirm', json={
-            'email': email_ok,
-            'code': reset_code,
-            'new_password': weak,
-        })
+        res_reset = client.post(
+            '/api/auth/password-reset/confirm',
+            json={
+                'email': email_ok,
+                'code': reset_code,
+                'new_password': weak,
+            },
+        )
         assert res_reset.status_code == 422
         assert expected_err in res_reset.text
-    assert client.post('/api/auth/password-reset/confirm', json={
-        'email': email_ok,
-        'code': reset_code,
-        'new_password': 'NewValid99',
-    }).status_code == 200
+    assert (
+        client.post(
+            '/api/auth/password-reset/confirm',
+            json={
+                'email': email_ok,
+                'code': reset_code,
+                'new_password': 'NewValid99',
+            },
+        ).status_code
+        == 200
+    )
 
     # Admin user creation enforces new password policy, while legacy short password can still log in.
     with SessionLocal() as db:
@@ -307,35 +338,48 @@ def test_password_policy_on_new_passwords_and_legacy_login(clear_login_attempts,
     created_admin_target_id = None
     try:
         for weak in ('abcdefgh', '12345678', 'abc1'):
-            res_adm = client.post('/api/admin/users', headers=admin_headers, json={
-                'username': f'adm_t_{marker}',
-                'email': f'adm_t_{marker}@example.com',
-                'password': weak,
-                'role': 'STUDENT',
-                'name': 'Admin Created',
-            })
+            res_adm = client.post(
+                '/api/admin/users',
+                headers=admin_headers,
+                json={
+                    'username': f'adm_t_{marker}',
+                    'email': f'adm_t_{marker}@example.com',
+                    'password': weak,
+                    'role': 'STUDENT',
+                    'name': 'Admin Created',
+                },
+            )
             assert res_adm.status_code == 422
             assert expected_err in res_adm.text
 
-        res_adm_ok = client.post('/api/admin/users', headers=admin_headers, json={
-            'username': f'adm_t_{marker}',
-            'email': f'adm_t_{marker}@example.com',
-            'password': 'abc12345',
-            'role': 'STUDENT',
-            'name': 'Admin Created',
-        })
+        res_adm_ok = client.post(
+            '/api/admin/users',
+            headers=admin_headers,
+            json={
+                'username': f'adm_t_{marker}',
+                'email': f'adm_t_{marker}@example.com',
+                'password': 'abc12345',
+                'role': 'STUDENT',
+                'name': 'Admin Created',
+            },
+        )
         assert res_adm_ok.status_code == 201, res_adm_ok.text
         created_admin_target_id = res_adm_ok.json()['id']
 
         # Legacy short password '123456' must still be accepted by login.
-        legacy_login = client.post('/api/auth/login', json={
-            'identifier': f'legacy_{marker}',
-            'password': '123456',
-        })
+        legacy_login = client.post(
+            '/api/auth/login',
+            json={
+                'identifier': f'legacy_{marker}',
+                'password': '123456',
+            },
+        )
         assert legacy_login.status_code == 200, legacy_login.text
     finally:
         with SessionLocal() as db:
-            db.query(models.EmailOtp).filter(models.EmailOtp.email.in_([email_ok, email_seed])).delete(synchronize_session=False)
+            db.query(models.EmailOtp).filter(models.EmailOtp.email.in_([email_ok, email_seed])).delete(
+                synchronize_session=False
+            )
             db.query(models.AdminAudit).filter_by(actor_id=admin_id).delete(synchronize_session=False)
             for uid in (admin_id, legacy_id, created_admin_target_id):
                 if uid:

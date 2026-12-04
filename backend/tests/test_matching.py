@@ -3,7 +3,6 @@ from types import SimpleNamespace
 
 from app.matching import match_student_shift, schedule_available, utc_naive
 
-
 START = datetime(2026, 10, 12, 8)
 END = datetime(2026, 10, 12, 12)
 
@@ -21,14 +20,20 @@ def shift(skills='Giao tiếp,Excel'):
 
 
 def test_busy_overlap_blocks_but_touching_boundary_does_not():
-    assert not schedule_available(START, END, [entry(START - timedelta(hours=1), START + timedelta(minutes=1), 'STUDY')])
+    assert not schedule_available(
+        START, END, [entry(START - timedelta(hours=1), START + timedelta(minutes=1), 'STUDY')]
+    )
     assert schedule_available(START, END, [entry(END, END + timedelta(hours=1), 'BUSY')])
 
 
 def test_no_declared_schedule_and_free_rows_are_available_by_default():
     assert schedule_available(START, END, [])
     assert schedule_available(START, END, [entry(START, END - timedelta(minutes=1), 'FREE')])
-    assert not schedule_available(START, END, [entry(START, END, 'FREE'), entry(START + timedelta(hours=1), START + timedelta(hours=2), 'STUDY')])
+    assert not schedule_available(
+        START,
+        END,
+        [entry(START, END, 'FREE'), entry(START + timedelta(hours=1), START + timedelta(hours=2), 'STUDY')],
+    )
 
 
 def test_score_uses_actual_skills_rating_and_availability():
