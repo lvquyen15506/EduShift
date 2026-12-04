@@ -46,8 +46,38 @@ Lệnh trên chỉ tạo admin khi email hoặc username chưa tồn tại; nó 
 database và không sửa các tài khoản đã có. Khi cập nhật một VPS đang chạy, hãy
 backup PostgreSQL trước, pull image rồi `up -d --remove-orphans`. Không chạy
 `docker compose down -v`, không xóa volume `postgres_data` và không gọi
-`python -m seed` trên production. API tự chạy migration chuyển tiếp idempotent
-khi khởi động.
+`python -m seed` trên production. API và `push-worker` tự chạy
+`python -m app.db_bootstrap` (có PostgreSQL advisory lock) trước khi khởi động
+để nâng cấp schema qua Alembic.
+
+### Backup trước khi triển khai phase Alembic và quy trình rollback
+
+Trước khi triển khai bản chuyển sang Alembic lần đầu trên VPS đã có dữ liệu,
+bắt buộc tạo bản sao lưu PostgreSQL:
+
+~~~bash
+cd /opt/edushift
+mkdir -p backups
+docker compose --env-file .env -f compose.prod.yml exec -T db \
+  pg_dump -U edushift -d edushift -Fc > "backups/edushift-before-alembic-$(date -u +%Y%m%dT%H%M%SZ).dump"
+~~~
+
+(`deploy/deploy.sh` cũng tự chạy `pg_dump` vào `backups/` trước khi pull và
+khởi động image mới.) Với database cũ chưa có bảng `alembic_version`,
+`python -m app.db_bootstrap` tự chạy nốt tập câu lệnh legacy đóng băng một lần
+cuối, `alembic stamp 0001_baseline` rồi `alembic upgrade head`.
+
+Lưu ý: revision gốc `0001_baseline` không hỗ trợ `alembic downgrade` (ném
+`NotImplementedError`). Nếu cần rollback sau khi deploy lỗi:
+
+1. Dừng `api` và `push-worker` trước khi khôi phục dữ liệu:
+   `docker compose --env-file .env -f compose.prod.yml stop api push-worker`
+2. Nếu schema đã thay đổi qua các migration sau `0001_baseline` và image cũ
+   không tương thích, khôi phục bản backup `pg_dump` trước deploy:
+   `docker compose --env-file .env -f compose.prod.yml exec -T db pg_restore -U edushift -d edushift --clean --if-exists < backups/<file>.dump`
+   (hoặc chạy `alembic downgrade <rev>` đối với các revision sau `0001_baseline` nếu có downgrade an toàn).
+3. Đặt lại `IMAGE_TAG=<tag-trước>` trong `/opt/edushift/.env` và khởi động lại:
+   `docker compose --env-file .env -f compose.prod.yml up -d --remove-orphans`
 
 ## 3. aaPanel và Nginx
 
@@ -88,7 +118,8 @@ Sau mỗi deploy, script kiểm tra API và web qua loopback. Nếu bản mới
 không khỏe và có tag trước đó trong .env, script thử khởi động lại tag
 trước. Rollback image không tự khôi phục dữ liệu PostgreSQL.
 
-Các gói đăng ca và dữ liệu thuê bao được tạo bằng migration khi API khởi động.
+Các gói đăng ca và dữ liệu thuê bao được khởi tạo qua migration baseline khi
+bootstrap database (`python -m app.db_bootstrap`).
 Trước lần phát hành này, sao lưu PostgreSQL và kiểm tra có thể khôi phục. Khi
 rollback, xem log API và kiểm tra `/api/health`, `/api/plans`, đăng nhập và tạo
 ca trên môi trường thử trước khi đổi tag. Không xóa bảng mới hoặc chỉnh ngược

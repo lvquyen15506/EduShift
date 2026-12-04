@@ -33,8 +33,8 @@ Tài khoản demo local:
 | Doanh nghiệp | `employer@edushift.vn` | `EduShift123!` |
 | Sinh viên | `sv001` | `EduShift123!` |
 
-Không đưa các tài khoản này lên VPS. Production không gọi `seed.py`; API chỉ
-chạy migration schema idempotent khi khởi động. Tạo admin production bằng
+Không đưa các tài khoản này lên VPS. Production không gọi `seed.py`; API chạy
+`python -m app.db_bootstrap` (Alembic) trước khi khởi động Uvicorn. Tạo admin production bằng
 `python -m app.create_admin`, lệnh hỏi mật khẩu trực tiếp và không sửa tài
 khoản đã có. Dữ liệu doanh nghiệp, sinh viên và ca thật vì thế được giữ nguyên.
 
@@ -149,9 +149,12 @@ docker compose --env-file .env -f compose.prod.yml pull
 docker compose --env-file .env -f compose.prod.yml up -d --remove-orphans
 ```
 
-API tự chạy các câu lệnh `CREATE TABLE IF NOT EXISTS` và `ALTER TABLE ... ADD
-COLUMN IF NOT EXISTS`. Đây là migration chuyển tiếp cho các bản hiện có; luôn
-backup trước lần cập nhật đầu tiên và xem log sau khi API healthy. Dữ liệu cũ
+API và `push-worker` chạy `python -m app.db_bootstrap` trước khi khởi động (dùng
+PostgreSQL advisory lock để tránh chạy trùng). Với database cũ chưa có
+`alembic_version`, bootstrap chạy tập câu lệnh legacy đóng băng một lần cuối,
+đánh dấu `0001_baseline` (`alembic stamp 0001_baseline`) rồi `alembic upgrade head`;
+với database mới hoặc đã được Alembic quản lý, bootstrap chạy `alembic upgrade head`.
+Luôn backup trước khi cập nhật và xem log sau khi API healthy. Dữ liệu cũ
 không bị seed hoặc ghi đè. Nếu triển khai qua GitHub Actions, merge vào `main`
 sẽ publish image và script `deploy/deploy.sh` health check rồi rollback image
 trước nếu service không khỏe. Rollback image không rollback dữ liệu database.
@@ -182,7 +185,30 @@ EXPO_PUBLIC_API_URL=https://api.edushift.site
 `http://10.0.2.2:8000`, iOS simulator dùng `http://localhost:8000`. Sau khi
 đổi API URL phải build lại Expo/EAS.
 
-## 9. Các lệnh kiểm thử trước khi phát hành
+## 9. Migration database cho người phát triển
+
+Schema database được quản lý bằng **Alembic** (`backend/alembic.ini`, `backend/migrations/`).
+**Quy tắc bắt buộc:** mọi thay đổi model trong `backend/app/models.py` phải đi kèm
+một migration Alembic; không sửa schema bằng `Base.metadata.create_all()` hoặc
+chỉnh tay database rồi bỏ qua migration. CI sẽ chạy `alembic check` sau `pytest`
+để từ chối model lệch với migration.
+
+Tạo và kiểm tra migration mới (chạy trong `backend/` với `DATABASE_URL` trỏ tới PostgreSQL dev):
+
+```bash
+cd backend
+alembic upgrade head
+alembic revision --autogenerate -m "mo_ta_ngan_gon"
+# Mở file trong migrations/versions/ để rà soát kỹ (constraints, indexes, data backfill)
+alembic upgrade head
+alembic check
+```
+
+Lưu ý: migration gốc `0001_baseline` không hỗ trợ `downgrade` (ném
+`NotImplementedError` có chủ đích); khi cần quay lại trạng thái trước baseline trên
+production, khôi phục từ bản backup `pg_dump`.
+
+## 10. Các lệnh kiểm thử trước khi phát hành
 
 ```bash
 cd backend && python -m pytest -q

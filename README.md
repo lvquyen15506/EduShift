@@ -59,6 +59,19 @@ cùng `JWT_SECRET` riêng. Không dùng Mailpit làm SMTP sản xuất.
 
 Build mobile và cấu hình EAS được mô tả trong [mobile-app/README.md](mobile-app/README.md).
 
+### Migration database (Alembic)
+
+Mọi thay đổi model trong `backend/app/models.py` **bắt buộc** phải có migration Alembic tương ứng (CI kiểm tra bằng `alembic check`). Quy trình phát triển trong `backend/`:
+
+```bash
+alembic upgrade head
+alembic revision --autogenerate -m "mo_ta_thay_doi"
+alembic upgrade head
+alembic check
+```
+
+Khi container API khởi động, `python -m app.db_bootstrap` tự đồng bộ schema (hỗ trợ cả DB trống, DB legacy trước Alembic và DB đã có `alembic_version`). Revision gốc `0001_baseline` không hỗ trợ `alembic downgrade` (`NotImplementedError`).
+
 ## Gói đăng ca và thanh toán
 
 Doanh nghiệp đã được duyệt có 5 lượt đăng ca Free tổng cộng. Ca tạo thành công mới

@@ -19,6 +19,7 @@ services:
 
   api:
     image: ghcr.io/lvquyen15506/edushift-api:${IMAGE_TAG:-latest}
+    command: sh -c "python -m app.db_bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     restart: unless-stopped
     depends_on:
       db: {condition: service_healthy}
@@ -50,7 +51,7 @@ services:
 
   push-worker:
     image: ghcr.io/lvquyen15506/edushift-api:${IMAGE_TAG:-latest}
-    command: python -m app.push_worker
+    command: sh -c "python -m app.db_bootstrap && python -m app.push_worker"
     restart: unless-stopped
     depends_on:
       api: {condition: service_healthy}

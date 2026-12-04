@@ -21,9 +21,8 @@ docker compose ps
 curl -fsS http://localhost:8000/api/health
 ```
 
-Compose local gọi `python -m seed` trước Uvicorn. `seed.py` chỉ dành cho dữ
-liệu demo local. API gọi `migrate_schema()` khi import module; các câu lệnh có
-`IF NOT EXISTS` để tiếp nhận database từ bản cũ.
+Compose local gọi `python -m app.db_bootstrap && python -m seed` trước Uvicorn. `seed.py` chỉ dành cho dữ
+liệu demo local. Schema database được quản lý bằng Alembic (`backend/migrations/`), không tạo bảng khi import `app.main`.
 
 ### Production
 
@@ -66,9 +65,10 @@ Model phải còn xuất hiện trong danh sách model của key; model trả 40
 
 ## 6. Database và migration
 
-Models nằm ở `backend/app/models.py`. PostgreSQL production được tạo bằng
-SQLAlchemy và migration chuyển tiếp ở đầu `main.py`; insert mặc định dùng
-`ON CONFLICT DO NOTHING`.
+Models nằm ở `backend/app/models.py`. Schema PostgreSQL được quản lý bằng
+Alembic (`backend/migrations/`, `alembic.ini`) và chạy qua `python -m app.db_bootstrap`
+trước khi khởi động API/worker; insert dữ liệu gốc dùng `ON CONFLICT DO NOTHING`.
+Mọi thay đổi ở `models.py` phải có migration đi kèm và qua `alembic check`.
 
 Backup trước migration production:
 

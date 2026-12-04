@@ -5,11 +5,10 @@ import sys
 
 from app import models
 from app.core.security import pwd_context
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
 
 
 def import_json(path):
-    Base.metadata.create_all(bind=engine)
     payload = json.load(open(path, encoding='utf-8'))
     db = SessionLocal()
     try:

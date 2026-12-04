@@ -38,6 +38,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m pytest tests -q
+      - run: alembic check
 
   web-check:
     runs-on: ubuntu-latest

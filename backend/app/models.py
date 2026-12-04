@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -156,11 +157,18 @@ class SystemSetting(Base):
     value = Column(Text, nullable=False, default='')
     group_name = Column(String(40), nullable=False, default='general')
     is_public = Column(Boolean, nullable=False, default=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+        server_default=text('CURRENT_TIMESTAMP'),
+        nullable=False,
+    )
 
 
 class Schedule(Base):
     __tablename__ = 'schedules'
+    __table_args__ = (Index('uq_schedules_application_id', 'application_id', unique=True),)
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     student_id = Column(
         UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False
