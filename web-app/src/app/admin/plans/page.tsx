@@ -32,7 +32,8 @@ export default function AdminPlans() {
   const [msg, holder] = message.useMessage();
   async function refresh() { try { setRows(await api<Plan[]>('/api/admin/plans')); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Không thể tải gói'); } }
   useEffect(() => { api<Plan[]>('/api/admin/plans').then(setRows).catch(e => setError(e instanceof Error ? e.message : 'Không thể tải gói')); }, []);
-  function show(row: Plan | null) { setEditing(row); form.resetFields(); form.setFieldsValue(row || { is_active: true }); setOpen(true); }
+  // The Form mounts with the modal (destroyOnHidden), so values come from initialValues, not from the instance.
+  function show(row: Plan | null) { setEditing(row); setOpen(true); }
   async function save() {
     let values: Record<string, unknown>;
     try { values = await form.validateFields(); } catch { return; }
@@ -55,7 +56,7 @@ export default function AdminPlans() {
       { title: 'Thao tác', render: (_: unknown, row: Plan) => row.code === 'FREE' ? null : <Button onClick={() => show(row)}>Sửa</Button> },
     ]} /></Card>}
     <Modal title={editing ? 'Sửa gói' : 'Thêm gói'} open={open} onOk={() => void save()} confirmLoading={busy} onCancel={() => setOpen(false)} destroyOnHidden>
-      <Form form={form} layout="vertical"><Form.Item name="code" label="Mã gói" rules={[{ required: true }]}><Input disabled={Boolean(editing)} /></Form.Item>
+      <Form form={form} layout="vertical" preserve={false} initialValues={editing || { is_active: true }}><Form.Item name="code" label="Mã gói" rules={[{ required: true }]}><Input disabled={Boolean(editing)} /></Form.Item>
         <Form.Item name="name" label="Tên gói" rules={[{ required: true }]}><Input /></Form.Item>
         <Form.Item name="price" label="Giá VNĐ" rules={[{ required: true, message: 'Vui lòng nhập giá gói' }, integerRangeRule('Giá VNĐ', 1000, 1000000000)]}><InputNumber style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="post_limit" label="Lượt đăng ca" rules={[{ required: true, message: 'Vui lòng nhập lượt đăng ca' }, integerRangeRule('Lượt đăng ca', 1, 100000)]}><InputNumber style={{ width: '100%' }} /></Form.Item>
