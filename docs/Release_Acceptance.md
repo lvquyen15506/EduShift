@@ -4,21 +4,21 @@ Cập nhật: 2026-12-04. Nhánh triển khai: `dev`. Chỉ merge vào `main` sa
 
 ## Tóm tắt kiểm chứng gần nhất (2026-12-04)
 
-- **Backend**: 29/29 test trong `backend/tests` đạt trên PostgreSQL.
-- **Web (`web-app`)**: `npm run lint` (0 lỗi) và `npm run build` đạt.
-- **Mobile (`mobile-app`)**: `npm run typecheck` và `npm run lint` đạt; `expo-doctor` ghi nhận 8 gói cũ (đang được xử lý).
+- **Backend**: 30/30 test trong `backend/tests` đạt trên PostgreSQL.
+- **Web (`web-app`)**: `npm run lint` (0 lỗi, 0 cảnh báo) và `npm run build` đạt.
+- **Mobile (`mobile-app`)**: `npm run typecheck` và `npm run lint` đạt; `expo-doctor` 21/21 sau khi cập nhật 8 gói SDK 57; export Android đạt.
 - **Thanh toán**: mới triển khai chế độ sandbox (`PAYMENTS_MODE=sandbox`, mặc định `disabled`), chưa kết nối cổng thanh toán thật.
 
 | Yêu cầu | Bằng chứng hiện có | Còn cần xác nhận |
 | --- | --- | --- |
-| Đăng nhập, hồ sơ và phân quyền sinh viên/doanh nghiệp/quản trị | 29/29 test API trên PostgreSQL (gồm OTP email, quota, admin CRUD, notification policy); web `lint` 0 lỗi / `build` đạt và mobile `typecheck` + `lint` đạt | Thử lại các vai trò trên bản phát hành |
+| Đăng nhập, hồ sơ và phân quyền sinh viên/doanh nghiệp/quản trị | 30/30 test API trên PostgreSQL (gồm OTP email, quota, admin CRUD, notification policy); web `lint` 0 lỗi / `build` đạt và mobile `typecheck` + `lint` đạt | Thử lại các vai trò trên bản phát hành |
 | Đồng bộ/nhập lịch, lịch rảnh và cảnh báo trùng ca | Test API lịch và nhận ca; file CSV mẫu trong `docs/sample-schedule.csv` | Thử file thật và đồng bộ cổng trường trên thiết bị |
 | Matching theo lịch, kỹ năng, đánh giá và khoảng cách tự nguyện | Test matching và kiểm thử hiệu năng hàm thuần trong phase 8 | Đo thời gian API dưới tải đồng thời |
 | Doanh nghiệp đăng ca, quản lý đơn, mời và duyệt ứng viên | Test API phase 5 và 7; CI web build đạt | Thử luồng web → app trên môi trường phát hành |
 | Chấm công và đánh giá hai phía | Test API phase 8 | Thử check-in/out và đánh giá trên thiết bị thật |
 | Thông báo trong app và Expo push | Test API/worker phase 9, gồm retry | Xác nhận push tới Android và iOS thật khi app ở foreground/background |
 | Responsive, accessibility và mức khớp Figma | Web lint/build đạt; các trang dashboard đã từng kiểm tra ở 1280px | Kiểm tra lại màn 390px/768px/1280px, bàn phím, nhãn điều khiển và từng trang theo Figma |
-| APK, IPA và TestFlight | Mobile `typecheck` + `lint` đạt; `expo-doctor` ghi nhận 8 gói cũ (đang được xử lý); workflow EAS đã cấu hình | Xử lý 8 gói cũ `expo-doctor`, tạo EAS project, credentials, build cloud, cài APK/IPA và gửi TestFlight |
+| APK, IPA và TestFlight | Mobile `typecheck` + `lint` đạt; `expo-doctor` 21/21 sau khi cập nhật 8 gói SDK 57; export Android đạt; workflow EAS đã cấu hình | Tạo EAS project, credentials, build cloud, cài APK/IPA và gửi TestFlight |
 | Hiệu năng 1.000 người dùng đồng thời và matching dưới 2 giây | Chỉ có phép đo hàm matching 1.000 lần, không đại diện cho tải API | Chạy load test trên môi trường có tài nguyên xác định; lưu p95, lỗi và cấu hình máy |
 | CD lên VPS | Merge `main` sẽ publish image API/web lên GHCR | Cần VPS, domain và HTTPS để triển khai image và push worker |
 
