@@ -53,6 +53,50 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
+  web-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web-app/package-lock.json
+      - name: Start full stack with Docker Compose
+        env:
+          PAYMENTS_MODE: sandbox
+          PAYMENT_WEBHOOK_SECRET: ci
+        run: docker compose up -d --build
+      - name: Wait for API and Web health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8000/api/health >/dev/null && curl -sf http://localhost:3000 >/dev/null; then
+              echo "Services are ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --tail=50
+          exit 1
+      - name: Install web dependencies and Playwright Chromium
+        working-directory: web-app
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run Playwright E2E suite
+        working-directory: web-app
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web-app/playwright-report
+          retention-days: 7
+      - name: Stop Docker Compose stack
+        if: always()
+        run: docker compose down -v
+
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [api-test, web-check]
