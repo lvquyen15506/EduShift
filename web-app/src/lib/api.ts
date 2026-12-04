@@ -1,11 +1,82 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
+import {
+  API_URL,
+  clearSession,
+  getAccessToken,
+  getInMemoryAccessToken,
+  getStoredUser,
+  hasSessionHint,
+  isPublicPath,
+  refreshAccessToken,
+} from '@/lib/auth';
+
+export { API_URL };
+
+function isAuthPath(path: string): boolean {
+  return path === '/api/auth' || path.startsWith('/api/auth/');
+}
+
+function shouldSkipRefreshRetry(path: string): boolean {
+  return (
+    path.startsWith('/api/auth/login') ||
+    path.startsWith('/api/auth/refresh') ||
+    (path.startsWith('/api/auth/logout') && !path.startsWith('/api/auth/logout-all')) ||
+    path.startsWith('/api/auth/register') ||
+    path.startsWith('/api/auth/password-reset')
+  );
+}
+
+function redirectToLoginIfProtected(): void {
+  if (typeof window === 'undefined') return;
+  if (isPublicPath(window.location.pathname)) return;
+  const currentPath = window.location.pathname + window.location.search;
+  window.location.replace('/login?next=' + encodeURIComponent(currentPath));
+}
+
+function buildFetchInit(init: RequestInit, path: string, token: string | null): RequestInit {
+  const credentials = init.credentials ?? (isAuthPath(path) ? 'include' : undefined);
+  return {
+    ...init,
+    ...(credentials ? { credentials } : {}),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init.headers || {}),
+    },
+    cache: 'no-store',
+  };
+}
+
 export function authHeaders(): HeadersInit {
   if (typeof window === 'undefined') return {};
-  const user = localStorage.getItem('user');
-  try { const token = user ? JSON.parse(user).access_token : ''; return token ? { Authorization: `Bearer ${token}` } : {}; } catch { return {}; }
+  const token = getInMemoryAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(init.headers || {}) }, cache: 'no-store' });
+  const skipRetry = shouldSkipRefreshRetry(path);
+  const hadSession = !skipRetry && hasSessionHint();
+  let token = hadSession ? await getAccessToken() : null;
+
+  if (hadSession && !token && typeof window !== 'undefined' && !getStoredUser() && !isPublicPath(window.location.pathname)) {
+    redirectToLoginIfProtected();
+    throw new Error('Phiên đăng nhập đã hết hạn');
+  }
+
+  let response = await fetch(`${API_URL}${path}`, buildFetchInit(init, path, token));
+
+  if (response.status === 401 && !skipRetry) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      token = refreshed;
+      response = await fetch(`${API_URL}${path}`, buildFetchInit(init, path, token));
+    }
+    if (response.status === 401) {
+      clearSession();
+      redirectToLoginIfProtected();
+    }
+  }
+
+  if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Không thể tải dữ liệu');
   return data as T;

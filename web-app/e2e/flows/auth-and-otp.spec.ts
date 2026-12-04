@@ -93,4 +93,48 @@ test.describe('Flow: Auth & Email OTP registration', () => {
     await expect(page).toHaveURL(/\/register/);
     expect(pageErrors, 'Unexpected uncaught page errors').toEqual([]);
   });
+
+  test('access token is never persisted in localStorage, reload stays signed in, logout revokes session', async ({
+    page,
+  }) => {
+    const collector = attachErrorListeners(page);
+
+    await loginViaUi(page, DEMO_ACCOUNTS.STUDENT.identifier, DEMO_ACCOUNTS.STUDENT.password);
+    await expect(page).toHaveURL(/\/student$/);
+    await expect(page.getByRole('heading', { name: 'Chọn ca vừa lịch học của bạn', level: 1 })).toBeVisible();
+
+    const storageDump = await page.evaluate(() => {
+      const entries: Record<string, string | null> = {};
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (key) entries[key] = window.localStorage.getItem(key);
+      }
+      return entries;
+    });
+
+    expect(JSON.stringify(storageDump)).not.toContain('access_token');
+    expect(JSON.stringify(storageDump)).not.toContain('refresh_token');
+    expect(storageDump.user).toBeTruthy();
+    const storedUser = JSON.parse(storageDump.user!) as { role?: string; access_token?: string };
+    expect(storedUser.role).toBe('STUDENT');
+    expect(storedUser.access_token).toBeUndefined();
+
+    // Reloading wipes memory token; AuthGuard must refresh from the HttpOnly cookie.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/student$/);
+    await expect(page.getByRole('heading', { name: 'Chọn ca vừa lịch học của bạn', level: 1 })).toBeVisible();
+
+    // Logging out revokes the cookie; reloading or revisiting protected routes redirects to /login.
+    await page.getByRole('button', { name: 'Mở menu tài khoản' }).click();
+    await page.getByRole('button', { name: /Đăng xuất/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.goto('/student', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/login\?next=%2Fstudent/);
+
+    collector.assertNoErrors('cookie refresh & logout session lifecycle');
+  });
 });

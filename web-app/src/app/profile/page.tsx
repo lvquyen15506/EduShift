@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Alert, Avatar, Button, Card, Skeleton } from 'antd';
-import { CameraOutlined, DeleteOutlined, SaveOutlined } from '@ant-design/icons';
+import { CameraOutlined, DeleteOutlined, LogoutOutlined, SaveOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { clearSession, updateStoredUser } from '@/lib/auth';
 
 type Role = 'STUDENT' | 'EMPLOYER' | 'ADMIN';
 type Account = {
@@ -27,10 +29,7 @@ const roleFields: Record<Role, { key: string; label: string; max: number; requir
   ADMIN: [],
 };
 function remember(account: Account) {
-  let stored = {};
-  try { stored = JSON.parse(localStorage.getItem('user') || '{}'); } catch { /* Replace damaged cache. */ }
-  localStorage.setItem('user', JSON.stringify({ ...stored, ...account }));
-  window.dispatchEvent(new Event('edushift-account-updated'));
+  updateStoredUser(account as unknown as Record<string, unknown>);
 }
 async function cropAvatar(file: File) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Chọn ảnh JPG, PNG hoặc WebP.');
@@ -50,11 +49,13 @@ async function cropAvatar(file: File) {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [avatarSaving, setAvatarSaving] = useState(false);
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -106,6 +107,17 @@ export default function ProfilePage() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Không xóa được ảnh đại diện.'); }
     finally { setAvatarSaving(false); }
   };
+  const logoutAllDevices = async () => {
+    setLoggingOutAll(true); setError(''); setSuccess('');
+    try {
+      await api('/api/auth/logout-all', { method: 'POST' });
+      clearSession();
+      router.replace('/login');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể đăng xuất khỏi các thiết bị.');
+      setLoggingOutAll(false);
+    }
+  };
   const name = account?.profile?.full_name || account?.profile?.company_name || account?.username || account?.email || 'Tài khoản';
   const initials = name.trim().split(/\s+/).map(part => part[0]).join('').slice(-2).toUpperCase();
   const roleLabel = account?.role === 'STUDENT' ? 'Sinh viên' : account?.role === 'EMPLOYER' ? 'Doanh nghiệp' : 'Quản trị viên';
@@ -135,6 +147,15 @@ export default function ProfilePage() {
           <div className="profile-form-row">{roleFields[account.role].map(field => <label key={field.key}>{field.label}<input value={fields[field.key] || ''} maxLength={field.max} required={field.required} onChange={event => setFields({ ...fields, [field.key]: event.target.value })} /></label>)}</div>
           <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>Lưu thay đổi</Button>
         </form>
+        <div className="profile-security-section" style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line)' }}>
+          <h2 style={{ marginTop: 0 }}>Bảo mật phiên đăng nhập</h2>
+          <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
+            Đăng xuất tài khoản khỏi tất cả trình duyệt và thiết bị di động đang hoạt động.
+          </p>
+          <Button danger icon={<LogoutOutlined />} loading={loggingOutAll} onClick={() => { void logoutAllDevices(); }}>
+            Đăng xuất mọi thiết bị
+          </Button>
+        </div>
       </Card>
     </div>}
   </div></AppShell>;

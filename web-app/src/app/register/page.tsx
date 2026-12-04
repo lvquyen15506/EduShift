@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/Branding';
 import OtpCodeInput from '@/components/OtpCodeInput';
+import { API_URL, setSession } from '@/lib/auth';
 import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 import styles from './register.module.css';
 
@@ -35,8 +36,9 @@ export default function RegisterPage() {
   };
 
   const post = async (path: string, body: unknown) => {
-    const res = await fetch((process.env.NEXT_PUBLIC_API_URL || '') + path, {
+    const res = await fetch(API_URL + path, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
@@ -78,7 +80,10 @@ export default function RegisterPage() {
     setError('');
     setLoading(true);
     try {
-      await post('/api/auth/register/verify', { email: email.trim().toLowerCase(), code: code.trim() });
+      const data = await post('/api/auth/register/verify', { email: email.trim().toLowerCase(), code: code.trim(), client: 'web' });
+      if (data && typeof data.access_token === 'string' && data.access_token) {
+        setSession(data);
+      }
       setStage('success');
       setNotice('');
     } catch (err: unknown) {
