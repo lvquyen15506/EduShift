@@ -1,0 +1,15 @@
+# Top-level runtime dependencies. requirements.txt is generated from this file:
+#   docker run --rm -v "$PWD:/w" -w /w python:3.11-slim sh -c "pip install -q pip-tools && pip-compile --strip-extras -o requirements.txt requirements.in"
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+alembic
+Pillow
+pydantic
+httpx
+passlib[bcrypt]
+# passlib 1.7.4 reads bcrypt.__about__, removed in bcrypt 4.1; keep 4.0.x until passlib is replaced.
+bcrypt==4.0.1
+PyJWT
+email-validator

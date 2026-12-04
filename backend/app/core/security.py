@@ -3,9 +3,9 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import jwt
 from fastapi import Response, status
 from fastapi.responses import JSONResponse
-from jose import jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 

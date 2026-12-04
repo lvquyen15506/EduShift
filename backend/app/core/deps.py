@@ -1,8 +1,8 @@
 import os
 import uuid
 
+import jwt
 from fastapi import Depends, Header, HTTPException, Request, status
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -33,7 +33,7 @@ def current_user(authorization: str | None, db: Session) -> models.User | None:
         if int(user.token_version) != token_tv:
             return None
         return user
-    except (ValueError, TypeError, JWTError):
+    except (ValueError, TypeError, jwt.PyJWTError):
         return None
 
 
