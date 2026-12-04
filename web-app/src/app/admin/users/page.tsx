@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Modal, Select, Skeleton, Space, Switch, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Empty, Form, Input, Modal, Select, Skeleton, Space, Switch, Table, Tag, message } from 'antd';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 
@@ -44,9 +44,9 @@ export default function AdminUsers() {
   }
   return <AppShell>{holder}<div className="role-page admin-page">
     <div className="role-heading"><div><span className="eyebrow">QUẢN TRỊ / TÀI KHOẢN</span><h1>Tài khoản hệ thống</h1><p>Tìm, quản lý vai trò và xác minh doanh nghiệp.</p></div><Button type="primary" onClick={() => show(null)}>Thêm tài khoản</Button></div>
-    <Space wrap style={{ marginBottom: 18 }}><Input.Search placeholder="Username hoặc email" value={query} onChange={e => setQuery(e.target.value)} onSearch={() => void refresh()} allowClear /><Select value={role} onChange={setRole} style={{ width: 150 }} options={[{ value: '', label: 'Tất cả vai trò' }, { value: 'STUDENT', label: 'Sinh viên' }, { value: 'EMPLOYER', label: 'Doanh nghiệp' }, { value: 'ADMIN', label: 'Admin' }]} /><Button onClick={() => void refresh()}>Lọc</Button></Space>
+    <Space wrap style={{ marginBottom: 18 }}><Input.Search aria-label="Tìm theo username hoặc email" placeholder="Username hoặc email" value={query} onChange={e => setQuery(e.target.value)} onSearch={() => void refresh()} allowClear /><Select aria-label="Lọc theo vai trò" value={role} onChange={setRole} style={{ width: 150 }} options={[{ value: '', label: 'Tất cả vai trò' }, { value: 'STUDENT', label: 'Sinh viên' }, { value: 'EMPLOYER', label: 'Doanh nghiệp' }, { value: 'ADMIN', label: 'Admin' }]} /><Button onClick={() => void refresh()}>Lọc</Button></Space>
     {error && <Alert type="error" title={error} />}
-    {loading ? <Skeleton active /> : <Card className="admin-table-card"><Table rowKey="id" dataSource={rows} scroll={{ x: 850 }} columns={[
+    {loading ? <Skeleton active /> : error && !rows.length ? null : <Card className="admin-table-card"><Table rowKey="id" dataSource={rows} scroll={{ x: 850 }} locale={{ emptyText: <Empty description="Không có tài khoản phù hợp" /> }} columns={[
       { title: 'Tên', dataIndex: 'name' }, { title: 'Username', dataIndex: 'username' }, { title: 'Email', dataIndex: 'email' },
       { title: 'Vai trò', dataIndex: 'role', render: (v: string) => <Tag>{v}</Tag> },
       { title: 'Trạng thái', render: (_: unknown, row: User) => <Tag color={row.deleted_at ? 'default' : row.is_active ? 'green' : 'orange'}>{row.deleted_at ? 'Đã xóa' : row.is_active ? 'Hoạt động' : 'Đã khóa'}</Tag> },
