@@ -19,6 +19,7 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, or_, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -172,11 +173,20 @@ class ShiftCreate(BaseModel):
     location: str
     start_time: datetime
     end_time: datetime
-    hourly_rate: float = 0
+    # Optional for older clients, but a negative wage is never valid.
+    hourly_rate: float = Field(default=0, ge=0)
     required_workers: int = Field(default=1, ge=1)
     required_skills: list[str] = []
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+
+    @field_validator('title', 'location')
+    @classmethod
+    def required_text(cls, value: str):
+        value = value.strip()
+        if not value:
+            raise ValueError('Không được để trống')
+        return value
 
     @field_validator('longitude')
     @classmethod
@@ -931,15 +941,32 @@ def update_student_location(req: LocationUpdate, user: models.User = Depends(req
     db.commit()
     return {'latitude': req.latitude, 'longitude': req.longitude}
 
+def ensure_subscription(db: Session, employer_id, lock: bool = False) -> models.EmployerSubscription:
+    """Return the employer's subscription, creating the Free one on first use.
+
+    Shifts posted before plans existed count toward the Free quota. The insert
+    ignores conflicts so concurrent first requests cannot fail with a duplicate key.
+    """
+    def current():
+        query = db.query(models.EmployerSubscription).filter(models.EmployerSubscription.employer_id == employer_id)
+        return (query.with_for_update() if lock else query).populate_existing().first()
+    subscription = current()
+    if subscription:
+        return subscription
+    free_plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.code == 'FREE').first()
+    if not free_plan:
+        raise HTTPException(503, 'Chưa cấu hình gói đăng ca miễn phí')
+    used = db.query(func.count(models.JobShift.id)).filter(models.JobShift.employer_id == employer_id).scalar() or 0
+    db.execute(pg_insert(models.EmployerSubscription).values(
+        employer_id=employer_id, plan_id=free_plan.id, posts_used=used, free_posts_used=used,
+        started_at=datetime.utcnow(),
+    ).on_conflict_do_nothing(index_elements=['employer_id']))
+    return current()
+
 @app.get('/api/employer/plan')
 def employer_plan(user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)):
-    subscription = db.query(models.EmployerSubscription).filter(models.EmployerSubscription.employer_id == user.id).first()
-    if not subscription:
-        free_plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.code == 'FREE').first()
-        if not free_plan:
-            raise HTTPException(503, 'Chưa cấu hình gói đăng ca')
-        subscription = models.EmployerSubscription(employer_id=user.id, plan_id=free_plan.id, posts_used=0, free_posts_used=0)
-        db.add(subscription); db.commit(); db.refresh(subscription)
+    subscription = ensure_subscription(db, user.id)
+    db.commit()
     plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.id == subscription.plan_id).first()
     expired = subscription.expires_at is not None and subscription.expires_at <= datetime.utcnow()
     if expired:
@@ -1001,12 +1028,7 @@ def create_checkout(req: CheckoutInput, user: models.User = Depends(require_role
     if not plan or plan.code == 'FREE' or not plan.duration_days:
         raise HTTPException(404, 'Gói không còn được bán')
     db.query(models.Employer).filter_by(user_id=user.id).with_for_update().one()
-    subscription = db.query(models.EmployerSubscription).filter_by(employer_id=user.id).first()
-    if not subscription:
-        free_plan = db.query(models.EmployerPlan).filter_by(code='FREE').one()
-        used = db.query(func.count(models.JobShift.id)).filter_by(employer_id=user.id).scalar() or 0
-        db.add(models.EmployerSubscription(employer_id=user.id, plan_id=free_plan.id,
-            posts_used=used, free_posts_used=used))
+    ensure_subscription(db, user.id)
     payment = models.EmployerPayment(employer_id=user.id, plan_id=plan.id,
         amount=plan.price, post_limit=plan.post_limit, duration_days=plan.duration_days,
         plan_name=plan.name, status='PENDING')
@@ -1305,15 +1327,7 @@ def create_shift(req: ShiftCreate, user: models.User = Depends(user_or_401), db:
     if not user.employer_profile.is_verified: raise HTTPException(403, 'Doanh nghiệp cần được xác minh trước khi đăng ca')
     # Lock the employer even when its subscription row does not exist yet.
     db.query(models.Employer).filter(models.Employer.user_id == user.id).with_for_update().one()
-    subscription = db.query(models.EmployerSubscription).filter(models.EmployerSubscription.employer_id == user.id).with_for_update().first()
-    if not subscription:
-        free_plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.code == 'FREE', models.EmployerPlan.is_active.is_(True)).first()
-        if not free_plan:
-            raise HTTPException(503, 'Chưa cấu hình gói đăng ca miễn phí')
-        existing = db.query(func.count(models.JobShift.id)).filter(models.JobShift.employer_id == user.id).scalar() or 0
-        subscription = models.EmployerSubscription(employer_id=user.id, plan_id=free_plan.id, posts_used=existing, free_posts_used=existing)
-        db.add(subscription)
-        db.flush()
+    subscription = ensure_subscription(db, user.id, lock=True)
     plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.id == subscription.plan_id).first()
     if not plan:
         raise HTTPException(403, 'Gói đăng ca hiện không khả dụng')
@@ -1331,6 +1345,7 @@ def create_shift(req: ShiftCreate, user: models.User = Depends(user_or_401), db:
         raise HTTPException(402, 'Bạn đã dùng hết lượt đăng ca của gói hiện tại. Vui lòng mua gói mới.')
     start, end = utc_naive(req.start_time), utc_naive(req.end_time)
     if end <= start: raise HTTPException(422, 'Giờ kết thúc phải sau giờ bắt đầu')
+    if start <= datetime.utcnow(): raise HTTPException(422, 'Thời gian bắt đầu phải ở tương lai')
     shift = models.JobShift(employer_id=user.id, title=req.title, description=req.description, location=req.location, start_time=start, end_time=end, hourly_rate=req.hourly_rate, required_workers=req.required_workers, required_skills=','.join(req.required_skills), latitude=req.latitude, longitude=req.longitude)
     db.add(shift); db.flush()
     subscription.posts_used += 1
