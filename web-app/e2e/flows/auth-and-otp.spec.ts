@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test';
+import { findUserIdByEmailViaAdminApi, softDeleteUserViaApi } from '../helpers/api';
+import { loginViaUi } from '../helpers/auth';
+import { DEMO_ACCOUNTS, uniquePrefix } from '../helpers/env';
+import { attachErrorListeners } from '../helpers/guards';
+import { waitForOtpCode } from '../helpers/mailpit';
+
+test.describe('Flow: Auth & Email OTP registration', () => {
+  test('new e2e student registers with email OTP from Mailpit and logs in', async ({ page }) => {
+    const collector = attachErrorListeners(page);
+    const prefix = uniquePrefix('student');
+    const email = `${prefix}@example.com`.toLowerCase();
+    const password = 'EduShift123!';
+    let createdUserId: string | null = null;
+
+    try {
+      await page.goto('/register', { waitUntil: 'networkidle' });
+      await expect(page.getByRole('heading', { name: 'Tạo tài khoản', level: 1 })).toBeVisible();
+
+      await page.locator('#register-name').fill(`Student ${prefix}`);
+      await page.locator('#register-identifier').fill(prefix);
+      await page.locator('#register-email').fill(email);
+      await page.locator('#register-password').fill(password);
+
+      const requestedAt = Date.now();
+      await page.getByRole('button', { name: 'Gửi mã xác nhận' }).click();
+
+      await expect(page.getByRole('heading', { name: 'Xác nhận email', level: 1 })).toBeVisible();
+      await expect(page.getByText(/Mã OTP đã được gửi đến email/i)).toBeVisible();
+
+      const otpCode = await waitForOtpCode(email, { afterMs: requestedAt });
+      await page.locator('#register-code').fill(otpCode);
+      await page.getByRole('button', { name: 'Xác nhận và tạo tài khoản' }).click();
+
+      await expect(page.getByRole('heading', { name: 'Tài khoản đã sẵn sàng', level: 1 })).toBeVisible();
+      await expect(page.getByText('Đăng ký thành công')).toBeVisible();
+
+      createdUserId = await findUserIdByEmailViaAdminApi(email);
+      expect(createdUserId).toBeTruthy();
+
+      await page.getByRole('link', { name: 'Đi đến đăng nhập' }).click();
+      await expect(page).toHaveURL(/\/login/);
+
+      await loginViaUi(page, prefix, password);
+      await expect(page).toHaveURL(/\/student$/);
+      await expect(page.getByRole('heading', { name: 'Chọn ca vừa lịch học của bạn', level: 1 })).toBeVisible();
+
+      collector.assertNoErrors('student OTP registration');
+    } finally {
+      if (createdUserId) {
+        await softDeleteUserViaApi(createdUserId);
+      }
+    }
+  });
+
+  test('login with wrong password shows an error alert', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto('/login', { waitUntil: 'networkidle' });
+    await page.getByPlaceholder('Email hoặc MSSV').fill(DEMO_ACCOUNTS.STUDENT.identifier);
+    await page.getByPlaceholder('Nhập mật khẩu').fill('WrongPassword999!');
+    await page.getByRole('button', { name: /Đăng nhập/i }).click();
+
+    await expect(page.locator('.ant-alert-error')).toContainText('Sai thông tin đăng nhập hoặc mật khẩu');
+    await expect(page).toHaveURL(/\/login/);
+    expect(pageErrors, 'Unexpected uncaught page errors').toEqual([]);
+  });
+});
