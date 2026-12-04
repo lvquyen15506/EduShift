@@ -4,7 +4,7 @@ import { colors } from '../theme';
 export function ActionButton({ title, onPress, secondary = false, disabled = false, busy = false }: {
   title: string; onPress: () => void; secondary?: boolean; disabled?: boolean; busy?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" disabled={disabled || busy} onPress={onPress} style={[styles.button, secondary && styles.secondary, (disabled || busy) && styles.disabled]}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={[styles.button, secondary && styles.secondary, (disabled || busy) && styles.disabled]}>
     {busy ? <ActivityIndicator color={secondary ? colors.magenta : '#fff'} /> : <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{title}</Text>}
   </Pressable>;
 }
