@@ -2,63 +2,140 @@
 
 Base URL: `http://localhost:8000` · OpenAPI: `/docs` · ReDoc: `/redoc`.
 
-## Authentication
+## Xác thực
 
-`POST /api/auth/register` tạo tài khoản `STUDENT` hoặc `EMPLOYER`. `POST /api/auth/login` nhận `identifier` và password, trả `access_token`. Gửi token bằng `Authorization: Bearer <token>`.
+`POST /api/auth/register` gửi mã OTP 6 số qua email (`role` là `STUDENT` hoặc `EMPLOYER`); `POST /api/auth/register/verify` xác minh OTP, tạo tài khoản và trả `access_token`. `POST /api/auth/login` nhận `identifier` (email hoặc username) và password, trả `access_token`. Gửi token qua header `Authorization: Bearer <token>`.
 
-Tài khoản seed: `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
+Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
 
-## Endpoints
+## Danh sách Endpoints (75 routes trong `backend/app/main.py`)
 
-| Method | Path | Auth | Mục đích |
+### Hệ thống, Xác thực & Hồ sơ
+
+| Method | Path | Quyền yêu cầu | Mô tả |
 |---|---|---|---|
-| GET | `/api/health` | Không | Kiểm tra API |
-| POST | `/api/auth/register` | Không | Đăng ký |
-| POST | `/api/auth/login` | Không | Đăng nhập |
-| GET | `/api/auth/me` | Có | Hồ sơ hiện tại |
-| GET | `/api/dashboard` | Employer | KPI, ca gần đây, ứng viên phù hợp, số đơn 7 ngày và 5 ca sắp tới |
-| GET | `/api/student/dashboard` | Student | KPI và ca được gợi ý kèm Match Score |
-| GET | `/api/schedules` | Student | Danh sách lịch của mình |
-| POST | `/api/schedules` | Student | Thêm một khoảng `STUDY`, `BUSY` hoặc `FREE` |
-| POST | `/api/schedules/import` | Student | Nhập hàng loạt lịch; `replace=true` thay lịch cũ |
-| POST | `/api/schedules/sync-school` | Student | Đồng bộ lịch học từ cổng lịch dùng trong NoteClass |
-| DELETE | `/api/schedules/{id}` | Student | Xóa một mục lịch của mình |
-| GET | `/api/shifts` | Có | Danh sách ca; `?status=OPEN` |
-| POST | `/api/shifts` | Employer | Tạo ca |
-| GET | `/api/shifts/{id}` | Có | Chi tiết ca; sinh viên nhận thêm Match Score và trạng thái chấm công nếu đã nhận ca |
-| GET | `/api/candidates` | Employer | Ứng viên phù hợp với `?shift_id=<UUID>`; mặc định ca mở mới nhất của mình |
-| POST | `/api/applications` | Student | Ứng tuyển `{shift_id}` |
-| GET | `/api/shifts/{id}/applications` | Employer | Danh sách đơn ứng tuyển của ca do mình đăng |
-| PATCH | `/api/applications/{id}/accept` | Employer | Chấp nhận đơn đang chờ và tự xếp ca vào lịch sinh viên |
-| GET | `/api/student/applications` | Student | Danh sách đơn ứng tuyển của mình |
-| PUT | `/api/student/location` | Student | Lưu/xóa tọa độ tự nguyện bằng `{latitude, longitude}`; cả hai là `null` để xóa |
-| PATCH | `/api/applications/{id}/check-in` | Student | Check-in ca đã nhận từ 30 phút trước đến giờ kết thúc |
-| PATCH | `/api/applications/{id}/check-out` | Student | Check-out sau giờ kết thúc khi đã check-in |
-| PATCH | `/api/applications/{id}/complete` | Employer | Xác nhận chấm công sau check-out |
-| POST | `/api/applications/{id}/reviews` | Student/Employer | Đánh giá sau khi hoàn thành: `{rating: 1..5, comment?: string}` |
-| GET | `/api/notifications` | Có | Notification của user, có `shift_id` khi liên quan đến ca để mở chi tiết |
-| PATCH | `/api/notifications/read-all` | Có | Đánh dấu đã đọc |
-| POST | `/api/push-tokens` | Student | Đăng ký Expo push token của thiết bị: `{token, platform}` |
-| DELETE | `/api/push-tokens` | Student | Hủy token của chính thiết bị với cùng body |
+| GET | `/api/health` | Không | Kiểm tra trạng thái API |
+| POST | `/api/auth/register` | Không | Gửi mã OTP đăng ký qua email (`STUDENT` hoặc `EMPLOYER`) |
+| POST | `/api/auth/register/verify` | Không | Xác minh OTP đăng ký, tạo tài khoản và trả `access_token` |
+| POST | `/api/auth/password-reset/request` | Không | Yêu cầu gửi mã OTP đặt lại mật khẩu qua email |
+| POST | `/api/auth/password-reset/confirm` | Không | Xác minh OTP và đặt mật khẩu mới |
+| POST | `/api/auth/login` | Không | Đăng nhập bằng email/username và mật khẩu, trả `access_token` |
+| GET | `/api/auth/me` | Đã đăng nhập | Thông tin tài khoản và hồ sơ hiện tại |
+| PATCH | `/api/auth/profile` | Đã đăng nhập | Cập nhật username, email và thông tin hồ sơ theo vai trò |
+| PATCH | `/api/auth/avatar` | Đã đăng nhập | Cập nhật hoặc xóa ảnh đại diện (JPEG/PNG/WebP base64 ≤ 700 KB) |
 
-Thông báo luôn được lưu trong database để xem tại `/api/notifications`. Worker `python -m app.push_worker` gửi push chung chung qua Expo Push Service cho token sinh viên đăng ký trong 30 ngày gần nhất; không đưa tên ca hoặc nội dung riêng tư lên màn hình khóa. Worker thử lại tối đa 5 lần với thời gian chờ tăng dần khi Expo trả lỗi tạm thời, và xóa token khi Expo báo `DeviceNotRegistered`. Token chỉ dùng cho một tài khoản tại một thời điểm. Cần EAS project ID và bản build native trên thiết bị thật để kiểm tra push đầu cuối.
+### Công khai & Trợ lý chat
 
-## Xác minh và vận hành tuyển dụng
+| Method | Path | Quyền yêu cầu | Mô tả |
+|---|---|---|---|
+| GET | `/api/public/settings` | Không | Cấu hình công khai (branding, SEO, landing) |
+| GET | `/api/public/shifts` | Không | Danh sách ca `OPEN` chưa bắt đầu của doanh nghiệp đã duyệt (`?limit=&offset=`) |
+| GET | `/api/plans` | Không | Danh sách các gói đăng ca đang mở bán (`is_active=true`) |
+| GET | `/api/payments/config` | Không | Trạng thái thanh toán (`available`, `mode`: `disabled` hoặc `sandbox`) |
+| POST | `/api/chat` | Không (tùy chọn Bearer) | Trợ lý chat RAG; sinh viên đã đăng nhập được tư vấn thêm theo lịch cá nhân |
+| GET | `/api/chat/history` | Đã đăng nhập | Lấy lịch sử hội thoại chat của người dùng hiện tại |
+| DELETE | `/api/chat/history` | Đã đăng nhập | Xóa lịch sử hội thoại chat của người dùng hiện tại |
 
-Quản trị viên dùng PATCH /api/admin/employers/{id}/verify với is_verified để xác minh hoặc thu hồi xác minh doanh nghiệp. Doanh nghiệp mới đăng ký cần được xác minh trước khi đăng ca.
+### Sinh viên — Dashboard, Lịch học, Hồ sơ & Vị trí
 
-Chủ ca dùng PATCH /api/shifts/{id}/status với status OPEN hoặc CLOSED để mở hay đóng tuyển. Ca tự chuyển FULL khi đã nhận đủ người và không thể mở lại khi hết chỗ.
+| Method | Path | Quyền yêu cầu | Mô tả |
+|---|---|---|---|
+| GET | `/api/student/dashboard` | `STUDENT` | KPI và các ca mở được gợi ý kèm Match Score |
+| GET | `/api/schedules` | `STUDENT` | Danh sách lịch `STUDY`, `BUSY`, `FREE`, `WORK` của sinh viên |
+| POST | `/api/schedules` | `STUDENT` | Thêm một khoảng lịch `STUDY`, `BUSY` hoặc `FREE` |
+| POST | `/api/schedules/import` | `STUDENT` | Nhập hàng loạt lịch; `replace=true` thay lịch cũ (giữ lịch ca `SHIFT`) |
+| POST | `/api/schedules/sync-school` | `STUDENT` | Đồng bộ lịch học từ cổng lịch NoteClass (`source: SCHOOL`) |
+| DELETE | `/api/schedules/{schedule_id}` | `STUDENT` | Xóa một mục lịch (không cho xóa lịch ca `SHIFT`) |
+| GET | `/api/student/applications` | `STUDENT` | Danh sách đơn ứng tuyển và lời mời của mình |
+| PUT | `/api/student/location` | `STUDENT` | Lưu/xóa tọa độ tự nguyện `{latitude, longitude}` (cả hai `null` để xóa) |
+| GET | `/api/employers/{employer_id}/profile` | `STUDENT` | Hồ sơ công khai doanh nghiệp, ca mở, lịch sử, đánh giá và trạng thái theo dõi |
+| PUT | `/api/employers/{employer_id}/follow` | `STUDENT` | Theo dõi doanh nghiệp để nhận thông báo khi có ca mới |
+| DELETE | `/api/employers/{employer_id}/follow` | `STUDENT` | Bỏ theo dõi doanh nghiệp |
+| GET | `/api/student/followed-employers` | `STUDENT` | Danh sách doanh nghiệp đang theo dõi |
 
-Chủ ca dùng POST /api/shifts/{id}/invitations với student_id để mời sinh viên phù hợp. Sinh viên trả lời qua PATCH /api/applications/{id}/respond với accept true hoặc false; khi nhận lời, ca được xếp vào lịch. Doanh nghiệp có thể dùng PATCH /api/applications/{id}/reject để từ chối đơn đang chờ.
+### Doanh nghiệp — Dashboard, Gói, Thanh toán & Ứng viên
+
+| Method | Path | Quyền yêu cầu | Mô tả |
+|---|---|---|---|
+| GET | `/api/dashboard` | `EMPLOYER` | KPI, ca gần đây, ứng viên phù hợp, số đơn 7 ngày UTC và 5 ca sắp tới |
+| GET | `/api/employer/plan` | `EMPLOYER` | Gói hiện tại, lượt đã dùng/còn lại và thời hạn sử dụng |
+| POST | `/api/employer/checkout` | `EMPLOYER` | Tạo đơn mua gói theo giá server (chỉ mở khi `PAYMENTS_MODE=sandbox`) |
+| GET | `/api/employer/payments` | `EMPLOYER` | Lịch sử giao dịch mua gói của doanh nghiệp |
+| GET | `/api/employer/payments/{payment_id}` | `EMPLOYER` | Chi tiết một giao dịch mua gói của doanh nghiệp |
+| POST | `/api/payments/sandbox/{payment_id}` | `EMPLOYER` | Mô phỏng kết quả thanh toán sandbox (`SUCCESS`/`FAILED`/`CANCELLED`) |
+| POST | `/api/payments/webhook` | Không (HMAC `x-edushift-signature`) | Webhook sandbox kích hoạt gói idempotent theo `event_id` |
+| GET | `/api/candidates` | `EMPLOYER` | Ứng viên phù hợp với `?shift_id=<UUID>` (mặc định ca mở mới nhất) |
+| GET | `/api/students/{student_id}/profile` | `EMPLOYER` | Xem hồ sơ, kỹ năng, lịch sử ứng tuyển và đánh giá của sinh viên |
+
+### Ca làm, Đơn ứng tuyển, Chấm công & Đánh giá
+
+| Method | Path | Quyền yêu cầu | Mô tả |
+|---|---|---|---|
+| GET | `/api/shifts` | `STUDENT` / `EMPLOYER` / `ADMIN` | Danh sách ca theo vai trò; hỗ trợ lọc `?status=` |
+| POST | `/api/shifts` | `EMPLOYER` (đã xác minh) | Tạo ca mới (kiểm tra và trừ lượt Free/gói trong transaction) |
+| GET | `/api/shifts/{shift_id}` | `STUDENT` / `EMPLOYER` / `ADMIN` | Chi tiết ca; sinh viên nhận thêm Match Score và trạng thái đơn/chấm công |
+| PATCH | `/api/shifts/{shift_id}/status` | `EMPLOYER` (chủ ca) | Mở (`OPEN`) hoặc đóng (`CLOSED`) tuyển cho ca |
+| POST | `/api/shifts/{shift_id}/invitations` | `EMPLOYER` (chủ ca) | Mời sinh viên phù hợp lịch nhận ca (`INVITED`) |
+| GET | `/api/shifts/{shift_id}/applications` | `EMPLOYER` (chủ ca) | Danh sách đơn ứng tuyển của ca |
+| POST | `/api/applications` | `STUDENT` | Ứng tuyển vào ca mở (`{shift_id}`) |
+| PATCH | `/api/applications/{application_id}/accept` | `EMPLOYER` (chủ ca) | Chấp nhận đơn `PENDING` và tự xếp ca vào lịch sinh viên |
+| PATCH | `/api/applications/{application_id}/reject` | `EMPLOYER` (chủ ca) | Từ chối đơn `PENDING` |
+| PATCH | `/api/applications/{application_id}/respond` | `STUDENT` | Trả lời lời mời `INVITED` (`{accept: true|false}`) |
+| POST | `/api/applications/{application_id}/cancel` | `EMPLOYER` (chủ ca) | Hủy ca đã nhận (`ACCEPTED`/`LEAVE_REQUESTED`) trước khi check-in |
+| POST | `/api/applications/{application_id}/leave-request` | `STUDENT` | Gửi yêu cầu xin nghỉ ca đã nhận trước khi check-in |
+| PATCH | `/api/applications/{application_id}/leave-request` | `EMPLOYER` (chủ ca) | Duyệt hoặc từ chối yêu cầu xin nghỉ ca của sinh viên |
+| PATCH | `/api/applications/{application_id}/check-in` | `STUDENT` | Check-in ca đã nhận từ 30 phút trước đến giờ kết thúc |
+| PATCH | `/api/applications/{application_id}/check-out` | `STUDENT` | Check-out sau giờ kết thúc khi đã check-in |
+| PATCH | `/api/applications/{application_id}/complete` | `EMPLOYER` (chủ ca) | Xác nhận hoàn thành chấm công sau check-out (`COMPLETED`) |
+| POST | `/api/applications/{application_id}/reviews` | `STUDENT` / `EMPLOYER` (thuộc đơn) | Đánh giá 1–5 sao sau khi đơn thành `COMPLETED` |
+
+### Thông báo & Push token
+
+| Method | Path | Quyền yêu cầu | Mô tả |
+|---|---|---|---|
+| GET | `/api/notifications` | Đã đăng nhập | Danh sách tối đa 30 thông báo trong app gần nhất |
+| PATCH | `/api/notifications/read-all` | Đã đăng nhập | Đánh dấu tất cả thông báo của mình đã đọc |
+| PATCH | `/api/notifications/{notification_id}/read` | Đã đăng nhập | Đánh dấu một thông báo đã đọc |
+| POST | `/api/push-tokens` | `STUDENT` | Đăng ký Expo push token của thiết bị (`{token, platform}`) |
+| DELETE | `/api/push-tokens` | `STUDENT` | Hủy Expo push token của thiết bị |
+
+### Quản trị (`ADMIN`)
+
+| Method | Path | Quyền yêu cầu | Mô tả |
+|---|---|---|---|
+| GET | `/api/admin/dashboard` | `ADMIN` | Thống kê tổng quan và 8 tài khoản mới nhất |
+| GET | `/api/admin/settings` | `ADMIN` | Toàn bộ cấu hình hệ thống |
+| PUT | `/api/admin/settings/{key}` | `ADMIN` | Cập nhật cấu hình branding, SEO hoặc landing |
+| GET | `/api/admin/users` | `ADMIN` | Tìm/lọc danh sách người dùng (`?q=&role=`) |
+| POST | `/api/admin/users` | `ADMIN` | Tạo tài khoản `STUDENT`, `EMPLOYER` hoặc `ADMIN` |
+| GET | `/api/admin/users/{target_id}` | `ADMIN` | Chi tiết một tài khoản người dùng |
+| PATCH | `/api/admin/users/{target_id}` | `ADMIN` | Sửa hồ sơ, vai trò (khi chưa có lịch sử) hoặc khóa/mở khóa (`is_active`) |
+| DELETE | `/api/admin/users/{target_id}` | `ADMIN` | Xóa mềm tài khoản (`deleted_at`, khóa đăng nhập, giữ lịch sử) |
+| PATCH | `/api/admin/employers/{employer_id}/verify` | `ADMIN` | Xác minh hoặc thu hồi xác minh doanh nghiệp |
+| GET | `/api/admin/shifts` | `ADMIN` | Danh sách toàn bộ ca làm trên hệ thống |
+| GET | `/api/admin/plans` | `ADMIN` | Danh sách toàn bộ gói đăng ca (kể cả gói ngừng bán) |
+| POST | `/api/admin/plans` | `ADMIN` | Tạo gói đăng ca trả phí mới |
+| PATCH | `/api/admin/plans/{plan_id}` | `ADMIN` | Sửa tên, giá, lượt, thời hạn, mô tả hoặc trạng thái bán của gói |
+| GET | `/api/admin/notification-policies` | `ADMIN` | Danh sách mẫu và cấu hình kênh thông báo theo `kind` |
+| PATCH | `/api/admin/notification-policies/{kind}` | `ADMIN` | Sửa mẫu `{title}`/`{body}` và bật/tắt kênh `in_app`/`email`/`push` |
+| GET | `/api/admin/notification-policies/{kind}/preview` | `ADMIN` | Xem trước tiêu đề và nội dung mẫu thông báo đã lưu |
+
+Thông báo luôn được lưu trong database để xem tại `/api/notifications` (khi `in_app_enabled=true`). Worker `python -m app.push_worker` gửi push chung chung qua Expo Push Service cho token sinh viên đăng ký trong 30 ngày gần nhất; không đưa tên ca hoặc nội dung riêng tư lên màn hình khóa. Worker thử lại tối đa 5 lần với thời gian chờ tăng dần khi Expo hoặc SMTP trả lỗi tạm thời, và xóa token khi Expo báo `DeviceNotRegistered`. Token chỉ dùng cho một tài khoản tại một thời điểm. Cần EAS project ID và bản build native trên thiết bị thật để kiểm tra push đầu cuối.
+
+## Xác minh, gói đăng ca và vận hành tuyển dụng
+
+- Doanh nghiệp mới đăng ký cần được quản trị viên xác minh qua `PATCH /api/admin/employers/{employer_id}/verify` trước khi đăng ca.
+- Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ hoạt động ở chế độ sandbox** (`PAYMENTS_MODE=sandbox`, mặc định `disabled`).
+- Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi hết chỗ hoặc đã bắt đầu.
+- Chủ ca dùng `POST /api/shifts/{shift_id}/invitations` với `student_id` để mời sinh viên phù hợp. Sinh viên trả lời qua `PATCH /api/applications/{application_id}/respond` với `accept` (`true`/`false`). Chủ ca có thể hủy ca đã nhận (`POST /api/applications/{application_id}/cancel`) trước check-in; sinh viên có thể gửi yêu cầu xin nghỉ (`POST /api/applications/{application_id}/leave-request`) và chủ ca duyệt/từ chối (`PATCH /api/applications/{application_id}/leave-request`).
 
 ## Chấm công và đánh giá
 
 Sinh viên đã nhận ca có thể check-in trong khoảng từ 30 phút trước giờ bắt đầu đến giờ kết thúc. Check-out chỉ được phép sau giờ kết thúc. Doanh nghiệp xem mốc chấm công trong danh sách đơn và xác nhận hoàn thành sau check-out. Mỗi phía chỉ đánh giá một lần, từ 1 đến 5 sao, sau khi đơn thành `COMPLETED`. Trung bình sao của sinh viên và doanh nghiệp được tính từ review đã lưu.
 
-
 ## Lỗi
 
-`400` dữ liệu sai, `401` thiếu/sai token, `403` sai role, `404` không tìm thấy, `409` trùng hoặc xung đột lịch, `422` lỗi validation. Body có dạng `{ "detail": "..." }`.
+`400` dữ liệu sai, `401` thiếu/sai token, `402` hết lượt đăng ca, `403` sai role hoặc chưa xác minh, `404` không tìm thấy, `409` trùng hoặc xung đột lịch/trạng thái, `413` ảnh/logo vượt giới hạn, `422` lỗi validation, `429` giới hạn gửi lại/sai OTP, `502` lỗi cổng lịch trường, `503` dịch vụ chưa cấu hình (SMTP/payment/plan). Body có dạng `{ "detail": "..." }`.
 
 ## Lịch và Match Score
 
@@ -75,11 +152,11 @@ POST /api/schedules/import
 
 Thời gian có múi giờ được đổi sang UTC trước khi lưu. `STUDY` và `BUSY` chặn ca giao nhau; nếu có lịch `FREE`, ca phải nằm trọn trong thời gian rảnh. Điểm cơ bản gồm lịch 60, kỹ năng 25, đánh giá 15; xung đột thời gian được 0. Điểm đánh giá chỉ lấy từ review thật; sinh viên chưa có review không được gán sẵn 5 sao. Khi cả hai phía tự nhập tọa độ, điểm cơ bản chiếm 90% và khoảng cách theo bốn mức chiếm tối đa 10 điểm. API ứng viên không trả lịch hay tọa độ cá nhân.
 
-`POST /api/shifts` trả thêm `matched_students` và tạo thông báo cho sinh viên có điểm từ 80. Điểm ở `/api/applications` được tính lại khi ứng tuyển để phản ánh lịch mới nhất.
+`POST /api/shifts` trả thêm `matched_students` và tạo thông báo cho sinh viên có điểm từ 80 (trừ người đang theo dõi doanh nghiệp vì đã nhận thông báo `FOLLOWED_EMPLOYER`). Điểm ở `/api/applications` được tính lại khi ứng tuyển để phản ánh lịch mới nhất.
 
 `GET /api/dashboard` trả `activity_7_days: [{date, applications}]` cho 7 ngày UTC liên tiếp và `upcoming_schedule` gồm tối đa 5 ca chưa bắt đầu, không tính bản nháp. Mọi dữ liệu đều giới hạn theo doanh nghiệp đăng nhập. Thời gian của ca trong API có múi giờ UTC để trình duyệt hiển thị đúng giờ địa phương.
 
-`GET /api/shifts/{id}` yêu cầu đăng nhập. Sinh viên chỉ xem được ca mở hoặc ca mình đã ứng tuyển. Với sinh viên, `available` cho biết lịch có cho phép ứng tuyển hay không, còn `applied` dùng để vô hiệu hóa nút ứng tuyển lại. Backend vẫn kiểm tra trạng thái ca, giờ bắt đầu, lịch và đơn trùng tại `POST /api/applications`. Thời gian lịch và thông báo cũng trả kèm múi giờ UTC.
+`GET /api/shifts/{shift_id}` yêu cầu đăng nhập. Sinh viên chỉ xem được ca mở hoặc ca mình đã ứng tuyển. Với sinh viên, `available` cho biết lịch có cho phép ứng tuyển hay không, còn `applied` dùng để vô hiệu hóa nút ứng tuyển lại. Backend vẫn kiểm tra trạng thái ca, giờ bắt đầu, lịch và đơn trùng tại `POST /api/applications`. Thời gian lịch và thông báo cũng trả kèm múi giờ UTC.
 
 Khi doanh nghiệp chấp nhận đơn đang `PENDING`, API kiểm tra quyền sở hữu ca, số chỗ còn lại và lịch mới nhất của sinh viên. Đơn chuyển sang `ACCEPTED`; `GET /api/schedules` tự có thêm mục `type: "WORK"`, `source: "SHIFT"`, `application_id` và `shift_id` tương ứng ca đã nhận. Mục này chặn các ca trùng giờ khi matching. Khung `FREE` gốc được giữ để thấy ca được xếp trong giờ rảnh; mục `WORK` không thể xóa thủ công và không bị xóa khi nhập lịch với `replace=true` hoặc đồng bộ trường. Sinh viên nhận thông báo ca đã được duyệt.
 
