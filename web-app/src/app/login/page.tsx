@@ -5,6 +5,7 @@ import { BrandLogo } from '@/components/Branding';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
 import { LockOutlined, LoginOutlined, MailOutlined } from '@ant-design/icons';
+import { API_URL, setSession } from '@/lib/auth';
 
 type LoginValues = { identifier: string; password: string };
 export default function LoginPage() {
@@ -12,9 +13,14 @@ export default function LoginPage() {
   const handleLogin = async (values: LoginValues) => {
     setError(''); setLoading(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+      const res = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...values, client: 'web' }),
+      });
       const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(typeof data.detail === 'string' && data.detail ? data.detail : 'Đăng nhập thất bại');
-      localStorage.setItem('user', JSON.stringify(data));
+      setSession(data);
       const next = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null; const home = data.role === 'ADMIN' ? '/admin' : data.role === 'STUDENT' ? '/student' : '/dashboard'; router.replace(next && (data.role === 'ADMIN' ? next.startsWith('/admin') : data.role === 'STUDENT' ? ['/student', '/shifts', '/notifications'].some((path: string) => next.startsWith(path)) : ['/dashboard', '/shifts', '/candidates', '/notifications'].some((path: string) => next.startsWith(path))) ? next : home);
     } catch (err: unknown) { setError(err instanceof Error ? err.message : 'Đã xảy ra lỗi'); } finally { setLoading(false); }
   };

@@ -2,6 +2,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { CloseOutlined, DeleteOutlined, MessageOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
+import { getAccessToken, getInMemoryAccessToken, getStoredUser } from '@/lib/auth';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type ChatResponse = { answer: string };
@@ -27,10 +28,13 @@ export default function ChatWidget({ support = false }: { support?: boolean }) {
   useEffect(() => {
     let active = true;
     const refresh = async () => {
-      let token = '';
-      try { token = JSON.parse(localStorage.getItem('user') || '{}').access_token || ''; } catch { /* Guest session. */ }
-      if (accountRef.current === token) return;
-      accountRef.current = token;
+      const stored = getStoredUser();
+      const shouldCheckAuth = Boolean(getInMemoryAccessToken() || stored);
+      const token = shouldCheckAuth ? await getAccessToken() : null;
+      if (!active) return;
+      const accountKey = token ? (stored?.user_id || stored?.email || 'auth') : '';
+      if (accountRef.current === accountKey) return;
+      accountRef.current = accountKey;
       setAuthenticated(Boolean(token));
       setHistoryError('');
       if (!token) {
@@ -40,9 +44,9 @@ export default function ChatWidget({ support = false }: { support?: boolean }) {
       setMessages([]);
       try {
         const history = await api<ChatMessage[]>('/api/chat/history');
-        if (active && accountRef.current === token) setMessages(history);
+        if (active && accountRef.current === accountKey) setMessages(history);
       } catch {
-        if (active && accountRef.current === token) setHistoryError('Chưa tải được lịch sử chat. Bạn có thể thử mở lại.');
+        if (active && accountRef.current === accountKey) setHistoryError('Chưa tải được lịch sử chat. Bạn có thể thử mở lại.');
       }
     };
     window.addEventListener('edushift-account-updated', refresh);

@@ -5,11 +5,11 @@ import { useEffect, useState } from 'react';
 import { AppstoreOutlined, BellOutlined, CalendarOutlined, CheckCircleOutlined, ClockCircleOutlined, DashboardOutlined, DownOutlined, LogoutOutlined, MenuOutlined, SearchOutlined, TeamOutlined, UnorderedListOutlined, UserOutlined, SettingOutlined } from '@ant-design/icons';
 import { Avatar, Badge, Button, Divider, Drawer, Popover } from 'antd';
 import { api } from '@/lib/api';
+import { getStoredUser, logout as authLogout, type StoredUser } from '@/lib/auth';
 import ChatWidget from '@/components/ChatWidget';
 import { BrandLogo } from '@/components/Branding';
 
 type Role = 'STUDENT' | 'EMPLOYER' | 'ADMIN';
-type User = { role: Role; username?: string; email?: string; avatar_data?: string | null; profile?: { full_name?: string; company_name?: string } };
 type Notification = { id: string; shift_id?: string | null; title: string; body: string; kind: string; is_read: boolean; created_at: string };
 const navigation = {
   STUDENT: [
@@ -39,12 +39,12 @@ const notificationMeta: Record<string, { label: string; className: string; icon:
 function notificationKind(kind: string) { return notificationMeta[kind] || { label: 'CẬP NHẬT', className: 'pink', icon: <BellOutlined /> }; }
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname(); const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useEffect(() => {
     const refreshUser = () => {
-      try { setUser(JSON.parse(localStorage.getItem('user') || 'null')); } catch { setUser(null); }
+      setUser(getStoredUser());
     };
     const timer = window.setTimeout(() => {
       refreshUser();
@@ -55,10 +55,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => { window.clearTimeout(timer); window.removeEventListener('edushift-account-updated', refreshUser); window.removeEventListener('storage', refreshUser); };
   }, []);
   const role: Role = user?.role || 'STUDENT';
-  const name = user?.profile?.full_name || user?.profile?.company_name || user?.username || user?.email || 'Tài khoản';
+  const name = (user?.profile?.full_name as string | undefined) || (user?.profile?.company_name as string | undefined) || user?.username || user?.email || 'Tài khoản';
   const initials = name.split(/\s+/).map(part => part[0]).join('').slice(-2).toUpperCase();
   const unread = notifications.filter(item => !item.is_read).length;
-  const logout = () => { setMobileMenuOpen(false); localStorage.removeItem('user'); router.replace('/login'); };
+  const logout = async () => {
+    setMobileMenuOpen(false);
+    await authLogout();
+    router.replace('/login');
+  };
   const isActive = (href: string) => pathname === href || (href === '/shifts' && pathname === '/shifts/new');
   const notificationTarget = (item: Notification) => {
     if (!item.shift_id) return '/notifications';
@@ -84,7 +88,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const accountPanel = <div className="account-popover">
     <div className="account-popover-head"><Avatar size={42} src={user?.avatar_data || undefined} style={{ backgroundColor: '#FFE0EA', color: '#B10E6B', fontWeight: 700 }}>{initials}</Avatar><div><strong>{name}</strong><small>{user?.email || user?.username || 'Tài khoản EduShift'}</small></div></div>
     <Link href="/profile" className="account-popover-link"><UserOutlined /> Hồ sơ cá nhân</Link>
-    <button type="button" className="account-popover-logout" onClick={logout}><LogoutOutlined /> Đăng xuất</button>
+    <button type="button" className="account-popover-logout" onClick={() => { void logout(); }}><LogoutOutlined /> Đăng xuất</button>
   </div>;
   return <div className={'product-shell role-' + role.toLowerCase()}>
     {role === 'EMPLOYER' && <aside className="employer-sidebar">
@@ -104,7 +108,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <Drawer className="product-mobile-drawer" title={<Link href={home[role]} className="brand" onClick={() => setMobileMenuOpen(false)}><BrandLogo /></Link>} placement="left" size={320} open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}>
       <span className="mobile-menu-caption">{role === 'STUDENT' ? 'Không gian sinh viên' : role === 'ADMIN' ? 'Bảng điều hành' : 'Không gian doanh nghiệp'}</span>
       <nav id="mobile-product-navigation" className="mobile-product-nav" aria-label="Điều hướng mobile">{navigation[role].map(link => <Link key={link.href} href={link.href} className={isActive(link.href) ? 'active' : ''} aria-current={isActive(link.href) ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)}><span>{link.icon}</span>{link.label}</Link>)}<Link href="/notifications" className={pathname === '/notifications' ? 'active' : ''} aria-current={pathname === '/notifications' ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)}><span><BellOutlined /></span>Thông báo{unread > 0 && <Badge count={unread} size="small" />}</Link><Link href="/profile" className={pathname === '/profile' ? 'active' : ''} aria-current={pathname === '/profile' ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)}><span><UserOutlined /></span>Hồ sơ cá nhân</Link></nav>
-      <button className="mobile-menu-logout" type="button" onClick={logout}><LogoutOutlined /> Đăng xuất</button>
+      <button className="mobile-menu-logout" type="button" onClick={() => { void logout(); }}><LogoutOutlined /> Đăng xuất</button>
     </Drawer>
     <main className="product-content">{children}</main><ChatWidget support={Boolean(user)} />
   </div>;

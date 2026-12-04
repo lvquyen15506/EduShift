@@ -4,11 +4,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Card, Empty, Skeleton } from 'antd';
 import { api } from '@/lib/api';
+import { getStoredUser } from '@/lib/auth';
 import AppShell from '@/components/AppShell';
 
 type Plan = { id: string; code: string; name: string; price: number; post_limit: number; duration_days: number | null; description: string };
-const subscribeStorage = (onChange: () => void) => { window.addEventListener('storage', onChange); return () => window.removeEventListener('storage', onChange); };
-const readStoredRole = (): string | null => { try { return JSON.parse(localStorage.getItem('user') || '{}').role || null; } catch { return null; } };
+const subscribeStorage = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  window.addEventListener('edushift-account-updated', onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener('edushift-account-updated', onChange);
+  };
+};
+const readStoredRole = (): string | null => getStoredUser()?.role || null;
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 export default function Pricing() {
   const router = useRouter();
@@ -29,7 +37,7 @@ export default function Pricing() {
   useEffect(() => { api<Plan[]>('/api/plans').then(setPlans).catch(e => setError(e.message)); }, []);
   useEffect(() => { api<{ available: boolean }>('/api/payments/config').then(value => setPaymentsReady(value.available)).catch(() => setPaymentsReady(false)); }, []);
   async function buy(plan: Plan) {
-    if (!localStorage.getItem('user')) { router.push('/login?next=' + encodeURIComponent('/pricing')); return; }
+    if (!getStoredUser()) { router.push('/login?next=' + encodeURIComponent('/pricing')); return; }
     setError(''); setBuying(plan.id);
     try {
       const order = await api<{ checkout_url: string }>('/api/employer/checkout', { method: 'POST', body: JSON.stringify({ plan_id: plan.id }) });
