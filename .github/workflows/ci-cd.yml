@@ -18,7 +18,7 @@ jobs:
         working-directory: backend
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/edushift_test
-      JWT_SECRET: ci-only-test-secret
+      JWT_SECRET: ci-only-test-secret-padded-to-32-chars
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

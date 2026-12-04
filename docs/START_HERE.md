@@ -208,7 +208,22 @@ Lưu ý: migration gốc `0001_baseline` không hỗ trợ `downgrade` (ném
 `NotImplementedError` có chủ đích); khi cần quay lại trạng thái trước baseline trên
 production, khôi phục từ bản backup `pg_dump`.
 
-## 10. Các lệnh kiểm thử trước khi phát hành
+## 10. Quản lý thư viện (dependency)
+
+- Backend: khai báo thư viện cấp cao trong `backend/requirements.in`; `backend/requirements.txt`
+  là bản **ghim đầy đủ** được sinh tự động, không sửa tay. Sau khi đổi `requirements.in`:
+
+  ```bash
+  cd backend
+  docker run --rm -v "$PWD:/w" -w /w python:3.11-slim sh -c "pip install -q pip-tools && pip-compile --strip-extras --no-header -o requirements.txt requirements.in"
+  ```
+
+  `bcrypt` được giữ ở 4.0.x có chủ đích (tương thích passlib). JWT dùng `PyJWT`.
+- Web/mobile: `package-lock.json` là nguồn ghim phiên bản; dùng `npm ci` khi cài.
+- Dependabot (`.github/dependabot.yml`) mở PR cập nhật hằng tuần cho pip, npm và GitHub Actions.
+  Gói Expo SDK nâng bằng `npx expo install --fix`, không merge PR major của Expo riêng lẻ.
+
+## 11. Các lệnh kiểm thử trước khi phát hành
 
 ```bash
 cd backend && python -m pytest -q

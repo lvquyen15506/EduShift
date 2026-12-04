@@ -1,0 +1,40 @@
+# Weekly dependency updates. Minor/patch bumps are grouped into one PR per
+# ecosystem; major versions arrive as separate PRs so they can be reviewed.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    groups:
+      backend-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # passlib needs bcrypt 4.0.x (see backend/requirements.in).
+      - dependency-name: bcrypt
+  - package-ecosystem: npm
+    directory: /web-app
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    groups:
+      web-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /mobile-app
+    schedule: {interval: weekly, day: monday}
+    open-pull-requests-limit: 5
+    groups:
+      mobile-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Expo SDK packages must move together via `npx expo install --fix`.
+      - dependency-name: "expo*"
+        update-types: [version-update:semver-major]
+      - dependency-name: react-native
+        update-types: [version-update:semver-major, version-update:semver-minor]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: monday}
+    groups:
+      actions:
+        patterns: ["*"]
