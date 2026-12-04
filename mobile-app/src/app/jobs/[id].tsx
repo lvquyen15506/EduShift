@@ -19,7 +19,12 @@ export default function JobDetail() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const load = useCallback(async () => {
-    if (!session || !id) return;
+    if (!session) return;
+    if (!id) {
+      setError('Không tìm thấy thông tin ca làm.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const next = await api<ShiftDetail>('/api/shifts/' + encodeURIComponent(id), { token: session.access_token });
@@ -31,7 +36,8 @@ export default function JobDetail() {
 
   if (sessionLoading) return <LoadingView />;
   if (!session) return <Redirect href="/login" />;
-  if (loading && !shift) return <LoadingView />;
+  if (!id) return <Notice title="Không tải được ca làm" detail="Không tìm thấy thông tin ca làm." />;
+  if (loading && (!shift || shift.id !== id)) return <LoadingView />;
   if (!shift) return <Notice title="Không tải được ca làm" detail={error} onRetry={() => { void load(); }} />;
 
   const canApply = shift.status === 'OPEN' && !shift.applied && !shift.invitation_id;
@@ -86,7 +92,7 @@ export default function JobDetail() {
     {shift.application_id && <View style={styles.card}><Text style={styles.section}>Chấm công và đánh giá</Text><Text style={styles.line}>{shift.application_status === 'COMPLETED' ? 'Ca đã được doanh nghiệp xác nhận hoàn thành.' : shift.checked_out_at ? 'Đã check-out, đang chờ doanh nghiệp xác nhận.' : shift.checked_in_at ? 'Đã check-in.' : 'Bạn đã nhận ca. Check-in từ 30 phút trước giờ bắt đầu.'}</Text>{shift.application_status === 'ACCEPTED' && !shift.checked_in_at && <ActionButton title="Check-in" onPress={() => { void attendance('check-in'); }} busy={busy} />}{shift.application_status === 'ACCEPTED' && shift.checked_in_at && !shift.checked_out_at && <ActionButton title="Check-out" onPress={() => { void attendance('check-out'); }} busy={busy} />}{shift.application_status === 'COMPLETED' && !shift.reviewed && <><Text style={styles.line}>Đánh giá doanh nghiệp (1–5 sao)</Text><View style={styles.tags}>{[1, 2, 3, 4, 5].map(value => <Pressable key={value} accessibilityRole="button" accessibilityLabel={`${value} sao`} onPress={() => setRating(value)}><Text style={styles.tag}>{value <= rating ? '★' : '☆'}</Text></Pressable>)}</View><TextInput style={styles.input} placeholder="Nhận xét (không bắt buộc)" value={comment} onChangeText={setComment} multiline maxLength={1000} /><ActionButton title="Gửi đánh giá" onPress={() => { void review(); }} busy={busy} /></>}{shift.reviewed && <Text style={styles.reason}>Bạn đã đánh giá ca này.</Text>}</View>}
     {shift.available === false && !shift.applied ? <Text style={styles.warning}>Ca này trùng lịch đã khai báo. Bạn vẫn có thể gửi đơn; hãy cân nhắc lịch học, nghỉ ngơi và di chuyển.</Text> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
-    {shift.invitation_id ? <><ActionButton title="Nhận lời mời" onPress={() => { void respond(true); }} busy={busy} /><ActionButton title="Từ chối lời mời" secondary onPress={() => { void respond(false); }} disabled={busy} /></> : <ActionButton title={shift.applied ? 'Đã có đơn hoặc đã nhận ca' : canApply ? 'Ứng tuyển ngay' : 'Ca này chưa thể ứng tuyển'} onPress={apply} disabled={!canApply} busy={busy} />}
+    {shift.invitation_id ? <><ActionButton title="Nhận lời mời" onPress={() => { void respond(true); }} busy={busy} /><ActionButton title="Từ chối lời mời" secondary onPress={() => { void respond(false); }} disabled={busy} /></> : <ActionButton title={shift.applied ? 'Đã có đơn hoặc đã nhận ca' : canApply ? 'Ứng tuyển ngay' : 'Ca này chưa thể ứng tuyển'} onPress={() => { void apply(); }} disabled={!canApply} busy={busy} />}
   </ScrollView>;
 }
 

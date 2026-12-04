@@ -15,7 +15,7 @@ export default function Notifications() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(async (refresh = false) => {
-    if (!session) return;
+    if (!session) { setLoading(false); setRefreshing(false); return; }
     if (refresh) setRefreshing(true); else setLoading(true);
     try { setItems(await api<NotificationItem[]>('/api/notifications', { token: session.access_token })); setError(''); }
     catch (cause) { setError(errorMessage(cause)); }
@@ -42,7 +42,7 @@ export default function Notifications() {
     data={items || []}
     keyExtractor={item => item.id}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={colors.magenta} />}
-    ListHeaderComponent={<View><Text style={styles.eyebrow}>CẬP NHẬT MỚI</Text><Text style={styles.heading}>Thông báo</Text><Text style={styles.subtitle}>Ca mới từ doanh nghiệp bạn theo dõi, ca phù hợp và trạng thái ứng tuyển.</Text><View style={styles.headerRow}><Text style={styles.count}>{items?.filter(item => !item.is_read).length || 0} chưa đọc</Text><Pressable accessibilityRole="button" disabled={busy || !items?.some(item => !item.is_read)} onPress={() => { void markAllRead(); }}><Text style={styles.mark}>Đánh dấu đã đọc</Text></Pressable></View>{error ? <Text style={styles.error}>{error}</Text> : null}</View>}
+    ListHeaderComponent={<View><Text style={styles.eyebrow}>CẬP NHẬT MỚI</Text><Text style={styles.heading}>Thông báo</Text><Text style={styles.subtitle}>Ca mới từ doanh nghiệp bạn theo dõi, ca phù hợp và trạng thái ứng tuyển.</Text><View style={styles.headerRow}><Text style={styles.count}>{items?.filter(item => !item.is_read).length || 0} chưa đọc</Text><Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !items?.some(item => !item.is_read), busy }} disabled={busy || !items?.some(item => !item.is_read)} onPress={() => { void markAllRead(); }}><Text style={[styles.mark, (busy || !items?.some(item => !item.is_read)) && styles.markDisabled]}>{busy ? 'Đang cập nhật...' : 'Đánh dấu đã đọc'}</Text></Pressable></View>{error ? <Text style={styles.error}>{error}</Text> : null}</View>}
     ListEmptyComponent={<Notice title="Chưa có thông báo" detail="Khi có ca phù hợp hoặc cập nhật đơn ứng tuyển, bạn sẽ thấy ở đây." />}
     renderItem={({ item }) => <Pressable accessibilityRole={item.shift_id ? 'button' : undefined} accessibilityLabel={item.shift_id ? `${item.title}. Xem chi tiết ca làm` : undefined} onPress={item.shift_id ? () => router.push({ pathname: '/jobs/[id]', params: { id: item.shift_id! } }) : undefined} style={[styles.card, !item.is_read && styles.unread]}><Text style={styles.title}>{item.title}</Text><Text style={styles.body}>{item.body}</Text><Text style={styles.time}>{new Date(item.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</Text>{item.shift_id ? <Text style={styles.link}>Xem ca làm →</Text> : null}</Pressable>}
   />;
@@ -57,6 +57,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 13 },
   count: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   mark: { color: colors.magenta, fontSize: 12, fontWeight: '700' },
+  markDisabled: { opacity: 0.45 },
   card: { marginBottom: 10, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', gap: 6 },
   unread: { borderLeftWidth: 4, borderLeftColor: colors.magenta, backgroundColor: '#fffafd' },
   title: { color: colors.ink, fontSize: 14, fontWeight: '800' },
