@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, InputNumber, Modal, Switch, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Skeleton, Switch, Table, Tag, message } from 'antd';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 
 type Plan = { id: string; code: string; name: string; price: number; post_limit: number; duration_days: number; description: string; is_active: boolean };
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 export default function AdminPlans() {
-  const [rows, setRows] = useState<Plan[]>([]);
+  const [rows, setRows] = useState<Plan[] | null>(null);
   const [editing, setEditing] = useState<Plan | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,13 +31,13 @@ export default function AdminPlans() {
   }
   return <AppShell>{holder}<div className="role-page admin-page"><div className="role-heading"><div><span className="eyebrow">QUẢN TRỊ / BẢNG GIÁ</span><h1>Gói đăng ca</h1><p>Giá và hạn mức được áp dụng từ server. Giao dịch cũ giữ điều khoản tại lúc mua.</p></div><Button type="primary" onClick={() => show(null)}>Thêm gói</Button></div>
     {error && <Alert type="error" title={error} />}
-    <Card className="admin-table-card"><Table rowKey="id" dataSource={rows} scroll={{ x: 700 }} columns={[
+    {!rows ? (error ? null : <Skeleton active />) : <Card className="admin-table-card"><Table rowKey="id" dataSource={rows} scroll={{ x: 700 }} locale={{ emptyText: <Empty description="Chưa có gói đăng ca" /> }} columns={[
       { title: 'Gói', dataIndex: 'name' }, { title: 'Mã', dataIndex: 'code' },
       { title: 'Giá', dataIndex: 'price', render: money },
       { title: 'Lượt', dataIndex: 'post_limit' }, { title: 'Ngày', dataIndex: 'duration_days', render: (v: number | null) => v ?? 'Không hết hạn' },
       { title: 'Trạng thái', dataIndex: 'is_active', render: (v: boolean) => <Tag color={v ? 'green' : 'default'}>{v ? 'Đang bán' : 'Ngừng bán'}</Tag> },
       { title: 'Thao tác', render: (_: unknown, row: Plan) => row.code === 'FREE' ? null : <Button onClick={() => show(row)}>Sửa</Button> },
-    ]} /></Card>
+    ]} /></Card>}
     <Modal title={editing ? 'Sửa gói' : 'Thêm gói'} open={open} onOk={() => void save()} confirmLoading={busy} onCancel={() => setOpen(false)} destroyOnHidden>
       <Form form={form} layout="vertical"><Form.Item name="code" label="Mã gói" rules={[{ required: true }]}><Input disabled={Boolean(editing)} /></Form.Item>
         <Form.Item name="name" label="Tên gói" rules={[{ required: true }]}><Input /></Form.Item>
