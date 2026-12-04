@@ -7,6 +7,7 @@ import {
   clearSession,
   getAccessToken,
   getStoredUser,
+  hasSessionHint,
   isPublicPath,
   logout,
   refreshAccessToken,
@@ -38,6 +39,12 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const controller = new AbortController();
 
     const validate = async () => {
+      // Signed out (no cached account and no in-memory token): skip the refresh call,
+      // which can only answer 401, and go straight to the login page.
+      if (!hasSessionHint()) {
+        router.replace('/login?next=' + encodeURIComponent(pathname));
+        return;
+      }
       const token = await getAccessToken();
       if (controller.signal.aborted) return;
       if (!token) {
