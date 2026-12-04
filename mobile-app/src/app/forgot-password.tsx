@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '../components/Ui';
 import { api, errorMessage } from '../lib/api';
+import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '../lib/password';
 import { colors } from '../theme';
 
 export default function ForgotPassword() {
@@ -26,7 +27,8 @@ export default function ForgotPassword() {
   }
 
   async function confirm() {
-    if (!/^\d{6}$/.test(code) || password.length < 6) { setError('Nhập mã OTP 6 số và mật khẩu mới từ 6 ký tự.'); return; }
+    if (!/^\d{6}$/.test(code)) { setError('Nhập mã OTP gồm 6 chữ số.'); return; }
+    if (!isValidNewPassword(password)) { setError(PASSWORD_RULE_MESSAGE); return; }
     setBusy(true); setError('');
     try {
       await api('/api/auth/password-reset/confirm', { method: 'POST', body: { email: email.trim().toLowerCase(), code, new_password: password } });
@@ -43,7 +45,7 @@ export default function ForgotPassword() {
         {stage === 'request' ? <><Text style={styles.label}>Email</Text><TextInput style={styles.input} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" placeholder="ban@example.com" placeholderTextColor="#9b8790" /></> : null}
         {stage === 'confirm' ? <>
           <Text style={styles.label}>Mã OTP</Text><TextInput style={styles.input} value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" placeholder="6 chữ số" placeholderTextColor="#9b8790" />
-          <Text style={styles.label}>Mật khẩu mới</Text><TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry placeholder="Ít nhất 6 ký tự" placeholderTextColor="#9b8790" />
+          <Text style={styles.label}>Mật khẩu mới</Text><TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry placeholder="Ít nhất 8 ký tự, gồm cả chữ và số" placeholderTextColor="#9b8790" />
         </> : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}

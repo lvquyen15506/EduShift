@@ -6,6 +6,22 @@ import { api } from '@/lib/api';
 
 type Plan = { id: string; code: string; name: string; price: number; post_limit: number; duration_days: number; description: string; is_active: boolean };
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+
+function integerRangeRule(label: string, min: number, max: number) {
+  return {
+    validator: (_: unknown, value: unknown) => {
+      if (value === null || value === undefined || value === '') {
+        return Promise.resolve();
+      }
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+        return Promise.reject(
+          new Error(`${label} phải là số nguyên từ ${min.toLocaleString('vi-VN')} đến ${max.toLocaleString('vi-VN')}`),
+        );
+      }
+      return Promise.resolve();
+    },
+  };
+}
 export default function AdminPlans() {
   const [rows, setRows] = useState<Plan[] | null>(null);
   const [editing, setEditing] = useState<Plan | null>(null);
@@ -16,7 +32,7 @@ export default function AdminPlans() {
   const [msg, holder] = message.useMessage();
   async function refresh() { try { setRows(await api<Plan[]>('/api/admin/plans')); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'Không thể tải gói'); } }
   useEffect(() => { api<Plan[]>('/api/admin/plans').then(setRows).catch(e => setError(e instanceof Error ? e.message : 'Không thể tải gói')); }, []);
-  function show(row: Plan | null) { setEditing(row); form.setFieldsValue(row || { is_active: true }); setOpen(true); }
+  function show(row: Plan | null) { setEditing(row); form.resetFields(); form.setFieldsValue(row || { is_active: true }); setOpen(true); }
   async function save() {
     let values: Record<string, unknown>;
     try { values = await form.validateFields(); } catch { return; }
@@ -41,9 +57,9 @@ export default function AdminPlans() {
     <Modal title={editing ? 'Sửa gói' : 'Thêm gói'} open={open} onOk={() => void save()} confirmLoading={busy} onCancel={() => setOpen(false)} destroyOnHidden>
       <Form form={form} layout="vertical"><Form.Item name="code" label="Mã gói" rules={[{ required: true }]}><Input disabled={Boolean(editing)} /></Form.Item>
         <Form.Item name="name" label="Tên gói" rules={[{ required: true }]}><Input /></Form.Item>
-        <Form.Item name="price" label="Giá VNĐ" rules={[{ required: true }]}><InputNumber min={1000} style={{ width: '100%' }} /></Form.Item>
-        <Form.Item name="post_limit" label="Lượt đăng ca" rules={[{ required: true }]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
-        <Form.Item name="duration_days" label="Thời hạn (ngày)" rules={[{ required: true }]}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
+        <Form.Item name="price" label="Giá VNĐ" rules={[{ required: true, message: 'Vui lòng nhập giá gói' }, integerRangeRule('Giá VNĐ', 1000, 1000000000)]}><InputNumber style={{ width: '100%' }} /></Form.Item>
+        <Form.Item name="post_limit" label="Lượt đăng ca" rules={[{ required: true, message: 'Vui lòng nhập lượt đăng ca' }, integerRangeRule('Lượt đăng ca', 1, 100000)]}><InputNumber style={{ width: '100%' }} /></Form.Item>
+        <Form.Item name="duration_days" label="Thời hạn (ngày)" rules={[{ required: true, message: 'Vui lòng nhập thời hạn' }, integerRangeRule('Thời hạn (ngày)', 1, 3650)]}><InputNumber style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="description" label="Quyền lợi"><Input.TextArea rows={3} /></Form.Item>
         <Form.Item name="is_active" label="Đang bán" valuePropName="checked"><Switch /></Form.Item>
       </Form>

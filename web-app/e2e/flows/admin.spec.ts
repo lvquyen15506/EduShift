@@ -58,6 +58,30 @@ test.describe('Flow: Admin users & plans', () => {
       await expect(freeRow).toContainText('Miễn phí');
       await expect(freeRow).toContainText('Đang bán');
 
+      let createPlanCalled = false;
+      await page.route('**/api/admin/plans', async (route) => {
+        if (route.request().method() === 'POST') {
+          createPlanCalled = true;
+          await route.abort();
+          return;
+        }
+        await route.continue();
+      });
+
+      await page.getByRole('button', { name: 'Thêm gói' }).click();
+      const modal = page.locator('.ant-modal');
+      await expect(modal).toBeVisible();
+
+      await modal.getByLabel('Mã gói').fill('TEST_NEG');
+      await modal.getByLabel('Tên gói').fill('Gói âm');
+      await modal.getByLabel('Giá VNĐ').fill('-1000');
+      await modal.getByLabel('Lượt đăng ca').fill('-1');
+      await modal.getByLabel('Thời hạn (ngày)').fill('-5');
+      await modal.locator('.ant-modal-footer .ant-btn-primary').click();
+
+      await expect(modal.locator('.ant-form-item-explain-error')).toHaveCount(3);
+      expect(createPlanCalled, 'Create plan API should not be called for invalid values').toBe(false);
+
       collector.assertNoErrors('admin plans list');
     } finally {
       await context.close();

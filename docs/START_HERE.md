@@ -43,7 +43,8 @@ khoản đã có. Dữ liệu doanh nghiệp, sinh viên và ca thật vì thế
 ```bash
 git clone <repo-url> edushift
 cd edushift
-cp .env.example .env          # mẫu biến môi trường cho phát triển local
+cp .env.local.example .env    # mẫu local sẵn Mailpit (OTP) và PAYMENTS_MODE=sandbox
+# hoặc: cp .env.example .env  # mẫu mặc định tắt thanh toán (PAYMENTS_MODE=disabled)
 docker compose up -d --build
 ```
 
@@ -73,7 +74,9 @@ File `.env` không được commit. Không đặt Gemini key vào `NEXT_PUBLIC_*
 
 ### Local
 
-`.env.example` ở thư mục gốc liệt kê đầy đủ các biến cho môi trường phát triển (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE`, `SMTP_*`). Trong `docker-compose.yml`, database, `JWT_SECRET` và Mailpit có sẵn mặc định và `PAYMENTS_MODE` mặc định là `disabled`. Có thể chỉnh hoặc thêm vào `.env`:
+Để chạy local nhanh với hộp thư thử nghiệm Mailpit và thanh toán sandbox, chép `.env.local.example` thành `.env` ở thư mục gốc (`cp .env.local.example .env`). File này cấu hình sẵn các giá trị chỉ dùng cho máy phát triển: SMTP trỏ tới `mailpit:1025` (`SMTP_STARTTLS=false`, `SMTP_SSL=false`, tài khoản/mật khẩu rỗng, `SMTP_FROM=no-reply@edushift.local`) và `PAYMENTS_MODE=sandbox`.
+
+`.env.example` ở thư mục gốc cũng liệt kê đầy đủ các biến cho môi trường phát triển (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE`, `SMTP_*`), nhưng đặt `PAYMENTS_MODE=disabled`. Trong `docker-compose.yml`, database, `JWT_SECRET` và Mailpit có sẵn mặc định và `PAYMENTS_MODE` mặc định là `disabled`. Có thể chỉnh hoặc thêm vào `.env`:
 
 ```env
 GEMINI_API_KEYS=key_from_google_ai_studio

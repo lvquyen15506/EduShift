@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { BrandLogo } from '@/components/Branding';
 import OtpCodeInput from '@/components/OtpCodeInput';
+import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 import styles from './register.module.css';
 
 type Role = 'STUDENT' | 'EMPLOYER';
@@ -48,6 +49,10 @@ export default function RegisterPage() {
     event?.preventDefault();
     setError('');
     setNotice('');
+    if (!isValidNewPassword(password)) {
+      setError(PASSWORD_RULE_MESSAGE);
+      return;
+    }
     setLoading(true);
     try {
       await post('/api/auth/register', {
@@ -164,8 +169,7 @@ export default function RegisterPage() {
               id="register-password"
               type="password"
               autoComplete="new-password"
-              minLength={6}
-              placeholder="Ít nhất 6 ký tự"
+              placeholder="Ít nhất 8 ký tự, gồm cả chữ và số"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required

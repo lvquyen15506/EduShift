@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Empty, Form, Input, Modal, Select, Skeleton, Space, Switch, Table, Tag, message } from 'antd';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 
 type User = { id: string; name: string; username: string | null; email: string | null; role: string; created_at: string; is_verified: boolean | null; is_active: boolean; deleted_at: string | null };
 export default function AdminUsers() {
@@ -61,7 +62,15 @@ export default function AdminUsers() {
       <Form form={form} layout="vertical"><Form.Item name="name" label="Tên hiển thị" rules={[{ required: true }]}><Input /></Form.Item>
         <Form.Item name="username" label="Username" rules={[{ required: true }]}><Input /></Form.Item>
         <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email' }]}><Input /></Form.Item>
-        {!editing && <Form.Item name="password" label="Mật khẩu ban đầu" rules={[{ required: true, min: 8 }]}><Input.Password /></Form.Item>}
+        {!editing && <Form.Item name="password" label="Mật khẩu ban đầu" rules={[
+          { required: true, message: 'Vui lòng nhập mật khẩu ban đầu' },
+          {
+            validator: (_, value: string) =>
+              !value || isValidNewPassword(value)
+                ? Promise.resolve()
+                : Promise.reject(new Error(PASSWORD_RULE_MESSAGE)),
+          },
+        ]}><Input.Password placeholder="Ít nhất 8 ký tự, gồm cả chữ và số" /></Form.Item>}
         <Form.Item name="role" label="Vai trò" rules={[{ required: true }]}><Select options={[{ value: 'STUDENT', label: 'Sinh viên' }, { value: 'EMPLOYER', label: 'Doanh nghiệp' }, { value: 'ADMIN', label: 'Admin' }]} /></Form.Item>
         {editing && <Form.Item name="is_active" label="Hoạt động" valuePropName="checked"><Switch /></Form.Item>}
       </Form>

@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton, LoadingView } from '../components/Ui';
 import { errorMessage } from '../lib/api';
+import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '../lib/password';
 import { useSession } from '../lib/session';
 import { colors } from '../theme';
 
@@ -22,7 +23,8 @@ export default function Register() {
   if (session) return <Redirect href="/(tabs)/jobs" />;
 
   async function submit() {
-    if (!fullName.trim() || !username.trim() || !email.trim() || password.length < 6) { setError('Nhập họ tên, mã đăng nhập, email và mật khẩu từ 6 ký tự.'); return; }
+    if (!fullName.trim() || !username.trim() || !email.trim()) { setError('Nhập đầy đủ họ tên, mã đăng nhập và email.'); return; }
+    if (!isValidNewPassword(password)) { setError(PASSWORD_RULE_MESSAGE); return; }
     setBusy(true); setError('');
     try {
       await signUp(fullName.trim(), username.trim(), email.trim().toLowerCase(), password);
@@ -53,7 +55,7 @@ export default function Register() {
         <Text style={styles.label}>Email nhận mã OTP</Text>
         <TextInput style={styles.input} value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" placeholder="ban@example.com" placeholderTextColor="#9b8790" />
         <Text style={styles.label}>Mật khẩu EduShift</Text>
-        <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry placeholder="Ít nhất 6 ký tự" placeholderTextColor="#9b8790" />
+        <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry placeholder="Ít nhất 8 ký tự, gồm cả chữ và số" placeholderTextColor="#9b8790" />
         </> : <><Text style={styles.label}>Mã OTP</Text><TextInput style={styles.input} value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" placeholder="6 chữ số" placeholderTextColor="#9b8790" /></>}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
