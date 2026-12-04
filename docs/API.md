@@ -4,14 +4,23 @@ Base URL: `http://localhost:8000` · OpenAPI: `/docs` · ReDoc: `/redoc`.
 
 ## Xác thực
 
-`POST /api/auth/register` gửi mã OTP 6 số qua email (`role` là `STUDENT` hoặc `EMPLOYER`); `POST /api/auth/register/verify` xác minh OTP, tạo tài khoản và trả `access_token`. `POST /api/auth/login` nhận `identifier` (email hoặc username) và password, trả `access_token`. Gửi token qua header `Authorization: Bearer <token>`.
+`POST /api/auth/register` gửi mã OTP 6 số qua email (`role` là `STUDENT` hoặc `EMPLOYER`); `POST /api/auth/register/verify` xác minh OTP, tạo tài khoản và cấp phiên đăng nhập. `POST /api/auth/login` nhận `identifier` (email hoặc username), `password` và tùy chọn `client` (`"web"` mặc định hoặc `"mobile"`). Gửi access token qua header `Authorization: Bearer <token>`.
 
+- **Access token & Refresh token**:
+  - **Access token** là JWT ngắn hạn (`ACCESS_TOKEN_MINUTES`, mặc định `30` phút; claim gồm `sub`, `role`, `tv`, `exp`, `type='access'`), trả kèm `expires_in` (giây).
+  - **Refresh token** là chuỗi ngẫu nhiên (`REFRESH_TOKEN_DAYS`, mặc định `30` ngày), chỉ lưu dưới dạng hash SHA-256 trong bảng `refresh_tokens`.
+  - **Web** (`client` mặc định `"web"`): nhận refresh token **chỉ qua cookie** `edushift_refresh` (`HttpOnly`, `SameSite=Lax`, `Path=/api/auth`, `Secure` khi `APP_ENV=production`) và không có `refresh_token` trong JSON. CORS bật `allow_credentials=True` (development mặc định `http://localhost:3000,http://127.0.0.1:3000` khi `CORS_ORIGINS` chưa đặt).
+  - **Mobile** (`client: "mobile"`): nhận `refresh_token` trực tiếp trong JSON body (không đặt cookie).
+- **Xoay vòng & thu hồi phiên**:
+  - `POST /api/auth/refresh` đọc refresh token từ cookie `edushift_refresh` hoặc JSON body `{"refresh_token": "..."}`, xoay vòng sang token mới cùng family và trả `access_token`, `token_type`, `expires_in` (kèm `refresh_token` mới nếu gửi qua body, hoặc cập nhật cookie nếu gửi qua cookie). Token đã xoay vòng trong vòng 60 giây vẫn được cấp token mới (hỗ trợ nhiều tab song song); dùng lại token cũ quá 60 giây sẽ thu hồi toàn bộ family và trả `401` (`Phiên đăng nhập đã hết hạn`).
+  - `POST /api/auth/logout` thu hồi refresh token hiện tại (cookie hoặc body), xóa cookie và trả `204` (không cần access token).
+  - `POST /api/auth/logout-all` tăng `users.token_version`, thu hồi toàn bộ refresh token của tài khoản, xóa cookie và trả `204`. `token_version` cũng tự tăng khi đặt lại mật khẩu, đổi mật khẩu, hoặc khi admin khóa/vô hiệu hóa/đổi vai trò/xóa mềm tài khoản; mọi access token có `tv` cũ bị từ chối với `401`.
 - **Quy tắc mật khẩu mới** (áp dụng cho đăng ký, đặt lại mật khẩu và admin tạo tài khoản): tối thiểu 8 ký tự, gồm cả chữ cái và chữ số (`Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số`). Đăng nhập vẫn chấp nhận mật khẩu cũ.
 - **Giới hạn thử sai / chống brute-force (`429`)**: `POST /api/auth/login` khóa tạm thời 15 phút (`Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.`) khi sai ≥ 5 lần cho cùng `identifier` hoặc ≥ 30 lần từ cùng IP trong cửa sổ 15 phút (mặc định cấu hình qua `LOGIN_MAX_FAILS`, `LOGIN_MAX_FAILS_PER_IP`, `LOGIN_LOCK_MINUTES`); đăng nhập thành công xóa lịch sử đếm của `identifier`. `POST /api/auth/password-reset/request` và các endpoint OTP cũng áp dụng giới hạn `429` tương ứng (và giữ khóa 5 lần sai mã OTP) mà không tiết lộ tài khoản có tồn tại hay không.
 
 Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
 
-## Danh sách Endpoints (75 routes trong `backend/app/main.py`)
+## Danh sách Endpoints (78 routes trong `backend/app/main.py`)
 
 ### Hệ thống, Xác thực & Hồ sơ
 
@@ -19,10 +28,13 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 |---|---|---|---|
 | GET | `/api/health` | Không | Kiểm tra trạng thái API |
 | POST | `/api/auth/register` | Không | Gửi mã OTP đăng ký qua email (`STUDENT` hoặc `EMPLOYER`) |
-| POST | `/api/auth/register/verify` | Không | Xác minh OTP đăng ký, tạo tài khoản và trả `access_token` |
+| POST | `/api/auth/register/verify` | Không | Xác minh OTP đăng ký, tạo tài khoản và cấp `access_token` + refresh session |
 | POST | `/api/auth/password-reset/request` | Không | Yêu cầu gửi mã OTP đặt lại mật khẩu qua email |
-| POST | `/api/auth/password-reset/confirm` | Không | Xác minh OTP và đặt mật khẩu mới |
-| POST | `/api/auth/login` | Không | Đăng nhập bằng email/username và mật khẩu, trả `access_token` |
+| POST | `/api/auth/password-reset/confirm` | Không | Xác minh OTP, đặt mật khẩu mới và thu hồi các phiên cũ |
+| POST | `/api/auth/login` | Không | Đăng nhập bằng email/username và mật khẩu, cấp `access_token` + refresh session |
+| POST | `/api/auth/refresh` | Refresh token (cookie/body) | Xoay vòng refresh token và cấp `access_token` mới |
+| POST | `/api/auth/logout` | Không (tùy chọn cookie/body) | Thu hồi refresh token hiện tại và xóa cookie (`204`) |
+| POST | `/api/auth/logout-all` | Đã đăng nhập | Thu hồi mọi access & refresh token của tài khoản (`204`) |
 | GET | `/api/auth/me` | Đã đăng nhập | Thông tin tài khoản và hồ sơ hiện tại |
 | PATCH | `/api/auth/profile` | Đã đăng nhập | Cập nhật username, email và thông tin hồ sơ theo vai trò |
 | PATCH | `/api/auth/avatar` | Đã đăng nhập | Cập nhật hoặc xóa ảnh đại diện (JPEG/PNG/WebP base64 ≤ 700 KB) |

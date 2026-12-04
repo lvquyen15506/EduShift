@@ -14,12 +14,14 @@ class User(Base):
     role = Column(String(20), nullable=False)
     is_active = Column(Boolean, nullable=False, default=True)
     deleted_at = Column(DateTime, nullable=True)
+    token_version = Column(Integer, nullable=False, default=0, server_default='0')
     avatar_data = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     student_profile = relationship('Student', back_populates='user', uselist=False, cascade='all, delete-orphan')
     employer_profile = relationship('Employer', back_populates='user', uselist=False, cascade='all, delete-orphan')
     notifications = relationship('Notification', back_populates='user', cascade='all, delete-orphan')
     chat_messages = relationship('ChatMessage', back_populates='user', cascade='all, delete-orphan')
+    refresh_tokens = relationship('RefreshToken', back_populates='user', cascade='all, delete-orphan')
 
 
 class ChatMessage(Base):
@@ -249,3 +251,17 @@ class LoginAttempt(Base):
     action = Column(String(32), nullable=False, default='login')
     success = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class RefreshToken(Base):
+    __tablename__ = 'refresh_tokens'
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False)
+    family_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+    rotated_at = Column(DateTime, nullable=True)
+    user_agent = Column(Text, nullable=True)
+    user = relationship('User', back_populates='refresh_tokens')

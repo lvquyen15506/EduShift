@@ -40,10 +40,12 @@ def test_production_config_validation():
     good_secret = 'x' * 32
     good_cors = 'https://edushift.site, https://www.edushift.site'
 
-    # Development stays permissive even without explicit values.
+    # Development defaults to local web origins when CORS_ORIGINS is unset (never '*' with credentials).
     dev_secret, dev_origins = validate_runtime_config('development', None, None)
     assert dev_secret == 'edushift-development-secret-change-me'
-    assert dev_origins == ['*']
+    assert dev_origins == ['http://localhost:3000', 'http://127.0.0.1:3000']
+    with pytest.raises(RuntimeError, match='CORS_ORIGINS'):
+        validate_runtime_config('development', None, '*')
 
     # Production accepts strong secret and explicit origins.
     secret, origins = validate_runtime_config('production', good_secret, good_cors)

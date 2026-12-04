@@ -11,10 +11,11 @@ import re
 import secrets
 import time
 import uuid
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, status, Header
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response, status, Header
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -35,7 +36,11 @@ KNOWN_DEFAULT_JWT_SECRETS = {
     'edushift-development-secret-change-me',
     'edushift-compose-secret-change-me',
 }
+DEFAULT_DEV_CORS_ORIGINS = 'http://localhost:3000,http://127.0.0.1:3000'
 PASSWORD_POLICY_MESSAGE = 'Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số'
+REFRESH_COOKIE_NAME = 'edushift_refresh'
+REFRESH_COOKIE_PATH = '/api/auth'
+REFRESH_ROTATION_GRACE_SECONDS = 60
 
 
 def validate_runtime_config(
@@ -63,8 +68,10 @@ def validate_runtime_config(
         return secret, origins
 
     secret = secret_raw if secret_raw is not None else 'edushift-development-secret-change-me'
-    origins_text = cors_raw if cors_raw is not None else '*'
+    origins_text = cors_raw if (cors_raw is not None and cors_raw.strip()) else DEFAULT_DEV_CORS_ORIGINS
     origins = [origin.strip() for origin in origins_text.split(',') if origin.strip()]
+    if any('*' in origin for origin in origins):
+        raise RuntimeError('CORS_ORIGINS cannot contain wildcard (*) when allow_credentials=True')
     return secret, origins
 
 
@@ -96,6 +103,7 @@ def migrate_schema():
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE shifts ADD COLUMN IF NOT EXISTS description TEXT",
         "ALTER TABLE shifts ADD COLUMN IF NOT EXISTS location VARCHAR(300)",
         "ALTER TABLE shifts ADD COLUMN IF NOT EXISTS hourly_rate FLOAT",
@@ -163,6 +171,9 @@ def migrate_schema():
         "CREATE INDEX IF NOT EXISTS ix_login_attempts_identifier_created ON login_attempts(identifier_key, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_login_attempts_ip_created ON login_attempts(ip, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_login_attempts_created_at ON login_attempts(created_at)",
+        "CREATE TABLE IF NOT EXISTS refresh_tokens (id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash VARCHAR(64) UNIQUE NOT NULL, family_id UUID NOT NULL, expires_at TIMESTAMP NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, revoked_at TIMESTAMP, rotated_at TIMESTAMP, user_agent TEXT)",
+        "CREATE INDEX IF NOT EXISTS ix_refresh_tokens_user_id ON refresh_tokens(user_id)",
+        "CREATE INDEX IF NOT EXISTS ix_refresh_tokens_family_id ON refresh_tokens(family_id)",
     ]
     with engine.begin() as connection:
         for statement in statements:
@@ -171,10 +182,9 @@ def migrate_schema():
 migrate_schema()
 
 ALGORITHM = 'HS256'
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 app = FastAPI(title='EduShift API', version='1.0.0', description='API kết nối việc làm part-time theo lịch học')
-app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=False,
+app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=True,
                    allow_methods=['*'], allow_headers=['*'])
 
 class RegisterRequest(BaseModel):
@@ -197,10 +207,17 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     identifier: str
     password: str
+    client: Optional[Literal['web', 'mobile']] = 'web'
 
 class EmailOtpConfirm(BaseModel):
     email: EmailStr
     code: str = Field(pattern=r'^\d{6}$')
+
+class RegisterVerifyRequest(EmailOtpConfirm):
+    client: Optional[Literal['web', 'mobile']] = 'web'
+
+class RefreshRequest(BaseModel):
+    refresh_token: Optional[str] = None
 
 class PasswordResetRequest(BaseModel):
     email: EmailStr
@@ -400,9 +417,184 @@ class SchoolSyncRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
-def create_token(user: models.User) -> str:
-    expires = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    return jwt.encode({'sub': str(user.id), 'role': user.role, 'exp': expires}, SECRET_KEY, algorithm=ALGORITHM)
+# --- Auth tokens, refresh rotation, cookies & session revocation ---
+
+def access_token_minutes() -> int:
+    """Read access token TTL in minutes from ACCESS_TOKEN_MINUTES (default 30)."""
+    return max(1, int(os.getenv('ACCESS_TOKEN_MINUTES', '30') or '30'))
+
+
+def refresh_token_days() -> int:
+    """Read refresh token TTL in days from REFRESH_TOKEN_DAYS (default 30)."""
+    return max(1, int(os.getenv('REFRESH_TOKEN_DAYS', '30') or '30'))
+
+
+def is_production_cookie() -> bool:
+    """Return True when refresh cookies should require HTTPS (APP_ENV=production)."""
+    return (os.getenv('APP_ENV') or APP_ENV or 'development').strip().lower() == 'production'
+
+
+def create_token(user: models.User, expires_delta: Optional[timedelta] = None) -> str:
+    """Issue a signed JWT access token bound to the user's current token_version."""
+    delta = expires_delta if expires_delta is not None else timedelta(minutes=access_token_minutes())
+    expires = datetime.now(timezone.utc) + delta
+    token_version = 0 if user.token_version is None else int(user.token_version)
+    return jwt.encode(
+        {
+            'sub': str(user.id),
+            'role': user.role,
+            'tv': token_version,
+            'exp': expires,
+            'type': 'access',
+        },
+        SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Return SHA-256 hex digest of an opaque refresh token."""
+    return hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+
+
+def set_refresh_cookie(response: Response, raw_token: str) -> None:
+    """Attach the HttpOnly refresh cookie scoped to /api/auth."""
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=raw_token,
+        httponly=True,
+        samesite='lax',
+        path=REFRESH_COOKIE_PATH,
+        max_age=refresh_token_days() * 86400,
+        secure=is_production_cookie(),
+    )
+
+
+def clear_refresh_cookie(response: Response) -> None:
+    """Expire the refresh cookie on the client."""
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        samesite='lax',
+        secure=is_production_cookie(),
+    )
+
+
+def issue_tokens(
+    db: Session,
+    user: models.User,
+    user_agent: Optional[str] = None,
+    family_id: Optional[uuid.UUID] = None,
+    commit: bool = True,
+) -> tuple[str, str, int]:
+    """Create an access JWT + rotating refresh token pair and store the refresh hash."""
+    now = datetime.utcnow()
+    raw_refresh = secrets.token_urlsafe(48)
+    ttl_minutes = access_token_minutes()
+    db.add(models.RefreshToken(
+        user_id=user.id,
+        token_hash=hash_refresh_token(raw_refresh),
+        family_id=family_id or uuid.uuid4(),
+        expires_at=now + timedelta(days=refresh_token_days()),
+        created_at=now,
+        user_agent=user_agent[:500] if user_agent else None,
+    ))
+    if commit:
+        db.commit()
+    return create_token(user), raw_refresh, ttl_minutes * 60
+
+
+def revoke_refresh_family(db: Session, family_id: uuid.UUID, now: Optional[datetime] = None) -> None:
+    """Revoke every active refresh token belonging to a token family."""
+    ts = now or datetime.utcnow()
+    db.query(models.RefreshToken).filter(
+        models.RefreshToken.family_id == family_id,
+        models.RefreshToken.revoked_at.is_(None),
+    ).update({'revoked_at': ts}, synchronize_session=False)
+
+
+def revoke_refresh_tokens_by_hashes(db: Session, token_hashes: list[str]) -> None:
+    """Revoke specific presented refresh tokens by their SHA-256 hashes."""
+    if not token_hashes:
+        return
+    now = datetime.utcnow()
+    db.query(models.RefreshToken).filter(
+        models.RefreshToken.token_hash.in_(token_hashes),
+        models.RefreshToken.revoked_at.is_(None),
+    ).update({'revoked_at': now}, synchronize_session=False)
+
+
+def revoke_user_sessions(db: Session, user: models.User) -> None:
+    """Increment token_version and revoke all active refresh tokens for a user."""
+    now = datetime.utcnow()
+    user.token_version = int(user.token_version or 0) + 1
+    db.query(models.RefreshToken).filter(
+        models.RefreshToken.user_id == user.id,
+        models.RefreshToken.revoked_at.is_(None),
+    ).update({'revoked_at': now}, synchronize_session=False)
+
+
+def rotate_refresh_token(
+    db: Session,
+    raw_token: str,
+    user_agent: Optional[str] = None,
+) -> Optional[tuple[str, str, int]]:
+    """Validate and rotate a refresh token; enforce 60s grace window and reuse revocation."""
+    if not raw_token:
+        return None
+    rt = (
+        db.query(models.RefreshToken)
+        .filter(models.RefreshToken.token_hash == hash_refresh_token(raw_token))
+        .with_for_update()
+        .first()
+    )
+    if not rt or rt.revoked_at is not None:
+        return None
+    now = datetime.utcnow()
+    if rt.expires_at <= now:
+        return None
+    user = db.query(models.User).filter(models.User.id == rt.user_id).first()
+    if not user or not user.is_active or user.deleted_at is not None:
+        revoke_refresh_family(db, rt.family_id, now)
+        db.commit()
+        return None
+    if rt.rotated_at is not None:
+        if (now - rt.rotated_at) >= timedelta(seconds=REFRESH_ROTATION_GRACE_SECONDS):
+            revoke_refresh_family(db, rt.family_id, now)
+            db.commit()
+            return None
+    else:
+        rt.rotated_at = now
+    tokens = issue_tokens(db, user, user_agent=user_agent, family_id=rt.family_id, commit=False)
+    db.commit()
+    return tokens
+
+
+def auth_session_response(
+    status_code: int,
+    payload: dict,
+    raw_refresh: str,
+    is_mobile: bool,
+) -> JSONResponse:
+    """Build auth response putting refresh_token in JSON for mobile or cookie for web."""
+    body = dict(payload)
+    if is_mobile:
+        body['refresh_token'] = raw_refresh
+        return JSONResponse(status_code=status_code, content=body)
+    resp = JSONResponse(status_code=status_code, content=body)
+    set_refresh_cookie(resp, raw_refresh)
+    return resp
+
+
+def unauthorized_refresh_response() -> JSONResponse:
+    """Return 401 and clear any refresh cookie when refresh fails."""
+    resp = JSONResponse(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        content={'detail': 'Phiên đăng nhập đã hết hạn'},
+    )
+    clear_refresh_cookie(resp)
+    return resp
 
 
 def current_user(authorization: Optional[str], db: Session) -> Optional[models.User]:
@@ -413,9 +605,22 @@ def current_user(authorization: Optional[str], db: Session) -> Optional[models.U
         if scheme.lower() != 'bearer':
             return None
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user = db.query(models.User).filter(models.User.id == payload.get('sub')).first()
-        return user if user and user.is_active and user.deleted_at is None else None
-    except (ValueError, JWTError):
+        if payload.get('type') != 'access':
+            return None
+        token_tv = payload.get('tv')
+        if token_tv is None or isinstance(token_tv, bool) or not isinstance(token_tv, int):
+            return None
+        sub = payload.get('sub')
+        if not sub:
+            return None
+        user_id = uuid.UUID(str(sub))
+        user = db.query(models.User).filter(models.User.id == user_id).first()
+        if not user or not user.is_active or user.deleted_at is not None:
+            return None
+        if int(user.token_version) != token_tv:
+            return None
+        return user
+    except (ValueError, TypeError, JWTError):
         return None
 
 def user_or_401(authorization: Optional[str] = Header(default=None), db: Session = Depends(get_db)):
@@ -645,7 +850,7 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
 
 
 @app.post('/api/auth/register/verify', status_code=201)
-def verify_registration(req: EmailOtpConfirm, request: Request, db: Session = Depends(get_db)):
+def verify_registration(req: RegisterVerifyRequest, request: Request, db: Session = Depends(get_db)):
     email = str(req.email).strip().lower()
     client_ip = get_client_ip(request)
     check_auth_rate_limit(db, email, client_ip, action='otp_verify', check_identifier=False)
@@ -675,8 +880,25 @@ def verify_registration(req: EmailOtpConfirm, request: Request, db: Session = De
         db.rollback()
         raise HTTPException(409, 'Tài khoản đã tồn tại') from exc
     record_auth_attempt(db, email, client_ip, success=True, action='otp_verify')
-    return {'message': 'Đăng ký thành công', 'user_id': str(user.id), 'role': user.role,
-            'access_token': create_token(user), 'token_type': 'bearer'}
+    is_mobile = (req.client or 'web').lower() == 'mobile'
+    access_token, raw_refresh, expires_in = issue_tokens(
+        db, user, user_agent=request.headers.get('user-agent')
+    )
+    return auth_session_response(
+        status.HTTP_201_CREATED,
+        {
+            'message': 'Đăng ký thành công',
+            'user_id': str(user.id),
+            'role': user.role,
+            'username': user.username,
+            'email': user.email,
+            'access_token': access_token,
+            'token_type': 'bearer',
+            'expires_in': expires_in,
+        },
+        raw_refresh,
+        is_mobile,
+    )
 
 
 @app.post('/api/auth/password-reset/request', status_code=202)
@@ -711,6 +933,7 @@ def confirm_password_reset(req: PasswordResetConfirm, request: Request, db: Sess
         db.commit()
         raise HTTPException(400, 'Mã OTP không hợp lệ hoặc đã hết hạn')
     user.password_hash = pwd_context.hash(req.new_password)
+    revoke_user_sessions(db, user)
     db.delete(item)
     db.commit()
     record_auth_attempt(db, email, client_ip, success=True, action='otp_verify')
@@ -728,7 +951,83 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
         record_auth_attempt(db, identifier_key, client_ip, success=False, action='login')
         raise HTTPException(401, 'Sai thông tin đăng nhập hoặc mật khẩu')
     record_auth_attempt(db, identifier_key, client_ip, success=True, action='login')
-    return {'message': 'Đăng nhập thành công', 'user_id': str(user.id), 'role': user.role, 'username': user.username, 'email': user.email, 'access_token': create_token(user), 'token_type': 'bearer'}
+    is_mobile = (req.client or 'web').lower() == 'mobile'
+    access_token, raw_refresh, expires_in = issue_tokens(
+        db, user, user_agent=request.headers.get('user-agent')
+    )
+    return auth_session_response(
+        status.HTTP_200_OK,
+        {
+            'message': 'Đăng nhập thành công',
+            'user_id': str(user.id),
+            'role': user.role,
+            'username': user.username,
+            'email': user.email,
+            'access_token': access_token,
+            'token_type': 'bearer',
+            'expires_in': expires_in,
+        },
+        raw_refresh,
+        is_mobile,
+    )
+
+
+@app.post('/api/auth/refresh')
+def refresh_session(
+    request: Request,
+    req: Optional[RefreshRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    body_token = (req.refresh_token or '').strip() if req and req.refresh_token else ''
+    cookie_token = (request.cookies.get(REFRESH_COOKIE_NAME) or '').strip()
+    came_from_body = bool(body_token)
+    raw_token = body_token if came_from_body else cookie_token
+    rotated = rotate_refresh_token(db, raw_token, user_agent=request.headers.get('user-agent'))
+    if not rotated:
+        return unauthorized_refresh_response()
+    access_token, new_raw_refresh, expires_in = rotated
+    return auth_session_response(
+        status.HTTP_200_OK,
+        {
+            'access_token': access_token,
+            'token_type': 'bearer',
+            'expires_in': expires_in,
+        },
+        new_raw_refresh,
+        came_from_body,
+    )
+
+
+@app.post('/api/auth/logout', status_code=204)
+def logout(
+    request: Request,
+    req: Optional[RefreshRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    token_hashes: list[str] = []
+    if req and req.refresh_token and req.refresh_token.strip():
+        token_hashes.append(hash_refresh_token(req.refresh_token.strip()))
+    cookie_token = (request.cookies.get(REFRESH_COOKIE_NAME) or '').strip()
+    if cookie_token:
+        token_hashes.append(hash_refresh_token(cookie_token))
+    if token_hashes:
+        revoke_refresh_tokens_by_hashes(db, token_hashes)
+        db.commit()
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_refresh_cookie(resp)
+    return resp
+
+
+@app.post('/api/auth/logout-all', status_code=204)
+def logout_all(
+    user: models.User = Depends(user_or_401),
+    db: Session = Depends(get_db),
+):
+    revoke_user_sessions(db, user)
+    db.commit()
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_refresh_cookie(resp)
+    return resp
 
 @app.get('/api/auth/me')
 def me(user: models.User = Depends(user_or_401)):
@@ -1020,6 +1319,8 @@ def admin_update_user(target_id: uuid.UUID, req: AdminUserUpdate, actor: models.
     if changes.get('name') and not role_changed:
         if u.student_profile: u.student_profile.full_name = changes['name']
         elif u.employer_profile: u.employer_profile.company_name = changes['name']
+    if role_changed or changes.get('is_active') is False:
+        revoke_user_sessions(db, u)
     audit_admin(db, actor.id, 'USER_UPDATE', u.id, {k: v for k, v in changes.items() if k != 'password'})
     try: db.commit(); db.refresh(u)
     except IntegrityError: db.rollback(); raise HTTPException(409, 'Username hoặc email đã tồn tại')
@@ -1032,6 +1333,7 @@ def admin_delete_user(target_id: uuid.UUID, actor: models.User = Depends(require
     if u.id == actor.id: raise HTTPException(409, 'Không thể tự xóa tài khoản')
     if u.role == 'ADMIN' and u.is_active and u.deleted_at is None: ensure_admin_remains(db, u)
     u.deleted_at = datetime.utcnow(); u.is_active = False
+    revoke_user_sessions(db, u)
     audit_admin(db, actor.id, 'USER_SOFT_DELETE', u.id, {})
     db.commit()
     return {'id': str(u.id), 'deleted_at': u.deleted_at}
