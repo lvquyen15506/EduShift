@@ -62,6 +62,13 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: web-app/package-lock.json
+      # Install before starting Compose: the web container mounts web-app and creates
+      # root-owned node_modules/.next, which makes a later npm ci fail with EACCES.
+      - name: Install web dependencies and Playwright Chromium
+        working-directory: web-app
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
       - name: Start full stack with Docker Compose
         env:
           PAYMENTS_MODE: sandbox
@@ -69,7 +76,7 @@ jobs:
         run: docker compose up -d --build
       - name: Wait for API and Web health
         run: |
-          for i in $(seq 1 60); do
+          for i in $(seq 1 90); do
             if curl -sf http://localhost:8000/api/health >/dev/null && curl -sf http://localhost:3000 >/dev/null; then
               echo "Services are ready"
               exit 0
@@ -78,11 +85,6 @@ jobs:
           done
           docker compose logs --tail=50
           exit 1
-      - name: Install web dependencies and Playwright Chromium
-        working-directory: web-app
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
       - name: Run Playwright E2E suite
         working-directory: web-app
         run: npm run test:e2e
