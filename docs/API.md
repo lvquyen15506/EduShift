@@ -37,7 +37,8 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | POST | `/api/auth/logout-all` | Đã đăng nhập | Thu hồi mọi access & refresh token của tài khoản (`204`) |
 | GET | `/api/auth/me` | Đã đăng nhập | Thông tin tài khoản và hồ sơ hiện tại |
 | PATCH | `/api/auth/profile` | Đã đăng nhập | Cập nhật username, email và thông tin hồ sơ theo vai trò |
-| PATCH | `/api/auth/avatar` | Đã đăng nhập | Cập nhật hoặc xóa ảnh đại diện (JPEG/PNG/WebP base64 ≤ 700 KB) |
+| PATCH | `/api/auth/avatar` | Đã đăng nhập | Cập nhật hoặc xóa ảnh đại diện: body `{avatar_data: dataURL \| null}` (JPEG/PNG/WebP ≤ 2 MB). Server chuẩn hoá thành WebP 256×256, bỏ EXIF, lưu file; trả `avatar_url` (`avatar_data` luôn `null`, sắp bỏ) |
+| GET | `/api/media/{key}` | Công khai | Tệp đã tải lên (ảnh đại diện); tên chứa hash nội dung, cache `immutable` |
 
 ### Công khai & Trợ lý chat
 
