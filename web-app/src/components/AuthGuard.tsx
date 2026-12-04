@@ -100,7 +100,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           profile: me.profile,
           username: me.username,
           email: me.email,
-          avatar_data: me.avatar_data,
+          avatar_url: me.avatar_url,
         });
 
         if (!allowed(pathname, role)) {

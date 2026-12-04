@@ -4,14 +4,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton, LoadingView, Notice } from '../../components/Ui';
-import { api, errorMessage } from '../../lib/api';
+import { API_URL, api, errorMessage } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { colors } from '../../theme';
 
 type StudentAccount = {
   username: string | null;
   email: string | null;
-  avatar_data: string | null;
+  avatar_url: string | null;
   profile: {
     full_name: string;
     phone: string | null;
@@ -184,8 +184,8 @@ export default function Profile() {
       <Text style={styles.eyebrow}>TÀI KHOẢN SINH VIÊN</Text>
       <Text style={styles.heading}>Hồ sơ của tôi</Text>
       <View style={styles.avatarBox}>
-        {account.avatar_data ? (
-          <Image source={{ uri: account.avatar_data }} style={styles.avatar} />
+        {account.avatar_url ? (
+          <Image source={{ uri: API_URL + account.avatar_url }} style={styles.avatar} />
         ) : (
           <View style={styles.avatarFallback}>
             <Text style={styles.initial}>{account.profile.full_name.trim().slice(0, 1).toUpperCase()}</Text>

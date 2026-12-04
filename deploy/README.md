@@ -139,3 +139,23 @@ docker compose --env-file .env -f compose.prod.yml logs --tail=100 api web
 Thiết lập backup PostgreSQL tự động ra nơi khác VPS và thử khôi phục
 định kỳ. Theo dõi dung lượng đĩa vì máy có 30 GB; cấu hình log rotation
 và dọn image cũ khi cần.
+
+### Ảnh đại diện (media)
+
+Từ phase lưu ảnh ra file, ảnh đại diện nằm trong volume Docker `media`
+(`/app/media` trong container API) và được phục vụ tại `/api/media/...`, nên
+reverse proxy hiện có cho `/api` đã bao luôn phần này. Cần sao lưu volume này
+cùng với database, ví dụ:
+
+~~~bash
+docker run --rm -v edushift_media:/media -v "$PWD/backups:/backup" alpine   tar czf "/backup/media-$(date -u +%Y%m%dT%H%M%SZ).tgz" -C /media .
+~~~
+
+Sau lần deploy đầu tiên có phase này, chuyển ảnh cũ (base64 trong DB) ra file một lần:
+
+~~~bash
+docker compose --env-file .env -f compose.prod.yml exec api python -m app.scripts.migrate_avatars
+~~~
+
+Lệnh chạy lại nhiều lần vẫn an toàn. Khi đã chạy xong trên production, một
+migration sau có thể xóa hẳn cột `users.avatar_data`.

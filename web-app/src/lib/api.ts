@@ -11,6 +11,12 @@ import {
 
 export { API_URL };
 
+/** Avatar and other media paths come back relative (/api/media/...); point them at the API host. */
+export function mediaUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  return /^https?:\/\//.test(path) ? path : `${API_URL}${path}`;
+}
+
 function isAuthPath(path: string): boolean {
   return path === '/api/auth' || path.startsWith('/api/auth/');
 }

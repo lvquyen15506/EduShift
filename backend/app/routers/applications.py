@@ -15,6 +15,7 @@ from ..schemas.applications import (
     LeaveDecision,
     ReviewCreate,
 )
+from ..services.avatars import avatar_url
 from ..services.notifications import build_notification
 from ..services.schedules import remove_shift_schedule
 
@@ -143,7 +144,8 @@ def shift_applications(
             'id': str(item.id),
             'student_id': str(item.student_id),
             'name': item.student.full_name,
-            'avatar_data': item.student.user.avatar_data if item.student.user else None,
+            'avatar_url': avatar_url(item.student.user),
+            'avatar_data': None,  # deprecated, see services.profile.account_dict
             'university': item.student.university,
             'status': item.status,
             'match_score': item.match_score,

@@ -30,7 +30,8 @@ class User(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     deleted_at = Column(DateTime, nullable=True)
     token_version = Column(Integer, nullable=False, default=0, server_default='0')
-    avatar_data = Column(Text)
+    avatar_data = Column(Text)  # deprecated: emptied by app.scripts.migrate_avatars
+    avatar_key = Column(String(200))
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     student_profile = relationship(
         'Student', back_populates='user', uselist=False, cascade='all, delete-orphan'

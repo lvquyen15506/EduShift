@@ -29,7 +29,8 @@ const contentSecurityPolicy = [
   `script-src ${scriptSrc}`,
   "style-src 'self' 'unsafe-inline'",
   `connect-src ${connectSrc}`,
-  "img-src 'self' data: blob: https:",
+  // The API origin serves avatars (/api/media/...) when it is not same-origin (local dev).
+  `img-src ${["'self'", 'data:', 'blob:', 'https:', getApiOrigin()].filter(Boolean).join(' ')}`,
   "font-src 'self' data:",
   "object-src 'none'",
   "frame-ancestors 'none'",

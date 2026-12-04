@@ -11,6 +11,7 @@ from .routers import (
     auth,
     chat,
     employers,
+    media,
     notifications,
     plans_payments,
     profile,
@@ -47,8 +48,10 @@ for router in (
     chat.router,
     applications.router,
     notifications.router,
+    media.router,
 ):
     app.include_router(router)
+
 
 # Explicit re-exports kept for backwards compatibility with scripts and legacy imports.
 __all__ = [
