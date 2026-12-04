@@ -1,6 +1,6 @@
 from datetime import datetime
 import uuid
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from .database import Base
@@ -234,3 +234,18 @@ class EmailOtp(Base):
     expires_at = Column(DateTime, nullable=False)
     requested_at = Column(DateTime, nullable=False)
     attempts = Column(Integer, nullable=False, default=0)
+
+
+class LoginAttempt(Base):
+    __tablename__ = 'login_attempts'
+    __table_args__ = (
+        Index('ix_login_attempts_identifier_created', 'identifier_key', 'created_at'),
+        Index('ix_login_attempts_ip_created', 'ip', 'created_at'),
+        Index('ix_login_attempts_created_at', 'created_at'),
+    )
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    identifier_key = Column(String(255), nullable=False)
+    ip = Column(String(64), nullable=False)
+    action = Column(String(32), nullable=False, default='login')
+    success = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

@@ -30,6 +30,54 @@ from .matching import match_student_shift, utc_naive
 from .chat_advice import schedule_advice_context
 from .school_calendar import SchoolCalendarError, fetch_school_calendar
 
+_UNSET = object()
+KNOWN_DEFAULT_JWT_SECRETS = {
+    'edushift-development-secret-change-me',
+    'edushift-compose-secret-change-me',
+}
+PASSWORD_POLICY_MESSAGE = 'Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số'
+
+
+def validate_runtime_config(
+    app_env=_UNSET,
+    jwt_secret=_UNSET,
+    cors_origins_raw=_UNSET,
+) -> tuple[str, list[str]]:
+    """Validate JWT_SECRET and CORS_ORIGINS; fail fast when APP_ENV=production."""
+    env_raw = os.getenv('APP_ENV', 'development') if app_env is _UNSET else app_env
+    env = (env_raw or 'development').strip().lower() or 'development'
+    secret_raw = os.getenv('JWT_SECRET') if jwt_secret is _UNSET else jwt_secret
+    cors_raw = os.getenv('CORS_ORIGINS') if cors_origins_raw is _UNSET else cors_origins_raw
+
+    if env == 'production':
+        secret = (secret_raw or '').strip()
+        if not secret or secret in KNOWN_DEFAULT_JWT_SECRETS or len(secret) < 32:
+            raise RuntimeError(
+                'APP_ENV=production requires a non-default JWT_SECRET of at least 32 characters'
+            )
+        origins = [origin.strip() for origin in (cors_raw or '').split(',') if origin.strip()]
+        if not origins or any('*' in origin for origin in origins):
+            raise RuntimeError(
+                'APP_ENV=production requires explicit CORS_ORIGINS without wildcard (*)'
+            )
+        return secret, origins
+
+    secret = secret_raw if secret_raw is not None else 'edushift-development-secret-change-me'
+    origins_text = cors_raw if cors_raw is not None else '*'
+    origins = [origin.strip() for origin in origins_text.split(',') if origin.strip()]
+    return secret, origins
+
+
+def validate_new_password(value: str) -> str:
+    """Enforce minimum length and letter+digit mix for newly created passwords."""
+    if len(value) < 8 or not any(ch.isalpha() for ch in value) or not any(ch.isdigit() for ch in value):
+        raise ValueError(PASSWORD_POLICY_MESSAGE)
+    return value
+
+
+APP_ENV = (os.getenv('APP_ENV', 'development') or 'development').strip().lower() or 'development'
+SECRET_KEY, cors_origins = validate_runtime_config()
+
 Base.metadata.create_all(bind=engine)
 
 # Idempotent development migration for databases created by older EduShift versions.
@@ -110,6 +158,11 @@ def migrate_schema():
         "INSERT INTO employer_subscriptions (employer_id, plan_id, posts_used, free_posts_used, started_at) SELECT e.user_id, p.id, COUNT(s.id), COUNT(s.id), CURRENT_TIMESTAMP FROM employers e CROSS JOIN employer_plans p LEFT JOIN shifts s ON s.employer_id = e.user_id WHERE p.code = 'FREE' AND NOT EXISTS (SELECT 1 FROM employer_subscriptions q WHERE q.employer_id = e.user_id) GROUP BY e.user_id, p.id",
         "UPDATE employer_subscriptions q SET free_posts_used = GREATEST(q.free_posts_used, COALESCE((SELECT COUNT(*) FROM shifts s WHERE s.employer_id = q.employer_id), 0)) WHERE q.plan_id = (SELECT id FROM employer_plans WHERE code = 'FREE')",
         "UPDATE students SET average_rating = NULL WHERE average_rating = 5 AND NOT EXISTS (SELECT 1 FROM reviews r JOIN applications a ON a.id = r.application_id WHERE a.student_id = students.user_id AND r.reviewer_role = 'EMPLOYER')",
+        "CREATE TABLE IF NOT EXISTS login_attempts (id UUID PRIMARY KEY, identifier_key VARCHAR(255) NOT NULL, ip VARCHAR(64) NOT NULL, action VARCHAR(32) NOT NULL DEFAULT 'login', success BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+        "ALTER TABLE login_attempts ADD COLUMN IF NOT EXISTS action VARCHAR(32) NOT NULL DEFAULT 'login'",
+        "CREATE INDEX IF NOT EXISTS ix_login_attempts_identifier_created ON login_attempts(identifier_key, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_login_attempts_ip_created ON login_attempts(ip, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_login_attempts_created_at ON login_attempts(created_at)",
     ]
     with engine.begin() as connection:
         for statement in statements:
@@ -117,19 +170,17 @@ def migrate_schema():
 
 migrate_schema()
 
-SECRET_KEY = os.getenv('JWT_SECRET', 'edushift-development-secret-change-me')
 ALGORITHM = 'HS256'
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 app = FastAPI(title='EduShift API', version='1.0.0', description='API kết nối việc làm part-time theo lịch học')
-cors_origins = [origin.strip() for origin in os.getenv('CORS_ORIGINS', '*').split(',') if origin.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=False,
                    allow_methods=['*'], allow_headers=['*'])
 
 class RegisterRequest(BaseModel):
     username: Optional[str] = None
     email: EmailStr
-    password: str = Field(min_length=6)
+    password: str
     role: str
     full_name: Optional[str] = None
     company_name: Optional[str] = None
@@ -137,6 +188,11 @@ class RegisterRequest(BaseModel):
     university: Optional[str] = None
     major: Optional[str] = None
     address: Optional[str] = None
+
+    @field_validator('password')
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 class LoginRequest(BaseModel):
     identifier: str
@@ -150,7 +206,12 @@ class PasswordResetRequest(BaseModel):
     email: EmailStr
 
 class PasswordResetConfirm(EmailOtpConfirm):
-    new_password: str = Field(min_length=6)
+    new_password: str
+
+    @field_validator('new_password')
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -270,9 +331,14 @@ class PaymentWebhookInput(BaseModel):
 class AdminUserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=80)
     email: EmailStr
-    password: str = Field(min_length=8)
+    password: str
     role: str = Field(pattern=r'^(STUDENT|EMPLOYER|ADMIN)$')
     name: str = Field(min_length=2, max_length=200)
+
+    @field_validator('password')
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 class AdminUserUpdate(BaseModel):
     username: Optional[str] = Field(default=None, min_length=3, max_length=80)
@@ -456,32 +522,138 @@ def verified_email_otp(db: Session, email: str, purpose: str, code: str) -> mode
     return item
 
 
+def auth_rate_limit_settings() -> tuple[int, int, int]:
+    """Read login/auth brute-force limits from environment with safe defaults."""
+    max_fails = max(1, int(os.getenv('LOGIN_MAX_FAILS', '5')))
+    max_fails_per_ip = max(1, int(os.getenv('LOGIN_MAX_FAILS_PER_IP', '30')))
+    lock_minutes = max(1, int(os.getenv('LOGIN_LOCK_MINUTES', '15')))
+    return max_fails, max_fails_per_ip, lock_minutes
+
+
+def get_client_ip(request: Request) -> str:
+    """Resolve client IP, using the first X-Forwarded-For entry only when trusted."""
+    if os.getenv('TRUST_PROXY_HEADERS', 'false').strip().lower() == 'true':
+        forwarded = request.headers.get('x-forwarded-for', '')
+        if forwarded:
+            first_ip = forwarded.split(',')[0].strip()
+            if first_ip:
+                return first_ip[:64]
+    if request.client and request.client.host:
+        return request.client.host[:64]
+    return 'unknown'
+
+
+def check_auth_rate_limit(
+    db: Session,
+    identifier_key: str,
+    ip: str,
+    action: str = 'login',
+    check_identifier: bool = True,
+) -> None:
+    """Raise 429 when recent failures exceed per-identifier or per-IP thresholds."""
+    max_fails, max_fails_per_ip, lock_minutes = auth_rate_limit_settings()
+    now = datetime.utcnow()
+    window_start = now - timedelta(minutes=lock_minutes)
+    lock_message = f'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {lock_minutes} phút.'
+
+    if check_identifier and identifier_key:
+        last_success = (
+            db.query(func.max(models.LoginAttempt.created_at))
+            .filter(
+                models.LoginAttempt.action == action,
+                models.LoginAttempt.identifier_key == identifier_key,
+                models.LoginAttempt.success.is_(True),
+                models.LoginAttempt.created_at >= window_start,
+            )
+            .scalar()
+        )
+        id_query = db.query(models.LoginAttempt).filter(
+            models.LoginAttempt.action == action,
+            models.LoginAttempt.identifier_key == identifier_key,
+            models.LoginAttempt.success.is_(False),
+            models.LoginAttempt.created_at >= window_start,
+        )
+        if last_success is not None:
+            id_query = id_query.filter(models.LoginAttempt.created_at > last_success)
+        if id_query.count() >= max_fails:
+            raise HTTPException(429, lock_message)
+
+    ip_fails = (
+        db.query(models.LoginAttempt)
+        .filter(
+            models.LoginAttempt.action == action,
+            models.LoginAttempt.ip == ip,
+            models.LoginAttempt.success.is_(False),
+            models.LoginAttempt.created_at >= window_start,
+        )
+        .count()
+    )
+    if ip_fails >= max_fails_per_ip:
+        raise HTTPException(429, lock_message)
+
+
+def record_auth_attempt(
+    db: Session,
+    identifier_key: str,
+    ip: str,
+    success: bool,
+    action: str = 'login',
+) -> None:
+    """Persist an auth attempt and opportunistically purge rows older than 1 day."""
+    now = datetime.utcnow()
+    db.query(models.LoginAttempt).filter(
+        models.LoginAttempt.created_at < now - timedelta(days=1)
+    ).delete(synchronize_session=False)
+    db.add(models.LoginAttempt(
+        identifier_key=identifier_key[:255],
+        ip=ip[:64],
+        action=action,
+        success=success,
+        created_at=now,
+    ))
+    db.commit()
+
+
 @app.post('/api/auth/register', status_code=202)
-def register(req: RegisterRequest, db: Session = Depends(get_db)):
+def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     role = req.role.upper()
     email = str(req.email).strip().lower()
-    if role not in {'STUDENT', 'EMPLOYER'}:
-        raise HTTPException(400, 'Role phải là STUDENT hoặc EMPLOYER')
-    if role == 'STUDENT' and (not req.username or not req.full_name):
-        raise HTTPException(422, 'Sinh viên cần username và full_name')
-    if role == 'EMPLOYER' and not req.company_name:
-        raise HTTPException(422, 'Doanh nghiệp cần company_name')
-    if req.username and db.query(models.User).filter(models.User.username == req.username).first():
-        raise HTTPException(409, 'Username đã tồn tại')
-    if db.query(models.User).filter(func.lower(models.User.email) == email).first():
-        raise HTTPException(409, 'Email đã tồn tại')
-    payload = req.model_dump(mode='json', exclude={'password'})
-    payload['role'] = role
-    payload['email'] = email
-    payload['password_hash'] = pwd_context.hash(req.password)
-    issue_email_otp(db, email, 'REGISTER', payload)
+    client_ip = get_client_ip(request)
+    check_auth_rate_limit(db, email, client_ip, action='register')
+    try:
+        if role not in {'STUDENT', 'EMPLOYER'}:
+            raise HTTPException(400, 'Role phải là STUDENT hoặc EMPLOYER')
+        if role == 'STUDENT' and (not req.username or not req.full_name):
+            raise HTTPException(422, 'Sinh viên cần username và full_name')
+        if role == 'EMPLOYER' and not req.company_name:
+            raise HTTPException(422, 'Doanh nghiệp cần company_name')
+        if req.username and db.query(models.User).filter(models.User.username == req.username).first():
+            raise HTTPException(409, 'Username đã tồn tại')
+        if db.query(models.User).filter(func.lower(models.User.email) == email).first():
+            raise HTTPException(409, 'Email đã tồn tại')
+        payload = req.model_dump(mode='json', exclude={'password'})
+        payload['role'] = role
+        payload['email'] = email
+        payload['password_hash'] = pwd_context.hash(req.password)
+        issue_email_otp(db, email, 'REGISTER', payload)
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            record_auth_attempt(db, email, client_ip, success=False, action='register')
+        raise
+    record_auth_attempt(db, email, client_ip, success=True, action='register')
     return {'message': 'Đã gửi mã OTP đến email. Mã có hiệu lực trong 10 phút.'}
 
 
 @app.post('/api/auth/register/verify', status_code=201)
-def verify_registration(req: EmailOtpConfirm, db: Session = Depends(get_db)):
+def verify_registration(req: EmailOtpConfirm, request: Request, db: Session = Depends(get_db)):
     email = str(req.email).strip().lower()
-    item = verified_email_otp(db, email, 'REGISTER', req.code)
+    client_ip = get_client_ip(request)
+    check_auth_rate_limit(db, email, client_ip, action='otp_verify', check_identifier=False)
+    try:
+        item = verified_email_otp(db, email, 'REGISTER', req.code)
+    except HTTPException:
+        record_auth_attempt(db, email, client_ip, success=False, action='otp_verify')
+        raise
     payload = json.loads(item.payload or '{}')
     username = payload.get('username')
     if (username and db.query(models.User).filter(models.User.username == username).first()
@@ -502,13 +674,17 @@ def verify_registration(req: EmailOtpConfirm, db: Session = Depends(get_db)):
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(409, 'Tài khoản đã tồn tại') from exc
+    record_auth_attempt(db, email, client_ip, success=True, action='otp_verify')
     return {'message': 'Đăng ký thành công', 'user_id': str(user.id), 'role': user.role,
             'access_token': create_token(user), 'token_type': 'bearer'}
 
 
 @app.post('/api/auth/password-reset/request', status_code=202)
-def request_password_reset(req: PasswordResetRequest, db: Session = Depends(get_db)):
+def request_password_reset(req: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
     email = str(req.email).strip().lower()
+    client_ip = get_client_ip(request)
+    check_auth_rate_limit(db, email, client_ip, action='password_reset_request')
+    record_auth_attempt(db, email, client_ip, success=False, action='password_reset_request')
     message = {'message': 'Nếu email có tài khoản, mã OTP đã được gửi.'}
     if not db.query(models.User).filter(func.lower(models.User.email) == email).first():
         return message
@@ -520,9 +696,15 @@ def request_password_reset(req: PasswordResetRequest, db: Session = Depends(get_
 
 
 @app.post('/api/auth/password-reset/confirm')
-def confirm_password_reset(req: PasswordResetConfirm, db: Session = Depends(get_db)):
+def confirm_password_reset(req: PasswordResetConfirm, request: Request, db: Session = Depends(get_db)):
     email = str(req.email).strip().lower()
-    item = verified_email_otp(db, email, 'RESET', req.code)
+    client_ip = get_client_ip(request)
+    check_auth_rate_limit(db, email, client_ip, action='otp_verify', check_identifier=False)
+    try:
+        item = verified_email_otp(db, email, 'RESET', req.code)
+    except HTTPException:
+        record_auth_attempt(db, email, client_ip, success=False, action='otp_verify')
+        raise
     user = db.query(models.User).filter(func.lower(models.User.email) == email).first()
     if not user:
         db.delete(item)
@@ -531,14 +713,21 @@ def confirm_password_reset(req: PasswordResetConfirm, db: Session = Depends(get_
     user.password_hash = pwd_context.hash(req.new_password)
     db.delete(item)
     db.commit()
+    record_auth_attempt(db, email, client_ip, success=True, action='otp_verify')
     return {'message': 'Đã đổi mật khẩu. Bạn có thể đăng nhập.'}
 
 
 @app.post('/api/auth/login')
-def login(req: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(or_(models.User.email == req.identifier, models.User.username == req.identifier)).first()
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    identifier = req.identifier.strip()
+    identifier_key = identifier.lower()
+    client_ip = get_client_ip(request)
+    check_auth_rate_limit(db, identifier_key, client_ip, action='login')
+    user = db.query(models.User).filter(or_(models.User.email == identifier, models.User.username == identifier)).first()
     if not user or not user.is_active or user.deleted_at is not None or not pwd_context.verify(req.password, user.password_hash):
+        record_auth_attempt(db, identifier_key, client_ip, success=False, action='login')
         raise HTTPException(401, 'Sai thông tin đăng nhập hoặc mật khẩu')
+    record_auth_attempt(db, identifier_key, client_ip, success=True, action='login')
     return {'message': 'Đăng nhập thành công', 'user_id': str(user.id), 'role': user.role, 'username': user.username, 'email': user.email, 'access_token': create_token(user), 'token_type': 'bearer'}
 
 @app.get('/api/auth/me')

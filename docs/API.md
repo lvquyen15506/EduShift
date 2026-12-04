@@ -6,6 +6,9 @@ Base URL: `http://localhost:8000` · OpenAPI: `/docs` · ReDoc: `/redoc`.
 
 `POST /api/auth/register` gửi mã OTP 6 số qua email (`role` là `STUDENT` hoặc `EMPLOYER`); `POST /api/auth/register/verify` xác minh OTP, tạo tài khoản và trả `access_token`. `POST /api/auth/login` nhận `identifier` (email hoặc username) và password, trả `access_token`. Gửi token qua header `Authorization: Bearer <token>`.
 
+- **Quy tắc mật khẩu mới** (áp dụng cho đăng ký, đặt lại mật khẩu và admin tạo tài khoản): tối thiểu 8 ký tự, gồm cả chữ cái và chữ số (`Mật khẩu cần ít nhất 8 ký tự, gồm cả chữ và số`). Đăng nhập vẫn chấp nhận mật khẩu cũ.
+- **Giới hạn thử sai / chống brute-force (`429`)**: `POST /api/auth/login` khóa tạm thời 15 phút (`Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.`) khi sai ≥ 5 lần cho cùng `identifier` hoặc ≥ 30 lần từ cùng IP trong cửa sổ 15 phút (mặc định cấu hình qua `LOGIN_MAX_FAILS`, `LOGIN_MAX_FAILS_PER_IP`, `LOGIN_LOCK_MINUTES`); đăng nhập thành công xóa lịch sử đếm của `identifier`. `POST /api/auth/password-reset/request` và các endpoint OTP cũng áp dụng giới hạn `429` tương ứng (và giữ khóa 5 lần sai mã OTP) mà không tiết lộ tài khoản có tồn tại hay không.
+
 Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
 
 ## Danh sách Endpoints (75 routes trong `backend/app/main.py`)
@@ -135,7 +138,7 @@ Sinh viên đã nhận ca có thể check-in trong khoảng từ 30 phút trư�
 
 ## Lỗi
 
-`400` dữ liệu sai, `401` thiếu/sai token, `402` hết lượt đăng ca, `403` sai role hoặc chưa xác minh, `404` không tìm thấy, `409` trùng hoặc xung đột lịch/trạng thái, `413` ảnh/logo vượt giới hạn, `422` lỗi validation, `429` giới hạn gửi lại/sai OTP, `502` lỗi cổng lịch trường, `503` dịch vụ chưa cấu hình (SMTP/payment/plan). Body có dạng `{ "detail": "..." }`.
+`400` dữ liệu sai, `401` thiếu/sai token, `402` hết lượt đăng ca, `403` sai role hoặc chưa xác minh, `404` không tìm thấy, `409` trùng hoặc xung đột lịch/trạng thái, `413` ảnh/logo vượt giới hạn, `422` lỗi validation, `429` giới hạn gửi lại/sai OTP hoặc vượt ngưỡng thử đăng nhập/yêu cầu đặt lại mật khẩu, `502` lỗi cổng lịch trường, `503` dịch vụ chưa cấu hình (SMTP/payment/plan). Body có dạng `{ "detail": "..." }`.
 
 ## Lịch và Match Score
 
