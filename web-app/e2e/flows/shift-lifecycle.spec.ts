@@ -1,17 +1,9 @@
 import { expect, test } from '@playwright/test';
-import {
-  closeShiftViaApi,
-  createVerifiedEmployerViaApi,
-  softDeleteUserViaApi,
-} from '../helpers/api';
+import { closeShiftViaApi, createVerifiedEmployerViaApi, softDeleteUserViaApi } from '../helpers/api';
 import { loginViaUi, newRoleContext } from '../helpers/auth';
 import { E2E_API_URL, uniquePrefix } from '../helpers/env';
 import { attachErrorListeners } from '../helpers/guards';
-import {
-  createShiftViaUi,
-  futureDateString,
-  stubExternalGeocoding,
-} from '../helpers/shifts';
+import { createShiftViaUi, futureDateString, stubExternalGeocoding } from '../helpers/shifts';
 
 test.describe('Flow: Shift lifecycle & validation', () => {
   let employer: Awaited<ReturnType<typeof createVerifiedEmployerViaApi>>;
@@ -114,7 +106,9 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     const studentSchedErrors = attachErrorListeners(studentSchedPage);
     try {
       await studentSchedPage.goto('/student/schedule', { waitUntil: 'domcontentloaded' });
-      await expect(studentSchedPage.getByRole('heading', { name: 'Lịch học & lịch rảnh', level: 1 })).toBeVisible();
+      await expect(
+        studentSchedPage.getByRole('heading', { name: 'Lịch học & lịch rảnh', level: 1 }),
+      ).toBeVisible();
 
       // Check the declared schedule list shows the accepted shift
       const listItem = studentSchedPage.locator('.schedule-list-item', { hasText: shiftTitle });

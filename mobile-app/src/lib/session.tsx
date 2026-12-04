@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { api, ApiError, registerAuthBridge } from './api';
 import { registerPushToken, removePushToken } from './push';
 import { clearStoredRefreshToken, getStoredRefreshToken, setStoredRefreshToken } from './token-storage';
@@ -68,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await setStoredRefreshToken(data.refresh_token);
         }
         latestTokenRef.current = data.access_token;
-        setSession(current => (current ? { ...current, access_token: data.access_token } : current));
+        setSession((current) => (current ? { ...current, access_token: data.access_token } : current));
         return data.access_token;
       } catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -142,30 +151,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [applySession]);
 
-  const persist = useCallback(async (data: LoginResponse, username?: string) => {
-    if (data.role !== 'STUDENT') throw new Error('Ứng dụng này dành cho tài khoản sinh viên.');
-    if (data.refresh_token) {
-      await setStoredRefreshToken(data.refresh_token);
-    }
-    applySession({
-      access_token: data.access_token,
-      role: 'STUDENT',
-      user_id: data.user_id,
-      username: data.username || username,
-    });
-  }, [applySession]);
+  const persist = useCallback(
+    async (data: LoginResponse, username?: string) => {
+      if (data.role !== 'STUDENT') throw new Error('Ứng dụng này dành cho tài khoản sinh viên.');
+      if (data.refresh_token) {
+        await setStoredRefreshToken(data.refresh_token);
+      }
+      applySession({
+        access_token: data.access_token,
+        role: 'STUDENT',
+        user_id: data.user_id,
+        username: data.username || username,
+      });
+    },
+    [applySession],
+  );
 
-  const signIn = useCallback(async (identifier: string, password: string) => {
-    const data = await api<LoginResponse>('/api/auth/login', {
-      method: 'POST',
-      body: { identifier, password, client: 'mobile' },
-      skipAuthRefresh: true,
-    });
-    await persist(data, identifier);
-  }, [persist]);
+  const signIn = useCallback(
+    async (identifier: string, password: string) => {
+      const data = await api<LoginResponse>('/api/auth/login', {
+        method: 'POST',
+        body: { identifier, password, client: 'mobile' },
+        skipAuthRefresh: true,
+      });
+      await persist(data, identifier);
+    },
+    [persist],
+  );
 
   const signUp = useCallback(async (fullName: string, username: string, email: string, password: string) => {
     await api('/api/auth/register', {
@@ -175,14 +192,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const verifySignUp = useCallback(async (email: string, code: string, username: string) => {
-    const data = await api<LoginResponse>('/api/auth/register/verify', {
-      method: 'POST',
-      body: { email, code, client: 'mobile' },
-      skipAuthRefresh: true,
-    });
-    await persist(data, username);
-  }, [persist]);
+  const verifySignUp = useCallback(
+    async (email: string, code: string, username: string) => {
+      const data = await api<LoginResponse>('/api/auth/register/verify', {
+        method: 'POST',
+        body: { email, code, client: 'mobile' },
+        skipAuthRefresh: true,
+      });
+      await persist(data, username);
+    },
+    [persist],
+  );
 
   const signOut = useCallback(async () => {
     const currentToken = latestTokenRef.current;

@@ -4,7 +4,10 @@ export const E2E_MAILPIT_URL = process.env.E2E_MAILPIT_URL || 'http://localhost:
 
 export type Role = 'STUDENT' | 'EMPLOYER' | 'ADMIN';
 
-export const DEMO_ACCOUNTS: Record<Role, { identifier: string; email: string; password: string; homePath: string }> = {
+export const DEMO_ACCOUNTS: Record<
+  Role,
+  { identifier: string; email: string; password: string; homePath: string }
+> = {
   STUDENT: {
     identifier: 'sv001',
     email: 'student@edushift.vn',

@@ -60,9 +60,12 @@ async function getDynamicIds() {
     throw new Error('No OPEN shift available in database for smoke test of /student/shifts/[id]');
   }
 
-  const usersRes = await fetch(`${E2E_API_URL}/api/admin/users?q=${encodeURIComponent(DEMO_ACCOUNTS.STUDENT.identifier)}`, {
-    headers: { Authorization: `Bearer ${adminAuth.access_token}` },
-  });
+  const usersRes = await fetch(
+    `${E2E_API_URL}/api/admin/users?q=${encodeURIComponent(DEMO_ACCOUNTS.STUDENT.identifier)}`,
+    {
+      headers: { Authorization: `Bearer ${adminAuth.access_token}` },
+    },
+  );
   const users = (await usersRes.json()) as Array<{ id: string; username: string | null; name: string }>;
   const studentUser = users.find((u) => u.username === DEMO_ACCOUNTS.STUDENT.identifier);
   if (!studentUser) {
@@ -116,8 +119,14 @@ async function getDynamicIds() {
         } else {
           // Another worker may have just created E2E_SMOKE_PLAN concurrently.
           const retryRes = await fetch(`${E2E_API_URL}/api/admin/plans`, { headers: adminHeaders });
-          const retryPlans = (await retryRes.json()) as Array<{ id: string; code: string; is_active: boolean }>;
-          paidPlan = retryPlans.find((p) => p.code === 'E2E_SMOKE_PLAN' || (p.code !== 'FREE' && p.is_active));
+          const retryPlans = (await retryRes.json()) as Array<{
+            id: string;
+            code: string;
+            is_active: boolean;
+          }>;
+          paidPlan = retryPlans.find(
+            (p) => p.code === 'E2E_SMOKE_PLAN' || (p.code !== 'FREE' && p.is_active),
+          );
         }
       }
     }
@@ -183,12 +192,18 @@ test.describe('Smoke: Student pages', () => {
     try {
       await verifyRouteInContext(context, '/student', 'Chọn ca vừa lịch học của bạn', { headingLevel: 1 });
       await verifyRouteInContext(context, '/student/shifts', 'Ca làm phù hợp', { headingLevel: 1 });
-      await verifyRouteInContext(context, `/student/shifts/${ids.shiftId}`, ids.shiftTitle, { headingLevel: 1 });
-      await verifyRouteInContext(context, '/student/following', 'Doanh nghiệp đã theo dõi', { headingLevel: 1 });
+      await verifyRouteInContext(context, `/student/shifts/${ids.shiftId}`, ids.shiftTitle, {
+        headingLevel: 1,
+      });
+      await verifyRouteInContext(context, '/student/following', 'Doanh nghiệp đã theo dõi', {
+        headingLevel: 1,
+      });
       await verifyRouteInContext(context, '/student/schedule', 'Lịch học & lịch rảnh', { headingLevel: 1 });
       await verifyRouteInContext(context, '/notifications', 'Thông báo', { headingLevel: 1 });
       await verifyRouteInContext(context, '/profile', 'Hồ sơ cá nhân', { headingLevel: 1 });
-      await verifyRouteInContext(context, `/profiles/employer/${ids.employerId}`, 'Green Coffee', { headingLevel: 1 });
+      await verifyRouteInContext(context, `/profiles/employer/${ids.employerId}`, 'Green Coffee', {
+        headingLevel: 1,
+      });
     } finally {
       await context.close();
     }
@@ -209,11 +224,15 @@ test.describe('Smoke: Employer pages', () => {
       await verifyRouteInContext(context, '/profile', 'Hồ sơ cá nhân', { headingLevel: 1 });
       // Signed-in pricing once failed hydration because it read localStorage during render.
       await verifyRouteInContext(context, '/pricing', 'Bảng giá đăng ca', { headingLevel: 1 });
-      await verifyRouteInContext(context, `/profiles/student/${ids.studentId}`, ids.studentName, { headingLevel: 1 });
+      await verifyRouteInContext(context, `/profiles/student/${ids.studentId}`, ids.studentName, {
+        headingLevel: 1,
+      });
       if (!ids.paymentId) {
         throw new Error('Could not obtain a sandbox paymentId for /checkout/[id] smoke check');
       }
-      await verifyRouteInContext(context, `/checkout/${ids.paymentId}`, 'Thanh toán sandbox', { headingLevel: 1 });
+      await verifyRouteInContext(context, `/checkout/${ids.paymentId}`, 'Thanh toán sandbox', {
+        headingLevel: 1,
+      });
     } finally {
       await context.close();
     }
@@ -254,7 +273,14 @@ test.describe('Smoke: Role access control', () => {
     },
     {
       role: 'EMPLOYER',
-      blockedPaths: ['/student', '/student/shifts', '/student/schedule', '/student/following', '/admin', '/admin/plans'],
+      blockedPaths: [
+        '/student',
+        '/student/shifts',
+        '/student/schedule',
+        '/student/following',
+        '/admin',
+        '/admin/plans',
+      ],
       expectedHome: /\/dashboard$/,
     },
     {

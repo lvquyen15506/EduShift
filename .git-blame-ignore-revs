@@ -1,2 +1,4 @@
 # style(backend): add ruff and format code
 50b1fd0bdb8ecf3c04c091086bb00071eed66a72
+# Phase 3: format web and mobile with Prettier and split globals.css
+ba0fb4a50a3fdc11154d06eaba83aeacd45bd5b4

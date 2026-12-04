@@ -49,11 +49,8 @@ function isRole(value: unknown): value is Role {
 
 function sanitizeStoredUser(raw: Record<string, unknown>): StoredUser | null {
   if (!isRole(raw.role)) return null;
-  const userId = typeof raw.user_id === 'string'
-    ? raw.user_id
-    : typeof raw.id === 'string'
-      ? raw.id
-      : undefined;
+  const userId =
+    typeof raw.user_id === 'string' ? raw.user_id : typeof raw.id === 'string' ? raw.id : undefined;
   return {
     ...(userId ? { user_id: userId } : {}),
     role: raw.role,
@@ -85,7 +82,12 @@ function migrateLegacyStoredUser(): StoredUser | null {
       localStorage.removeItem(USER_STORAGE_KEY);
       return null;
     }
-    if ('access_token' in parsed || 'refresh_token' in parsed || 'token_type' in parsed || 'expires_in' in parsed) {
+    if (
+      'access_token' in parsed ||
+      'refresh_token' in parsed ||
+      'token_type' in parsed ||
+      'expires_in' in parsed
+    ) {
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(sanitized));
     }
     return sanitized;

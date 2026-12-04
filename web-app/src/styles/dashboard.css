@@ -1,0 +1,352 @@
+.workspace-label {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+.role-page {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.role-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  padding: 34px 36px;
+  margin-bottom: 28px;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #fff0f5, #fff);
+}
+.role-hero h1,
+.role-heading h1 {
+  margin: 7px 0 8px;
+  font-size: 32px;
+  letter-spacing: -0.8px;
+}
+.role-hero p,
+.role-heading p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.hero-symbol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 30px;
+  color: var(--magenta);
+  font-size: 38px;
+}
+.hero-symbol span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.role-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 34px;
+}
+.role-metrics .ant-card {
+  border: 1px solid #f5e4e8;
+  border-radius: 14px;
+}
+.role-metrics .ant-card-body {
+  padding: 20px;
+}
+.role-metrics small,
+.role-metrics span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+.role-metrics strong {
+  display: block;
+  margin: 5px 0;
+  font-size: 30px;
+}
+.metric-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 16px;
+  border-radius: 11px;
+  font-size: 18px;
+}
+.metric-icon.pink {
+  color: var(--magenta);
+  background: #ffe0ea;
+}
+.metric-icon.green {
+  color: var(--green);
+  background: #d9fff0;
+}
+.metric-icon.yellow {
+  color: #8b5b00;
+  background: #fff0c2;
+}
+.metric-icon.purple {
+  color: #7044a8;
+  background: #eee5ff;
+}
+.role-section-head,
+.role-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.role-section-head h2 {
+  margin: 5px 0;
+  font-size: 22px;
+}
+.role-section-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.role-section-head > a {
+  color: var(--magenta);
+  font-weight: 700;
+  font-size: 12px;
+}
+.role-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.job-card {
+  border-radius: 14px;
+}
+.job-card h3 {
+  margin: 15px 0 5px;
+}
+.job-card p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.job-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 0;
+  font-size: 11px;
+}
+.job-meta span:first-child {
+  color: var(--muted);
+}
+.job-meta span:last-child {
+  color: var(--green);
+  font-weight: 700;
+}
+.job-tags {
+  min-height: 30px;
+  margin-bottom: 18px;
+}
+.admin-metrics {
+  grid-template-columns: repeat(3, 1fr);
+}
+.admin-table-card {
+  border-radius: 14px;
+}
+.admin-page .ant-alert {
+  margin-bottom: 20px;
+}
+@media (max-width: 800px) {
+  .workspace-label {
+    display: none;
+  }
+  .role-hero {
+    padding: 24px;
+    display: block;
+  }
+  .role-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .admin-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .role-heading {
+    display: block;
+  }
+  .role-metrics,
+  .admin-metrics,
+  .role-cards {
+    grid-template-columns: 1fr;
+  }
+  .role-section-head {
+    align-items: flex-start;
+    display: block;
+  }
+  .role-section-head > a {
+    display: inline-block;
+    margin-top: 10px;
+  }
+}
+.employer-metrics {
+  grid-template-columns: repeat(4, 1fr);
+}
+.dashboard-panel {
+  border: 1px solid #f5e4e8;
+  border-radius: 14px;
+  box-shadow: 0 3px 8px #6b344b08;
+}
+.dashboard-panel .ant-card-body {
+  padding: 0;
+}
+.dashboard-panel-list {
+  padding: 4px 22px 12px;
+}
+.dashboard-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 0;
+  border-bottom: 1px solid #f7edef;
+}
+.dashboard-row:last-child {
+  border-bottom: 0;
+}
+.row-icon,
+.candidate-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--magenta);
+  background: #ffe5ed;
+}
+.candidate-avatar {
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+}
+.row-copy {
+  min-width: 0;
+  flex: 1;
+}
+.row-copy b,
+.row-copy small {
+  display: block;
+}
+.row-copy b {
+  font-size: 13px;
+}
+.row-copy small {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-count {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.match-score {
+  color: var(--green);
+  font-size: 18px;
+  text-align: right;
+}
+.match-score small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 400;
+}
+.panel-heading.compact {
+  padding: 20px 22px 14px;
+}
+.panel-heading.compact h2 {
+  font-size: 16px;
+}
+.panel-heading.compact a {
+  font-size: 11px;
+}
+.employer-page > .ant-alert {
+  margin-bottom: 20px;
+}
+@media (max-width: 900px) {
+  .employer-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.empty-table {
+  padding: 45px;
+}
+.unread-row {
+  background: #fffafd;
+}
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--magenta);
+  margin: 14px 8px 0;
+}
+.notification-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+}
+.notification-row {
+  align-items: flex-start;
+}
+.notification-row .ant-tag {
+  line-height: 34px;
+}
+.role-heading .ant-btn {
+  margin-bottom: 2px;
+}
+
+.candidate-filter button {
+  padding: 9px 13px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12px;
+}
+.candidate-filter button.active {
+  color: var(--magenta);
+  background: #ffe5ed;
+  font-weight: 700;
+}
+.candidate-filter button b {
+  margin-left: 5px;
+  font-size: 10px;
+}
+.candidate-link {
+  color: var(--magenta);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.table-row {
+  grid-template-columns: 2fr 1.3fr 0.8fr 1fr 100px;
+}
+.table-head {
+  grid-template-columns: 2fr 1.3fr 0.8fr 1fr 100px;
+}
+@media (max-width: 600px) {
+  .table-row {
+    grid-template-columns: 1fr auto;
+  }
+  .table-row .candidate-link {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

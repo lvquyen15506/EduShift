@@ -43,7 +43,9 @@ test.describe('Flow: Auth & Email OTP registration', () => {
 
       await loginViaUi(page, prefix, password);
       await expect(page).toHaveURL(/\/student$/);
-      await expect(page.getByRole('heading', { name: 'Chọn ca vừa lịch học của bạn', level: 1 })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Chọn ca vừa lịch học của bạn', level: 1 }),
+      ).toBeVisible();
 
       collector.assertNoErrors('student OTP registration');
     } finally {

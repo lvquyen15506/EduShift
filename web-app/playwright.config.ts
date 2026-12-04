@@ -14,10 +14,7 @@ export default defineConfig({
   expect: {
     timeout: 15_000,
   },
-  reporter: [
-    ['list'],
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-  ],
+  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
     baseURL: E2E_BASE_URL,
     trace: 'on-first-retry',

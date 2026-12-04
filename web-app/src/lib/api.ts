@@ -57,7 +57,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const hadSession = !skipRetry && hasSessionHint();
   let token = hadSession ? await getAccessToken() : null;
 
-  if (hadSession && !token && typeof window !== 'undefined' && !getStoredUser() && !isPublicPath(window.location.pathname)) {
+  if (
+    hadSession &&
+    !token &&
+    typeof window !== 'undefined' &&
+    !getStoredUser() &&
+    !isPublicPath(window.location.pathname)
+  ) {
     redirectToLoginIfProtected();
     throw new Error('Phiên đăng nhập đã hết hạn');
   }
