@@ -207,6 +207,8 @@ test.describe('Smoke: Employer pages', () => {
       await verifyRouteInContext(context, '/candidates', 'Ứng viên phù hợp', { headingLevel: 1 });
       await verifyRouteInContext(context, '/notifications', 'Thông báo', { headingLevel: 1 });
       await verifyRouteInContext(context, '/profile', 'Hồ sơ cá nhân', { headingLevel: 1 });
+      // Signed-in pricing once failed hydration because it read localStorage during render.
+      await verifyRouteInContext(context, '/pricing', 'Bảng giá đăng ca', { headingLevel: 1 });
       await verifyRouteInContext(context, `/profiles/student/${ids.studentId}`, ids.studentName, { headingLevel: 1 });
       if (!ids.paymentId) {
         throw new Error('Could not obtain a sandbox paymentId for /checkout/[id] smoke check');
