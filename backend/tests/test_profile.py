@@ -9,12 +9,14 @@ import pytest
 def test_profile_and_avatar_round_trip(verified_register):
     try:
         from app.database import SessionLocal, engine
+
         with engine.connect() as connection:
             connection.exec_driver_sql('SELECT 1')
     except Exception as exc:
         pytest.skip(f'PostgreSQL integration database unavailable: {exc}')
 
     from fastapi.testclient import TestClient
+
     from app.main import app
     from app.models import User
 
@@ -36,20 +38,45 @@ def test_profile_and_avatar_round_trip(verified_register):
         employer = register('EMPLOYER', '_employer')
         assert client.patch('/api/auth/profile', json={'full_name': 'Unauthorized'}).status_code == 401
 
-        updated = client.patch('/api/auth/profile', headers=student, json={
-            'username': marker + '_renamed', 'email': marker + '@example.com',
-            'full_name': 'Nguyễn Văn A', 'phone': '0912345678',
-            'university': 'Đại học thử nghiệm', 'major': 'Công nghệ thông tin', 'skills': 'Python',
-        })
+        updated = client.patch(
+            '/api/auth/profile',
+            headers=student,
+            json={
+                'username': marker + '_renamed',
+                'email': marker + '@example.com',
+                'full_name': 'Nguyễn Văn A',
+                'phone': '0912345678',
+                'university': 'Đại học thử nghiệm',
+                'major': 'Công nghệ thông tin',
+                'skills': 'Python',
+            },
+        )
         assert updated.status_code == 200, updated.text
         assert updated.json()['profile']['full_name'] == 'Nguyễn Văn A'
         assert updated.json()['email'] == marker + '@example.com'
         assert client.get('/api/auth/me', headers=student).json()['profile']['skills'] == 'Python'
 
-        assert client.patch('/api/auth/profile', headers=student, json={'company_name': 'Wrong role'}).status_code == 422
-        assert client.patch('/api/auth/profile', headers=student, json={'username': None, 'email': None}).status_code == 422
-        assert client.patch('/api/auth/profile', headers=employer, json={'username': marker + '_renamed'}).status_code == 409
-        business = client.patch('/api/auth/profile', headers=employer, json={'company_name': 'Công ty Mẫu', 'address': 'Hà Nội'})
+        assert (
+            client.patch(
+                '/api/auth/profile', headers=student, json={'company_name': 'Wrong role'}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.patch(
+                '/api/auth/profile', headers=student, json={'username': None, 'email': None}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.patch(
+                '/api/auth/profile', headers=employer, json={'username': marker + '_renamed'}
+            ).status_code
+            == 409
+        )
+        business = client.patch(
+            '/api/auth/profile', headers=employer, json={'company_name': 'Công ty Mẫu', 'address': 'Hà Nội'}
+        )
         assert business.status_code == 200, business.text
         assert business.json()['profile']['address'] == 'Hà Nội'
 
@@ -58,8 +85,20 @@ def test_profile_and_avatar_round_trip(verified_register):
         image_response = client.patch('/api/auth/avatar', headers=student, json={'avatar_data': avatar})
         assert image_response.status_code == 200, image_response.text
         assert client.get('/api/auth/me', headers=student).json()['avatar_data'] == avatar
-        assert client.patch('/api/auth/avatar', headers=student, json={'avatar_data': 'data:image/png;base64,broken'}).status_code == 422
-        assert client.patch('/api/auth/avatar', headers=student, json={'avatar_data': 'data:image/svg+xml;base64,PHN2Zz4='}).status_code == 422
+        assert (
+            client.patch(
+                '/api/auth/avatar', headers=student, json={'avatar_data': 'data:image/png;base64,broken'}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.patch(
+                '/api/auth/avatar',
+                headers=student,
+                json={'avatar_data': 'data:image/svg+xml;base64,PHN2Zz4='},
+            ).status_code
+            == 422
+        )
         removed = client.patch('/api/auth/avatar', headers=student, json={'avatar_data': None})
         assert removed.status_code == 200 and removed.json()['avatar_data'] is None
     finally:

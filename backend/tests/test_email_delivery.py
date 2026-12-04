@@ -36,7 +36,7 @@ def test_otp_email_has_branded_html_and_plain_text(monkeypatch):
     send_otp_email('student@example.com', '654321', 'RESET')
 
     assert len(delivered) == 2
-    for message, code in zip(delivered, ('012345', '654321')):
+    for message, code in zip(delivered, ('012345', '654321'), strict=True):
         assert message['To'] == 'student@example.com'
         assert message.is_multipart()
         plain = message.get_body(preferencelist=('plain',)).get_content()
