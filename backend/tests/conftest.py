@@ -5,6 +5,14 @@ import uuid
 import pytest
 
 
+@pytest.fixture(scope='session', autouse=True)
+def migrated_database():
+    """Build the test schema the same way production does: Alembic via the bootstrap."""
+    from app.db_bootstrap import bootstrap_database
+
+    bootstrap_database()
+
+
 @pytest.fixture
 def verified_register(monkeypatch):
     def create(client, body):

@@ -5,7 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import ALGORITHM, SECRET_KEY, cors_origins, validate_runtime_config
 from .core.security import create_token, pwd_context
-from .db_migrations import init_database, migrate_schema
 from .routers import (
     admin,
     applications,
@@ -21,8 +20,6 @@ from .routers import (
     students,
 )
 from .services.notifications import build_notification
-
-init_database()
 
 app = FastAPI(
     title='EduShift API',
@@ -60,7 +57,6 @@ __all__ = [
     'app',
     'build_notification',
     'create_token',
-    'migrate_schema',
     'pwd_context',
     'validate_runtime_config',
 ]
