@@ -39,6 +39,9 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      MEDIA_ROOT: /app/media
+    volumes:
+      - media:/app/media
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -89,3 +92,4 @@ services:
 
 volumes:
   postgres_data:
+  media:

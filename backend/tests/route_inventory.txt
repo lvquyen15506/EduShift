@@ -20,6 +20,7 @@ GET /api/employer/payments/{payment_id}
 GET /api/employer/plan
 GET /api/employers/{employer_id}/profile
 GET /api/health
+GET /api/media/{key:path}
 GET /api/notifications
 GET /api/payments/config
 GET /api/plans

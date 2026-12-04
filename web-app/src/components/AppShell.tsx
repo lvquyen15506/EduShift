@@ -19,7 +19,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { Avatar, Badge, Button, Divider, Drawer, Popover } from 'antd';
-import { api } from '@/lib/api';
+import { api, mediaUrl } from '@/lib/api';
 import { getStoredUser, logout as authLogout, type StoredUser } from '@/lib/auth';
 import ChatWidget from '@/components/ChatWidget';
 import { BrandLogo } from '@/components/Branding';
@@ -201,7 +201,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="account-popover-head">
         <Avatar
           size={42}
-          src={user?.avatar_data || undefined}
+          src={mediaUrl(user?.avatar_url)}
           style={{ backgroundColor: '#FFE0EA', color: '#B10E6B', fontWeight: 700 }}
         >
           {initials}
@@ -298,7 +298,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Avatar
                 size={36}
-                src={user?.avatar_data || undefined}
+                src={mediaUrl(user?.avatar_url)}
                 style={{ backgroundColor: '#FFE0EA', color: '#B10E6B', fontWeight: 700 }}
               >
                 {initials}

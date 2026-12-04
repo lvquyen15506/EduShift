@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Alert, Avatar, Button, Card, Skeleton } from 'antd';
 import { CameraOutlined, DeleteOutlined, LogoutOutlined, SaveOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
-import { api } from '@/lib/api';
+import { api, mediaUrl } from '@/lib/api';
 import { clearSession, updateStoredUser } from '@/lib/auth';
 
 type Role = 'STUDENT' | 'EMPLOYER' | 'ADMIN';
@@ -14,7 +14,7 @@ type Account = {
   role: Role;
   username: string | null;
   email: string | null;
-  avatar_data: string | null;
+  avatar_url: string | null;
   profile: {
     full_name?: string;
     company_name?: string;
@@ -209,7 +209,7 @@ export default function ProfilePage() {
                 <div className="profile-avatar-banner" aria-hidden="true">
                   ✦
                 </div>
-                <Avatar size={112} src={account.avatar_data || undefined} className="profile-avatar">
+                <Avatar size={112} src={mediaUrl(account.avatar_url)} className="profile-avatar">
                   {initials}
                 </Avatar>
                 <h2>{name}</h2>
@@ -229,7 +229,7 @@ export default function ProfilePage() {
                 >
                   Đổi ảnh đại diện
                 </Button>
-                {account.avatar_data && (
+                {account.avatar_url && (
                   <Button
                     type="text"
                     danger

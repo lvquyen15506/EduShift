@@ -1,9 +1,11 @@
 """Profile updates keep account identity and avatar data in sync."""
 
 import base64
+import io
 import uuid
 
 import pytest
+from PIL import Image
 
 
 def test_profile_and_avatar_round_trip(verified_register):
@@ -80,11 +82,21 @@ def test_profile_and_avatar_round_trip(verified_register):
         assert business.status_code == 200, business.text
         assert business.json()['profile']['address'] == 'Hà Nội'
 
-        png = base64.b64encode(bytes.fromhex('89504e470d0a1a0a') + b'avatar-test').decode()
-        avatar = 'data:image/png;base64,' + png
+        buffer = io.BytesIO()
+        Image.new('RGB', (64, 64), (200, 30, 120)).save(buffer, format='PNG')
+        avatar = 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode()
         image_response = client.patch('/api/auth/avatar', headers=student, json={'avatar_data': avatar})
         assert image_response.status_code == 200, image_response.text
-        assert client.get('/api/auth/me', headers=student).json()['avatar_data'] == avatar
+        me = client.get('/api/auth/me', headers=student).json()
+        assert me['avatar_url'].startswith('/api/media/users/') and me['avatar_data'] is None
+        # A file that only starts with the PNG signature is not an image.
+        fake = base64.b64encode(bytes.fromhex('89504e470d0a1a0a') + b'avatar-test').decode()
+        assert (
+            client.patch(
+                '/api/auth/avatar', headers=student, json={'avatar_data': 'data:image/png;base64,' + fake}
+            ).status_code
+            == 422
+        )
         assert (
             client.patch(
                 '/api/auth/avatar', headers=student, json={'avatar_data': 'data:image/png;base64,broken'}
@@ -100,7 +112,7 @@ def test_profile_and_avatar_round_trip(verified_register):
             == 422
         )
         removed = client.patch('/api/auth/avatar', headers=student, json={'avatar_data': None})
-        assert removed.status_code == 200 and removed.json()['avatar_data'] is None
+        assert removed.status_code == 200 and removed.json()['avatar_url'] is None
     finally:
         session = SessionLocal()
         try:

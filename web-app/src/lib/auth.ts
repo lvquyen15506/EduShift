@@ -22,7 +22,7 @@ export type StoredUser = {
   role: Role;
   username?: string | null;
   email?: string | null;
-  avatar_data?: string | null;
+  avatar_url?: string | null;
   profile?: Record<string, unknown> | null;
 };
 
@@ -35,7 +35,7 @@ export type AuthSessionResponse = {
   role?: string;
   username?: string | null;
   email?: string | null;
-  avatar_data?: string | null;
+  avatar_url?: string | null;
   profile?: Record<string, unknown> | null;
 };
 
@@ -56,7 +56,7 @@ function sanitizeStoredUser(raw: Record<string, unknown>): StoredUser | null {
     role: raw.role,
     ...(raw.username !== undefined ? { username: raw.username as string | null } : {}),
     ...(raw.email !== undefined ? { email: raw.email as string | null } : {}),
-    ...(raw.avatar_data !== undefined ? { avatar_data: raw.avatar_data as string | null } : {}),
+    ...(raw.avatar_url !== undefined ? { avatar_url: raw.avatar_url as string | null } : {}),
     ...(raw.profile !== undefined ? { profile: raw.profile as Record<string, unknown> | null } : {}),
   };
 }

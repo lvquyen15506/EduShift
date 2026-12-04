@@ -15,7 +15,8 @@ class ProfileUpdate(BaseModel):
 
 
 class AvatarUpdate(BaseModel):
-    avatar_data: str | None = Field(default=None, max_length=1_000_000)
+    # A data URL of up to 2 MB of image bytes (base64 adds ~33%).
+    avatar_data: str | None = Field(default=None, max_length=2_900_000)
 
 
 class LocationUpdate(BaseModel):

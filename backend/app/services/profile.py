@@ -1,4 +1,5 @@
 from .. import models
+from .avatars import avatar_url
 
 
 def account_dict(user: models.User):
@@ -13,6 +14,8 @@ def account_dict(user: models.User):
         'username': user.username,
         'email': user.email,
         'role': user.role,
-        'avatar_data': user.avatar_data,
+        'avatar_url': avatar_url(user),
+        # Deprecated: avatars are files now; kept (always null) for one release for old clients.
+        'avatar_data': None,
         'profile': profile_data,
     }

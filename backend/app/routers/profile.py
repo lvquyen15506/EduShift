@@ -1,13 +1,10 @@
-import base64
-import binascii
-import re
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import models
 from ..core.deps import get_db, user_or_401
 from ..schemas.profile import AvatarUpdate, ProfileUpdate
+from ..services.avatars import decode_data_url, set_user_avatar
 from ..services.profile import account_dict
 
 router = APIRouter()
@@ -61,25 +58,8 @@ def update_profile(
 
 @router.patch('/api/auth/avatar')
 def update_avatar(req: AvatarUpdate, user: models.User = Depends(user_or_401), db: Session = Depends(get_db)):
-    if req.avatar_data is None:
-        user.avatar_data = None
-    else:
-        match = re.fullmatch(r'data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)', req.avatar_data)
-        if not match:
-            raise HTTPException(422, 'Ảnh đại diện phải là JPEG, PNG hoặc WebP')
-        try:
-            image_bytes = base64.b64decode(match.group(2), validate=True)
-        except binascii.Error:
-            raise HTTPException(422, 'Dữ liệu ảnh không hợp lệ') from None
-        mime = match.group(1)
-        valid_image = (
-            (mime == 'jpeg' and image_bytes.startswith(bytes.fromhex('ffd8ff')))
-            or (mime == 'png' and image_bytes.startswith(bytes.fromhex('89504e470d0a1a0a')))
-            or (mime == 'webp' and image_bytes.startswith(b'RIFF') and image_bytes[8:12] == b'WEBP')
-        )
-        if not valid_image or len(image_bytes) > 700_000:
-            raise HTTPException(422, 'Ảnh không hợp lệ hoặc vượt quá 700 KB')
-        user.avatar_data = req.avatar_data
+    raw = None if req.avatar_data is None else decode_data_url(req.avatar_data)
+    set_user_avatar(user, raw)
     db.commit()
     db.refresh(user)
     return account_dict(user)

@@ -49,15 +49,14 @@ def test_fresh_database_upgrades_to_head_and_matches_models(scratch_database_url
 
 
 def test_legacy_database_is_completed_and_stamped(scratch_database_url):
-    from app import models  # noqa: F401
-    from app.database import Base
-
+    # Simulate an old pre-Alembic database: the baseline schema without the
+    # alembic_version table, missing columns and tables that later versions of
+    # migrate_schema() added.
+    command.upgrade(build_alembic_config(scratch_database_url), '0001_baseline')
     engine = create_engine(scratch_database_url)
     try:
-        # Simulate an old pre-Alembic database: tables from create_all, but missing
-        # columns and tables that later versions added through migrate_schema().
-        Base.metadata.create_all(bind=engine)
         with engine.begin() as conn:
+            conn.execute(text('DROP TABLE alembic_version'))
             conn.execute(text('DROP TABLE refresh_tokens'))
             conn.execute(text('DROP TABLE login_attempts'))
             conn.execute(text('ALTER TABLE users DROP COLUMN token_version'))

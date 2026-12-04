@@ -95,6 +95,10 @@ def apply_legacy_schema(engine: Engine) -> None:
 
     Mirrors the old startup path exactly: create_all() for tables that an older
     database may not have yet, then the frozen ALTER/backfill statements.
+    create_all() never alters existing tables, so columns added by revisions after
+    0001_baseline are left to those revisions. A table that is missing entirely is
+    created from the current models; that only matters for databases older than
+    the table itself, which no deployed EduShift database is.
     """
     from app import models  # noqa: F401  (registers every table on Base.metadata)
     from app.database import Base
