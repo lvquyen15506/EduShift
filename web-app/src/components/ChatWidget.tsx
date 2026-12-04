@@ -81,7 +81,7 @@ export default function ChatWidget({ support = false }: { support?: boolean }) {
   };
   const welcome = authenticated ? 'Chào bạn! Mình có thể xem lịch học và ca đã nhận để tư vấn ca phù hợp. Bạn cần giúp gì?' : 'Chào bạn! Mình có thể giúp bạn khám phá EduShift và tìm những ca đang tuyển.';
   return <div className="chat-widget">
-    {!open && <button className="chat-launcher" type="button" aria-label="Mở trợ lý EduShift" onClick={() => setOpen(true)}><MessageOutlined /><span>Trợ lý EduShift</span></button>}
+    {!open && <button className="chat-launcher" type="button" aria-label="Mở trợ lý EduShift" onClick={() => setOpen(true)}><MessageOutlined /><span className="chat-launcher-label">Trợ lý EduShift</span></button>}
     {open && <section className="chat-panel" aria-label="Trợ lý EduShift">
       <header className="chat-panel-head"><div className="chat-panel-identity"><span className="chat-avatar"><RobotOutlined /></span><span><b>{authenticated ? 'Hỗ trợ EduShift' : 'Tư vấn EduShift'}</b><small><i /> Sẵn sàng hỗ trợ bạn</small></span></div><div className="chat-head-actions"><button type="button" aria-label="Xóa cuộc trò chuyện" title="Xóa cuộc trò chuyện" onClick={() => void clear()} disabled={!messages.length || loading}><DeleteOutlined /></button><button className="chat-close" type="button" aria-label="Đóng trợ lý" onClick={() => setOpen(false)}><CloseOutlined /></button></div></header>
       <div className="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
