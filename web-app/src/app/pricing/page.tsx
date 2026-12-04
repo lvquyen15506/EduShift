@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Card, Empty, Skeleton } from 'antd';
@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import AppShell from '@/components/AppShell';
 
 type Plan = { id: string; code: string; name: string; price: number; post_limit: number; duration_days: number | null; description: string };
+const subscribeStorage = (onChange: () => void) => { window.addEventListener('storage', onChange); return () => window.removeEventListener('storage', onChange); };
+const readStoredRole = (): string | null => { try { return JSON.parse(localStorage.getItem('user') || '{}').role || null; } catch { return null; } };
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 export default function Pricing() {
   const router = useRouter();
@@ -14,10 +16,16 @@ export default function Pricing() {
   const [error, setError] = useState('');
   const [buying, setBuying] = useState<string | null>(null);
   const [paymentsReady, setPaymentsReady] = useState(false);
-  const [shellRole] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try { return JSON.parse(localStorage.getItem('user') || '{}').role || null; } catch { return null; }
-  });
+  // Server snapshot is null, so the first client render matches the server HTML.
+  const shellRole = useSyncExternalStore(subscribeStorage, readStoredRole, () => null);
+  // Employers with no posts left should not be sent back to the shift form.
+  const [postsExhausted, setPostsExhausted] = useState(false);
+  useEffect(() => {
+    if (shellRole !== 'EMPLOYER') return;
+    api<{ posts_remaining: number | null }>('/api/employer/plan')
+      .then(value => setPostsExhausted(value.posts_remaining === 0))
+      .catch(() => setPostsExhausted(false));
+  }, [shellRole]);
   useEffect(() => { api<Plan[]>('/api/plans').then(setPlans).catch(e => setError(e.message)); }, []);
   useEffect(() => { api<{ available: boolean }>('/api/payments/config').then(value => setPaymentsReady(value.available)).catch(() => setPaymentsReady(false)); }, []);
   async function buy(plan: Plan) {
@@ -34,7 +42,7 @@ export default function Pricing() {
     {plans?.length === 0 && <Empty description="Chưa có gói đang bán" />}
     <div className="pricing-grid">{plans?.map(plan => <Card key={plan.id} className={'pricing-card ' + (plan.code === 'FREE' ? 'pricing-card-free' : 'pricing-card-featured')} title={<div className="pricing-card-title"><span>{plan.name}</span>{plan.code !== 'FREE' && <small>Đề xuất</small>}</div>}>
       <div className="pricing-price">{money(plan.price)}</div><p className="pricing-description">{plan.description}</p><div className="pricing-limit">{plan.post_limit} lượt đăng ca{plan.duration_days ? ` / ${plan.duration_days} ngày` : ' tổng cộng'}</div>
-      {plan.code === 'FREE' ? <Link className="pricing-button pricing-button-secondary" href={shellRole === 'EMPLOYER' ? '/shifts/new' : '/register'}>{shellRole === 'EMPLOYER' ? 'Đăng ca mới' : 'Bắt đầu miễn phí'} <span>→</span></Link> : <Button className="pricing-button" type="primary" loading={buying === plan.id} disabled={Boolean(buying) || !paymentsReady} onClick={() => void buy(plan)}>{paymentsReady ? 'Mua gói ngay' : 'Thanh toán chưa mở'} <span>→</span></Button>}
+      {plan.code === 'FREE' && postsExhausted ? <span className="pricing-button pricing-button-secondary" aria-disabled="true">Đã dùng hết lượt đăng ca</span> : plan.code === 'FREE' ? <Link className="pricing-button pricing-button-secondary" href={shellRole === 'EMPLOYER' ? '/shifts/new' : '/register'}>{shellRole === 'EMPLOYER' ? 'Đăng ca mới' : 'Bắt đầu miễn phí'} <span>→</span></Link> : <Button className="pricing-button" type="primary" loading={buying === plan.id} disabled={Boolean(buying) || !paymentsReady} onClick={() => void buy(plan)}>{paymentsReady ? 'Mua gói ngay' : 'Thanh toán chưa mở'} <span>→</span></Button>}
     </Card>)}</div></div>;
   return shellRole ? <AppShell>{content}</AppShell> : <main className="pricing-public-shell">{content}</main>;
 }

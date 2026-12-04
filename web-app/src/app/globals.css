@@ -401,3 +401,25 @@ select:focus-visible,
     font-size: 12px;
   }
 }
+
+/* Admin has six top-level links; below 1200px use the menu button instead of squeezing them. */
+.product-nav a {
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  .role-admin .product-nav,
+  .role-admin .workspace-label {
+    display: none;
+  }
+  .role-admin .product-topbar .ant-btn.mobile-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin-left: -5px;
+    color: var(--magenta);
+    font-size: 19px;
+  }
+}
