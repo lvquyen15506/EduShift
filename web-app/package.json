@@ -29,6 +29,6 @@
     "eslint-config-prettier": "^10.1.9",
     "prettier": "^3.10.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^7"
   }
 }
