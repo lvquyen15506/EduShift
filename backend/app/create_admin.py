@@ -25,11 +25,21 @@ def main() -> None:
         parser.error('Password is too short or the values do not match')
 
     with SessionLocal() as db:
-        existing = db.query(User).filter(or_(func.lower(User.email) == email, User.username == args.username)).first()
+        existing = (
+            db.query(User)
+            .filter(or_(func.lower(User.email) == email, User.username == args.username))
+            .first()
+        )
         if existing:
             parser.error('Email or username already exists; no account was changed')
-        db.add(User(username=args.username, email=email,
-                    password_hash=CryptContext(schemes=['bcrypt']).hash(password), role='ADMIN'))
+        db.add(
+            User(
+                username=args.username,
+                email=email,
+                password_hash=CryptContext(schemes=['bcrypt']).hash(password),
+                role='ADMIN',
+            )
+        )
         db.commit()
     print(f'Administrator created: {email}')
 

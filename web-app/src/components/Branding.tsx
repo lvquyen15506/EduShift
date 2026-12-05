@@ -27,13 +27,15 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       try {
         const response = await fetch(`${API_URL}/api/public/settings`, { cache: 'no-store' });
         if (!response.ok) return;
-        const settings = await response.json() as PublicBrandSettings;
+        const settings = (await response.json()) as PublicBrandSettings;
         if (mounted) setBrand({ logo: logoSource(settings.brand_logo_url), ...brandText(settings) });
-      } catch { /* The bundled logo remains available when the API is offline. */ }
+      } catch {
+        /* The bundled logo remains available when the API is offline. */
+      }
     };
     const onUpdated = (event: Event) => {
       const value = (event as CustomEvent<string>).detail;
-      if (typeof value === 'string') setBrand(current => ({ ...current, logo: logoSource(value) }));
+      if (typeof value === 'string') setBrand((current) => ({ ...current, logo: logoSource(value) }));
       void refresh();
     };
     const onStorage = (event: StorageEvent) => {
@@ -53,11 +55,17 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const icons = document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]');
-    icons.forEach(icon => { icon.href = brand.logo; });
+    icons.forEach((icon) => {
+      icon.href = brand.logo;
+    });
     document.title = brand.title;
   }, [brand.logo, brand.title, pathname]);
 
-  return <BrandingContext.Provider value={{ logo: brand.logo, name: brand.name }}>{children}</BrandingContext.Provider>;
+  return (
+    <BrandingContext.Provider value={{ logo: brand.logo, name: brand.name }}>
+      {children}
+    </BrandingContext.Provider>
+  );
 }
 
 export function BrandLogo({ className = '' }: { className?: string }) {
@@ -69,6 +77,9 @@ export function BrandLogo({ className = '' }: { className?: string }) {
 
 export function publishBrandSettings(value?: string) {
   window.dispatchEvent(new CustomEvent(BRAND_EVENT, { detail: value }));
-  try { localStorage.setItem(BRAND_STORAGE_KEY, String(Date.now())); }
-  catch { /* The active tab has already been updated. */ }
+  try {
+    localStorage.setItem(BRAND_STORAGE_KEY, String(Date.now()));
+  } catch {
+    /* The active tab has already been updated. */
+  }
 }

@@ -1,0 +1,55 @@
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from ..core.security import validate_new_password
+
+
+class RegisterRequest(BaseModel):
+    username: str | None = None
+    email: EmailStr
+    password: str
+    role: str
+    full_name: str | None = None
+    company_name: str | None = None
+    phone: str | None = None
+    university: str | None = None
+    major: str | None = None
+    address: str | None = None
+
+    @field_validator('password')
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        return validate_new_password(value)
+
+
+class LoginRequest(BaseModel):
+    identifier: str
+    password: str
+    client: Literal['web', 'mobile'] | None = 'web'
+
+
+class EmailOtpConfirm(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r'^\d{6}$')
+
+
+class RegisterVerifyRequest(EmailOtpConfirm):
+    client: Literal['web', 'mobile'] | None = 'web'
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(EmailOtpConfirm):
+    new_password: str
+
+    @field_validator('new_password')
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return validate_new_password(value)

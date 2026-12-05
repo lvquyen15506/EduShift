@@ -29,9 +29,16 @@ truy cập ra `exp.host:443`.
 
 ## Chạy phát triển
 
-`docker compose up --build` khởi động PostgreSQL, API, web và Mailpit.
-Web: http://localhost:3000; tài liệu API: http://localhost:8000/docs;
-hộp thư thử nghiệm: http://localhost:8025.
+Sao chép `.env.example` thành `.env` ở thư mục gốc repo (tùy chọn sửa khi muốn đổi SMTP, Gemini hoặc chế độ sandbox; không commit `.env`):
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+`docker-compose.yml` khởi động 5 service: `db` (PostgreSQL, cổng `5432`), `api` (`:8000`), `web` (`:3000`), `push-worker` và `mailpit` (`:8025`). Web: http://localhost:3000; tài liệu API: http://localhost:8000/docs; hộp thư thử nghiệm: http://localhost:8025.
+
+File `.env.example` khai báo sẵn cấu hình mẫu cho phát triển local (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE=disabled`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_FROM=no-reply@edushift.local`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=false`, `SMTP_SSL=false`). Riêng trong `docker-compose.yml`, `db` và `api` dùng sẵn `DATABASE_URL` (`postgresql+psycopg://postgres:postgres@db:5432/edushift`) và `JWT_SECRET` cục bộ để chạy ngay không cần chỉnh.
 
 Đăng ký sinh viên hoặc doanh nghiệp yêu cầu mã OTP gửi tới email. Mã có hiệu lực
 10 phút, tối đa 5 lần nhập sai, và có thể gửi lại sau 60 giây. Doanh nghiệp vẫn
@@ -40,17 +47,30 @@ khẩu?” để đặt lại mật khẩu bằng OTP. Mailpit chỉ nhận thư
 triển; không chuyển thư ra email thật.
 
 Mặc định local gửi OTP vào Mailpit, xem thư tại http://localhost:8025. Nếu muốn
-thử gửi email thật từ máy local, tạo `.env` ở thư mục gốc repo (cùng cấp với
-`docker-compose.yml`) với các biến `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`,
-`SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS` và `SMTP_SSL`. File này đã
-được Git bỏ qua. Chạy `docker compose up -d --build --force-recreate api` để
-API nhận cấu hình mới. Đừng sao chép `.env` của VPS về máy local.
+thử gửi email thật từ máy local, sửa các biến `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`,
+`SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS` và `SMTP_SSL` trong `.env` ở
+thư mục gốc repo (cùng cấp với `docker-compose.yml`). File này đã được Git bỏ qua.
+Chạy `docker compose up -d --build --force-recreate api push-worker` để các container
+nhận cấu hình mới. Đừng sao chép `.env` của VPS về máy local.
 
 Khi triển khai thật, cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`,
 `SMTP_USERNAME`, `SMTP_PASSWORD` và `SMTP_STARTTLS` hoặc `SMTP_SSL` trên API,
 cùng `JWT_SECRET` riêng. Không dùng Mailpit làm SMTP sản xuất.
 
 Build mobile và cấu hình EAS được mô tả trong [mobile-app/README.md](mobile-app/README.md).
+
+### Migration database (Alembic)
+
+Mọi thay đổi model trong `backend/app/models.py` **bắt buộc** phải có migration Alembic tương ứng (CI kiểm tra bằng `alembic check`). Quy trình phát triển trong `backend/`:
+
+```bash
+alembic upgrade head
+alembic revision --autogenerate -m "mo_ta_thay_doi"
+alembic upgrade head
+alembic check
+```
+
+Khi container API khởi động, `python -m app.db_bootstrap` tự đồng bộ schema (hỗ trợ cả DB trống, DB legacy trước Alembic và DB đã có `alembic_version`). Revision gốc `0001_baseline` không hỗ trợ `alembic downgrade` (`NotImplementedError`).
 
 ## Gói đăng ca và thanh toán
 
@@ -83,12 +103,12 @@ toán thật cần chọn nhà cung cấp, tài khoản merchant, khóa và webh
 
 ### Cấu hình Gemini cho chat
 
-Tạo hoặc sửa file `.env` ở **thư mục gốc repo**, cùng cấp với `docker-compose.yml` (không đặt trong `src`):
+Trong `.env` ở **thư mục gốc repo** (tạo từ `.env.example`, cùng cấp với `docker-compose.yml`, không đặt trong `src`), điền `GEMINI_API_KEYS` (hoặc `GEMINI_API_KEY`) và `GEMINI_MODEL`:
 
 ```env
-GEMINI_API_KEY=your_key_from_google_ai_studio
-# Optional failover keys, separated by commas, semicolons, or new lines.
-GEMINI_API_KEYS=key_two,key_three
+GEMINI_API_KEYS=key_one,key_two
+# Hoặc dùng một key đơn lẻ:
+# GEMINI_API_KEY=your_key_from_google_ai_studio
 GEMINI_MODEL=gemini-3.8-flash
 ```
 

@@ -1,0 +1,406 @@
+/* Responsive layouts shared by the student, employer and admin workspaces. */
+@media (max-width: 900px) {
+  .role-page,
+  .role-hero,
+  .role-heading,
+  .role-section-head,
+  .role-cards,
+  .role-metrics,
+  .content-grid,
+  .dashboard-extras,
+  .candidate-layout {
+    min-width: 0;
+  }
+  .role-hero {
+    gap: 18px;
+    padding: 28px;
+  }
+  .role-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .role-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-table-card .ant-card-body {
+    overflow-x: auto;
+  }
+  .admin-table-card .ant-table-wrapper {
+    min-width: 620px;
+  }
+}
+@media (max-width: 600px) {
+  .product-content,
+  .role-employer .product-content {
+    padding-top: 24px;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .role-hero {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 24px 20px;
+    margin-bottom: 20px;
+  }
+  .role-hero h1,
+  .role-heading h1 {
+    font-size: clamp(25px, 8vw, 30px);
+    line-height: 1.18;
+  }
+  .role-hero p,
+  .role-heading p {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .role-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 21px;
+  }
+  .role-heading > .ant-btn,
+  .role-heading > .action-button {
+    margin: 0;
+  }
+  .role-metrics,
+  .role-cards,
+  .candidate-cards {
+    grid-template-columns: 1fr;
+  }
+  .role-metrics {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .role-metrics .ant-card-body {
+    padding: 16px;
+  }
+  .role-metrics strong {
+    font-size: 25px;
+  }
+  .hero-symbol {
+    display: none;
+  }
+  .role-section-head {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .role-section-head h2 {
+    font-size: 20px;
+  }
+  .panel-heading,
+  .shift-list,
+  .candidate-list,
+  .dashboard-panel-list,
+  .notification-list,
+  .application-rows {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .toolbar {
+    display: grid;
+    gap: 10px;
+  }
+  .toolbar > .ant-input-affix-wrapper {
+    width: 100% !important;
+  }
+  .tabs,
+  .candidate-filter {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    white-space: nowrap;
+    padding-bottom: 3px;
+  }
+  .tabs button,
+  .candidate-filter button {
+    flex: none;
+  }
+  .table-panel {
+    overflow: visible;
+  }
+  .table-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 17px 16px;
+  }
+  .table-row > div:first-child {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  .table-row > div:nth-child(2),
+  .table-row > b {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .table-row > div:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .table-row > b {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+  }
+  .table-row > .ant-tag {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    margin: 0;
+  }
+  .table-row > div:last-child {
+    grid-column: 1/-1;
+    grid-row: 4;
+    align-items: center;
+  }
+  .table-row .candidate-link {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .form-panel,
+  .form-aside {
+    padding: 18px;
+  }
+  .candidate-context-stats {
+    gap: 12px;
+  }
+  .schedule-toolbar {
+    padding: 16px;
+    gap: 12px;
+  }
+  .schedule-toolbar > div:first-child {
+    flex-wrap: wrap;
+  }
+  .schedule-form-times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chat-widget {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .chat-panel {
+    height: min(620px, calc(100dvh - 32px - env(safe-area-inset-bottom)));
+  }
+}
+@media (max-width: 370px) {
+  .product-topbar,
+  .role-employer .product-topbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .product-content,
+  .role-employer .product-content {
+    width: calc(100% - 24px);
+  }
+  .product-actions {
+    gap: 2px;
+  }
+  .role-hero {
+    padding: 20px 16px;
+  }
+  .candidate-context-stats {
+    justify-content: space-between;
+  }
+  .schedule-actions {
+    width: 100%;
+  }
+  .schedule-actions .ant-btn {
+    flex: 1;
+    min-width: 0;
+  }
+  .shift-detail-hero {
+    padding: 18px;
+  }
+  .shift-detail-hero h1 {
+    font-size: 27px;
+  }
+  .shift-stat-grid > div {
+    padding: 16px;
+  }
+}
+
+/* Accessibility focus styles and responsive refinements across 390px, 768px, and 1280px. */
+.product-shell {
+  overflow-x: clip;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--magenta);
+  outline-offset: 2px;
+}
+.form-section input:focus-visible,
+.form-section textarea:focus-visible,
+.schedule-form input:focus-visible,
+.schedule-form select:focus-visible,
+.search input:focus-visible {
+  outline: none;
+  border-color: var(--magenta);
+  box-shadow: 0 0 0 3px #b10e6b1b;
+}
+.action-button.primary,
+.action-button.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+.action-button.primary:hover {
+  background: #8e0753;
+  color: #fff;
+}
+.action-button.secondary {
+  border: 1px solid #f1dfe5;
+}
+.action-button.secondary:hover {
+  background: #ffe0ea;
+}
+.block-link {
+  width: 100%;
+}
+.job-card-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.job-meta {
+  flex-wrap: wrap;
+}
+.role-employer .candidate-context > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.candidate-context .ant-select {
+  width: 100%;
+  max-width: 400px;
+  min-width: 200px;
+}
+.candidate-main > div {
+  min-width: 0;
+  flex: 1;
+}
+.score {
+  flex: none;
+}
+.toolbar {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.form-actions {
+  flex-wrap: wrap;
+}
+.schedule-legend {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+@media (max-width: 1100px) {
+  .schedule-calendar {
+    overflow: hidden;
+  }
+  .schedule-week-scroll {
+    overflow-x: auto;
+  }
+}
+@media (max-width: 900px) {
+  .table-head,
+  .table-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr) 0.7fr 0.9fr minmax(105px, auto);
+    gap: 14px;
+  }
+  .table-row > div {
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .auth-card .ant-card-body {
+    padding: 24px 20px;
+  }
+  .pricing-public-shell {
+    padding: 24px 16px 56px;
+  }
+  .dashboard-row {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+  .dashboard-row .row-copy {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  .activity-bars {
+    padding: 18px 12px 16px;
+    gap: 8px;
+    height: 185px;
+  }
+  .application-row {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+  .application-row > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .eyebrow,
+  .candidate-context label,
+  .match-reasons span,
+  .score small,
+  .match-score small,
+  .table-row > div small,
+  .pricing-card-title small,
+  .notification-popover-meta span {
+    font-size: 11px;
+  }
+  .row-copy small,
+  .row-count,
+  .shift-info small,
+  .candidate-row small,
+  .candidate-main p,
+  .candidate-main small,
+  .notification-row small,
+  .notification-row p,
+  .stat-card em,
+  .role-metrics small,
+  .role-metrics span,
+  .schedule-day-empty,
+  .schedule-event small,
+  .candidate-context-stats small,
+  .activity-day small,
+  .panel-heading p,
+  .match-tip span,
+  .aside-item,
+  .table-row > div:nth-child(2),
+  .table-row > b {
+    font-size: 12px;
+  }
+}
+
+/* Admin has six top-level links; below 1200px use the menu button instead of squeezing them. */
+.product-nav a {
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  .role-admin .product-nav,
+  .role-admin .workspace-label {
+    display: none;
+  }
+  .role-admin .product-topbar .ant-btn.mobile-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin-left: -5px;
+    color: var(--magenta);
+    font-size: 19px;
+  }
+}

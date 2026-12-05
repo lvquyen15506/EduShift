@@ -9,6 +9,7 @@ from html import escape
 class EmailDeliveryError(RuntimeError):
     pass
 
+
 def send_notification_email(recipient: str, title: str, body: str) -> None:
     """Send plain-text product updates. OTP email has a separate fixed template."""
     host = os.getenv('SMTP_HOST')
@@ -23,8 +24,10 @@ def send_notification_email(recipient: str, title: str, body: str) -> None:
         use_ssl = os.getenv('SMTP_SSL', 'false').lower() == 'true'
         client_type = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
         with client_type(host, int(os.getenv('SMTP_PORT', '25')), timeout=10) as smtp:
-            if os.getenv('SMTP_STARTTLS', 'false').lower() == 'true': smtp.starttls()
-            if os.getenv('SMTP_USERNAME'): smtp.login(os.getenv('SMTP_USERNAME'), os.getenv('SMTP_PASSWORD', ''))
+            if os.getenv('SMTP_STARTTLS', 'false').lower() == 'true':
+                smtp.starttls()
+            if os.getenv('SMTP_USERNAME'):
+                smtp.login(os.getenv('SMTP_USERNAME'), os.getenv('SMTP_PASSWORD', ''))
             smtp.send_message(message)
     except (OSError, smtplib.SMTPException) as exc:
         raise EmailDeliveryError('Không gửi được email thông báo') from exc
@@ -62,7 +65,8 @@ Mã có hiệu lực trong 10 phút và chỉ dùng một lần. Không chia s�
 Nếu bạn không yêu cầu, hãy bỏ qua email này.
 
 EduShift · edushift.site""")
-    message.add_alternative(f"""<!doctype html>
+    message.add_alternative(
+        f"""<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f7f3f6;font-family:Arial,Helvetica,sans-serif;color:#30232d;">
   <span style="display:none!important;visibility:hidden;opacity:0;height:0;width:0;overflow:hidden;">Mã EduShift của bạn là {safe_code}. Mã có hiệu lực trong 10 phút.</span>
@@ -97,7 +101,9 @@ EduShift · edushift.site""")
     </table>
     <p style="margin:18px 0 0;color:#a18e9a;font-size:12px;">© EduShift · edushift.site</p>
   </td></tr></table>
-</body></html>""", subtype='html')
+</body></html>""",
+        subtype='html',
+    )
 
     port = int(os.getenv('SMTP_PORT', '25'))
     use_ssl = os.getenv('SMTP_SSL', 'false').lower() == 'true'

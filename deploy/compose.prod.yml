@@ -19,10 +19,12 @@ services:
 
   api:
     image: ghcr.io/lvquyen15506/edushift-api:${IMAGE_TAG:-latest}
+    command: sh -c "python -m app.db_bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     restart: unless-stopped
     depends_on:
       db: {condition: service_healthy}
     environment:
+      APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://edushift.site}
@@ -37,6 +39,9 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      MEDIA_ROOT: /app/media
+    volumes:
+      - media:/app/media
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -49,11 +54,12 @@ services:
 
   push-worker:
     image: ghcr.io/lvquyen15506/edushift-api:${IMAGE_TAG:-latest}
-    command: python -m app.push_worker
+    command: sh -c "python -m app.db_bootstrap && python -m app.push_worker"
     restart: unless-stopped
     depends_on:
       api: {condition: service_healthy}
     environment:
+      APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in .env}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -86,3 +92,4 @@ services:
 
 volumes:
   postgres_data:
+  media:

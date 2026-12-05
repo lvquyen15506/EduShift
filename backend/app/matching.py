@@ -1,6 +1,6 @@
 """Pure matching rules shared by recommendations, candidates, and applications."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from math import asin, cos, radians, sin, sqrt
 
 
@@ -13,14 +13,17 @@ def distance_km(lat1, lon1, lat2, lon2):
 
 def utc_naive(value: datetime) -> datetime:
     if value.tzinfo is not None:
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value.astimezone(UTC).replace(tzinfo=None)
     return value
 
 
 def schedule_available(start: datetime, end: datetime, schedules) -> bool:
     start, end = utc_naive(start), utc_naive(end)
     entries = list(schedules)
-    if any(item.type in {'STUDY', 'BUSY', 'WORK'} and item.start_time < end and item.end_time > start for item in entries):
+    if any(
+        item.type in {'STUDY', 'BUSY', 'WORK'} and item.start_time < end and item.end_time > start
+        for item in entries
+    ):
         return False
     # Availability is the default. FREE rows are informational only; students
     # should not have to pre-fill every free interval before receiving a shift.
@@ -36,7 +39,15 @@ def match_student_shift(student, shift):
     skills = {part.strip().casefold() for part in (student.skills or '').split(',') if part.strip()}
     skill_fraction = len(required & skills) / len(required) if required else 1
     rating = student.average_rating
-    has_location = all(getattr(value, name, None) is not None for value, name in ((student, 'latitude'), (student, 'longitude'), (shift, 'latitude'), (shift, 'longitude')))
+    has_location = all(
+        getattr(value, name, None) is not None
+        for value, name in (
+            (student, 'latitude'),
+            (student, 'longitude'),
+            (shift, 'latitude'),
+            (shift, 'longitude'),
+        )
+    )
     score = 60 + 25 * skill_fraction
     reasons = ['Phù hợp thời gian']
     if required:
@@ -48,7 +59,15 @@ def match_student_shift(student, shift):
         reasons.append('Chưa có đánh giá')
     if has_location:
         km = distance_km(student.latitude, student.longitude, shift.latitude, shift.longitude)
-        distance_points, band = (10, 'dưới 5 km') if km < 5 else (7, '5–15 km') if km < 15 else (3, '15–30 km') if km < 30 else (0, 'trên 30 km')
+        distance_points, band = (
+            (10, 'dưới 5 km')
+            if km < 5
+            else (7, '5–15 km')
+            if km < 15
+            else (3, '15–30 km')
+            if km < 30
+            else (0, 'trên 30 km')
+        )
         score = score * 0.9 + distance_points
         reasons.append('Khoảng cách ước tính: ' + band)
     return {'score': int(score + 0.5), 'reasons': reasons, 'available': True}

@@ -1,7 +1,7 @@
 """Acceptance must reserve a shift in the student's calendar."""
 
-from datetime import datetime, timedelta, timezone
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -9,13 +9,15 @@ import pytest
 def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verified_register):
     try:
         from app.database import SessionLocal, engine
-        from app.models import User, Employer
+        from app.models import Employer, User
+
         with engine.connect() as connection:
             connection.exec_driver_sql('SELECT 1')
     except Exception as exc:
         pytest.skip(f'PostgreSQL integration database unavailable: {exc}')
 
     from fastapi.testclient import TestClient
+
     from app.main import app
 
     client = TestClient(app)
@@ -33,7 +35,9 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
         if role == 'EMPLOYER':
             session = SessionLocal()
             try:
-                session.query(Employer).filter(Employer.user_id == response.json()['user_id']).update({'is_verified': True})
+                session.query(Employer).filter(Employer.user_id == response.json()['user_id']).update(
+                    {'is_verified': True}
+                )
                 session.commit()
             finally:
                 session.close()
@@ -47,12 +51,26 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
         register('STUDENT', '_student_b')
         register('EMPLOYER', '_employer')
         register('EMPLOYER', '_other')
-        start = (datetime.now(timezone.utc) + timedelta(days=14)).replace(hour=8, minute=0, second=0, microsecond=0)
+        start = (datetime.now(UTC) + timedelta(days=14)).replace(hour=8, minute=0, second=0, microsecond=0)
         end = start + timedelta(hours=3)
-        free = {'title': 'Rảnh cả buổi', 'type': 'FREE', 'start_time': (start - timedelta(hours=1)).isoformat(), 'end_time': (end + timedelta(hours=1)).isoformat()}
+        free = {
+            'title': 'Rảnh cả buổi',
+            'type': 'FREE',
+            'start_time': (start - timedelta(hours=1)).isoformat(),
+            'end_time': (end + timedelta(hours=1)).isoformat(),
+        }
         for actor in ('_student_a', '_student_b'):
             assert call('POST', '/api/schedules', actor, free).status_code == 201
-        shift_input = {'title': 'Ca thử tự xếp lịch', 'description': 'Test', 'location': 'Hà Nội', 'start_time': start.isoformat(), 'end_time': end.isoformat(), 'hourly_rate': 30000, 'required_workers': 1, 'required_skills': []}
+        shift_input = {
+            'title': 'Ca thử tự xếp lịch',
+            'description': 'Test',
+            'location': 'Hà Nội',
+            'start_time': start.isoformat(),
+            'end_time': end.isoformat(),
+            'hourly_rate': 30000,
+            'required_workers': 1,
+            'required_skills': [],
+        }
         shift_response = call('POST', '/api/shifts', '_employer', shift_input)
         assert shift_response.status_code == 201, shift_response.text
         shift_id = shift_response.json()['id']
@@ -71,7 +89,12 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
         accepted = call('PATCH', accept_path, '_employer')
         assert accepted.status_code == 200 and accepted.json()['status'] == 'ACCEPTED', accepted.text
         assert call('PATCH', accept_path, '_employer').status_code == 409
-        assert call('PATCH', '/api/applications/' + applications['_student_b'] + '/accept', '_employer').status_code == 409
+        assert (
+            call(
+                'PATCH', '/api/applications/' + applications['_student_b'] + '/accept', '_employer'
+            ).status_code
+            == 409
+        )
 
         after = call('GET', '/api/schedules', '_student_a').json()
         assert len(after) == 2
@@ -84,7 +107,10 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
         assert detail.status_code == 200 and detail.json()['applied'] is True
         assert detail.json()['match_score'] > 0
         assert call('DELETE', '/api/schedules/' + work['id'], '_student_a').status_code == 409
-        assert call('POST', '/api/schedules/import', '_student_a', {'items': [], 'replace': True}).status_code == 200
+        assert (
+            call('POST', '/api/schedules/import', '_student_a', {'items': [], 'replace': True}).status_code
+            == 200
+        )
         assert [item['type'] for item in call('GET', '/api/schedules', '_student_a').json()] == ['WORK']
         notices = call('GET', '/api/notifications', '_student_a').json()
         assert any(item['title'] == 'Bạn đã được nhận vào ca làm' for item in notices)
@@ -98,10 +124,23 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
         assert conflicting_application.status_code == 201, conflicting_application.text
         assert conflicting_application.json()['match_score'] == 0
         assert call('POST', '/api/applications', '_student_a', {'shift_id': second_id}).status_code == 409
-        conflicting_accepted = call('PATCH', '/api/applications/' + conflicting_application.json()['application_id'] + '/accept', '_employer')
+        conflicting_accepted = call(
+            'PATCH',
+            '/api/applications/' + conflicting_application.json()['application_id'] + '/accept',
+            '_employer',
+        )
         assert conflicting_accepted.status_code == 200, conflicting_accepted.text
         assert conflicting_accepted.json()['status'] == 'ACCEPTED'
-        assert len([item for item in call('GET', '/api/schedules', '_student_a').json() if item['type'] == 'WORK']) == 2
+        assert (
+            len(
+                [
+                    item
+                    for item in call('GET', '/api/schedules', '_student_a').json()
+                    if item['type'] == 'WORK'
+                ]
+            )
+            == 2
+        )
     finally:
         session = SessionLocal()
         try:

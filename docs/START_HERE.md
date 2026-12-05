@@ -6,17 +6,17 @@ luồng local, VPS mới hoặc cập nhật VPS hiện có.
 
 ## 1. Mô hình hệ thống
 
-EduShift gồm bốn service Docker Compose:
+EduShift gồm bốn service chính (`db`, `api`, `web`, `push-worker`); bản phát triển local trong `docker-compose.yml` có thêm service thứ năm là `mailpit`:
 
 | Service | Vai trò | Local | Production |
 | --- | --- | --- | --- |
-| `db` | PostgreSQL, lưu toàn bộ tài khoản, ca, đơn ứng tuyển và cấu hình | cổng 5432 | volume `postgres_data`, không mở Internet |
+| `db` | PostgreSQL (`postgres:15-alpine`), lưu toàn bộ tài khoản, ca, đơn ứng tuyển và cấu hình | cổng 5432 | volume `postgres_data`, không mở Internet |
 | `api` | FastAPI, migration schema, xác thực, nghiệp vụ và `/api/*` | `:8000` | chỉ bind localhost, Nginx chuyển tiếp `api.edushift.site` |
 | `web` | Next.js landing và ứng dụng web | `:3000` | chỉ bind localhost, Nginx chuyển tiếp domain chính |
-| `push-worker` | gửi push đã xếp hàng qua Expo | chạy cùng Compose | chạy cùng Compose |
+| `push-worker` | gửi push qua Expo (và email thông báo khi policy bật) | chạy cùng Compose | chạy cùng Compose |
+| `mailpit` | hộp thư thử nghiệm đọc OTP khi dev local | `:8025` | không dùng ở production |
 
-Mailpit chỉ có trong Compose phát triển để đọc OTP ở `http://localhost:8025`.
-Production dùng SMTP thật.
+Production dùng `deploy/compose.prod.yml` và SMTP thật, không bật Mailpit.
 
 ## 2. Seed data có dùng không?
 
@@ -33,8 +33,8 @@ Tài khoản demo local:
 | Doanh nghiệp | `employer@edushift.vn` | `EduShift123!` |
 | Sinh viên | `sv001` | `EduShift123!` |
 
-Không đưa các tài khoản này lên VPS. Production không gọi `seed.py`; API chỉ
-chạy migration schema idempotent khi khởi động. Tạo admin production bằng
+Không đưa các tài khoản này lên VPS. Production không gọi `seed.py`; API chạy
+`python -m app.db_bootstrap` (Alembic) trước khi khởi động Uvicorn. Tạo admin production bằng
 `python -m app.create_admin`, lệnh hỏi mật khẩu trực tiếp và không sửa tài
 khoản đã có. Dữ liệu doanh nghiệp, sinh viên và ca thật vì thế được giữ nguyên.
 
@@ -43,11 +43,12 @@ khoản đã có. Dữ liệu doanh nghiệp, sinh viên và ca thật vì thế
 ```bash
 git clone <repo-url> edushift
 cd edushift
-cp deploy/.env.example .env   # chỉ để tham khảo, không dùng nguyên mẫu production
+cp .env.local.example .env    # mẫu local sẵn Mailpit (OTP) và PAYMENTS_MODE=sandbox
+# hoặc: cp .env.example .env  # mẫu mặc định tắt thanh toán (PAYMENTS_MODE=disabled)
 docker compose up -d --build
 ```
 
-Compose local có sẵn giá trị PostgreSQL và Mailpit. Mở:
+`docker-compose.yml` cấu hình sẵn PostgreSQL (`postgres/postgres`, db `edushift`), `JWT_SECRET` local và mặc định trỏ SMTP tới `mailpit:1025`. Mở:
 
 - Web: `http://localhost:3000`
 - API docs: `http://localhost:8000/docs`
@@ -64,7 +65,7 @@ docker compose logs --tail=100 api web
 Nếu sửa `.env` (SMTP, Gemini hoặc payment), recreate service nhận biến mới:
 
 ```bash
-docker compose up -d --build --force-recreate api web
+docker compose up -d --build --force-recreate api push-worker
 ```
 
 File `.env` không được commit. Không đặt Gemini key vào `NEXT_PUBLIC_*`.
@@ -73,17 +74,18 @@ File `.env` không được commit. Không đặt Gemini key vào `NEXT_PUBLIC_*
 
 ### Local
 
-`docker-compose.yml` cung cấp mặc định cho database, JWT, Mailpit và payment
-sandbox. Có thể thêm vào `.env`:
+Để chạy local nhanh với hộp thư thử nghiệm Mailpit và thanh toán sandbox, chép `.env.local.example` thành `.env` ở thư mục gốc (`cp .env.local.example .env`). File này cấu hình sẵn các giá trị chỉ dùng cho máy phát triển: SMTP trỏ tới `mailpit:1025` (`SMTP_STARTTLS=false`, `SMTP_SSL=false`, tài khoản/mật khẩu rỗng, `SMTP_FROM=no-reply@edushift.local`) và `PAYMENTS_MODE=sandbox`.
+
+`.env.example` ở thư mục gốc cũng liệt kê đầy đủ các biến cho môi trường phát triển (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE`, `SMTP_*`), nhưng đặt `PAYMENTS_MODE=disabled`. Trong `docker-compose.yml`, database, `JWT_SECRET` và Mailpit có sẵn mặc định và `PAYMENTS_MODE` mặc định là `disabled`. Có thể chỉnh hoặc thêm vào `.env`:
 
 ```env
-GEMINI_API_KEY=key_from_google_ai_studio
+GEMINI_API_KEYS=key_from_google_ai_studio
 GEMINI_MODEL=gemini-3.8-flash
 PAYMENTS_MODE=sandbox
 PAYMENT_WEBHOOK_SECRET=local-secret
 ```
 
-Chat sẽ trả `mode: gemini` khi Gemini trả thành công. Nếu key thiếu, model
+(`GEMINI_API_KEY` đơn lẻ cũng được `docker-compose.yml` hỗ trợ.) Chat sẽ trả `mode: gemini` khi Gemini trả thành công. Nếu key thiếu, model
 không còn được Google cung cấp, hết quota hoặc request lỗi, API trả `mode: local`
 với dữ liệu công khai đã lập chỉ mục; đây là fallback có chủ đích.
 
@@ -96,12 +98,15 @@ POSTGRES_PASSWORD=<random>
 DATABASE_URL=postgresql+psycopg://edushift:<same-password>@db:5432/edushift
 JWT_SECRET=<random-long-secret>
 IMAGE_TAG=latest
+CORS_ORIGINS=https://edushift.site,https://www.edushift.site
 GEMINI_API_KEY=<secret>
+GEMINI_API_KEYS=
 GEMINI_MODEL=gemini-3.8-flash
+PAYMENTS_MODE=disabled
 ```
 
-SMTP thật là bắt buộc cho OTP. Giữ `PAYMENTS_MODE=disabled` đến khi có provider,
-merchant, webhook HTTPS và kiểm thử đối soát.
+SMTP thật (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `SMTP_SSL`) là bắt buộc cho OTP. Giữ `PAYMENTS_MODE=disabled` đến khi có provider,
+merchant, webhook HTTPS và kiểm thử đối soát (thanh toán hiện chỉ có chế độ sandbox).
 
 ## 5. VPS mới
 
@@ -144,9 +149,12 @@ docker compose --env-file .env -f compose.prod.yml pull
 docker compose --env-file .env -f compose.prod.yml up -d --remove-orphans
 ```
 
-API tự chạy các câu lệnh `CREATE TABLE IF NOT EXISTS` và `ALTER TABLE ... ADD
-COLUMN IF NOT EXISTS`. Đây là migration chuyển tiếp cho các bản hiện có; luôn
-backup trước lần cập nhật đầu tiên và xem log sau khi API healthy. Dữ liệu cũ
+API và `push-worker` chạy `python -m app.db_bootstrap` trước khi khởi động (dùng
+PostgreSQL advisory lock để tránh chạy trùng). Với database cũ chưa có
+`alembic_version`, bootstrap chạy tập câu lệnh legacy đóng băng một lần cuối,
+đánh dấu `0001_baseline` (`alembic stamp 0001_baseline`) rồi `alembic upgrade head`;
+với database mới hoặc đã được Alembic quản lý, bootstrap chạy `alembic upgrade head`.
+Luôn backup trước khi cập nhật và xem log sau khi API healthy. Dữ liệu cũ
 không bị seed hoặc ghi đè. Nếu triển khai qua GitHub Actions, merge vào `main`
 sẽ publish image và script `deploy/deploy.sh` health check rồi rollback image
 trước nếu service không khỏe. Rollback image không rollback dữ liệu database.
@@ -177,12 +185,50 @@ EXPO_PUBLIC_API_URL=https://api.edushift.site
 `http://10.0.2.2:8000`, iOS simulator dùng `http://localhost:8000`. Sau khi
 đổi API URL phải build lại Expo/EAS.
 
-## 9. Các lệnh kiểm thử trước khi phát hành
+## 9. Migration database cho người phát triển
+
+Schema database được quản lý bằng **Alembic** (`backend/alembic.ini`, `backend/migrations/`).
+**Quy tắc bắt buộc:** mọi thay đổi model trong `backend/app/models.py` phải đi kèm
+một migration Alembic; không sửa schema bằng `Base.metadata.create_all()` hoặc
+chỉnh tay database rồi bỏ qua migration. CI sẽ chạy `alembic check` sau `pytest`
+để từ chối model lệch với migration.
+
+Tạo và kiểm tra migration mới (chạy trong `backend/` với `DATABASE_URL` trỏ tới PostgreSQL dev):
+
+```bash
+cd backend
+alembic upgrade head
+alembic revision --autogenerate -m "mo_ta_ngan_gon"
+# Mở file trong migrations/versions/ để rà soát kỹ (constraints, indexes, data backfill)
+alembic upgrade head
+alembic check
+```
+
+Lưu ý: migration gốc `0001_baseline` không hỗ trợ `downgrade` (ném
+`NotImplementedError` có chủ đích); khi cần quay lại trạng thái trước baseline trên
+production, khôi phục từ bản backup `pg_dump`.
+
+## 10. Quản lý thư viện (dependency)
+
+- Backend: khai báo thư viện cấp cao trong `backend/requirements.in`; `backend/requirements.txt`
+  là bản **ghim đầy đủ** được sinh tự động, không sửa tay. Sau khi đổi `requirements.in`:
+
+  ```bash
+  cd backend
+  docker run --rm -v "$PWD:/w" -w /w python:3.11-slim sh -c "pip install -q pip-tools && pip-compile --strip-extras --no-header -o requirements.txt requirements.in"
+  ```
+
+  `bcrypt` được giữ ở 4.0.x có chủ đích (tương thích passlib). JWT dùng `PyJWT`.
+- Web/mobile: `package-lock.json` là nguồn ghim phiên bản; dùng `npm ci` khi cài.
+- Dependabot (`.github/dependabot.yml`) mở PR cập nhật hằng tuần cho pip, npm và GitHub Actions.
+  Gói Expo SDK nâng bằng `npx expo install --fix`, không merge PR major của Expo riêng lẻ.
+
+## 11. Các lệnh kiểm thử trước khi phát hành
 
 ```bash
 cd backend && python -m pytest -q
 cd ../web-app && npm run lint && npm run build
-cd ../mobile-app && npm run lint && npx tsc --noEmit
+cd ../mobile-app && npm run lint && npm run typecheck
 ```
 
 Nếu test dùng database riêng, không trỏ test vào PostgreSQL production. Đọc

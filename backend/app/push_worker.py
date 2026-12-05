@@ -1,16 +1,16 @@
 """Deliver saved student notifications through Expo without blocking API requests."""
 
-from datetime import datetime, timedelta
 import logging
 import time
 import uuid
+from datetime import datetime, timedelta
 
 import httpx
 from sqlalchemy import or_
 
 from .database import SessionLocal
-from .models import Notification, PushToken, User
 from .email_delivery import EmailDeliveryError, send_notification_email
+from .models import Notification, PushToken, User
 
 EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send'
 logger = logging.getLogger(__name__)
@@ -38,13 +38,17 @@ def deliver_once(db, notification_id: uuid.UUID | None = None) -> bool:
         return False
     notification, token = pair
     try:
-        response = httpx.post(EXPO_PUSH_URL, json={
-            'to': token.token,
-            'title': 'EduShift có cập nhật mới',
-            'body': 'Mở ứng dụng để xem thông báo mới.',
-            'data': {'shift_id': str(notification.shift_id) if notification.shift_id else None},
-            'channelId': 'updates',
-        }, timeout=10)
+        response = httpx.post(
+            EXPO_PUSH_URL,
+            json={
+                'to': token.token,
+                'title': 'EduShift có cập nhật mới',
+                'body': 'Mở ứng dụng để xem thông báo mới.',
+                'data': {'shift_id': str(notification.shift_id) if notification.shift_id else None},
+                'channelId': 'updates',
+            },
+            timeout=10,
+        )
         response.raise_for_status()
         payload = response.json()
         ticket = payload.get('data', {}) if isinstance(payload, dict) else {}
@@ -65,7 +69,9 @@ def deliver_once(db, notification_id: uuid.UUID | None = None) -> bool:
         db.commit()
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         notification.push_attempts = (notification.push_attempts or 0) + 1
-        notification.push_next_attempt_at = now + timedelta(seconds=min(3600, 30 * 2 ** notification.push_attempts))
+        notification.push_next_attempt_at = now + timedelta(
+            seconds=min(3600, 30 * 2**notification.push_attempts)
+        )
         db.commit()
         logger.warning('Expo push attempt %s failed: %s', notification.push_attempts, exc)
     return True
@@ -73,15 +79,24 @@ def deliver_once(db, notification_id: uuid.UUID | None = None) -> bool:
 
 def deliver_email_once(db, notification_id: uuid.UUID | None = None) -> bool:
     now = datetime.utcnow()
-    query = (db.query(Notification, User).join(User, User.id == Notification.user_id)
-        .filter(Notification.email_enabled.is_(True), Notification.email_sent_at.is_(None),
-                Notification.email_attempts < 5, User.email.isnot(None),
-                User.is_active.is_(True), User.deleted_at.is_(None),
-                or_(Notification.email_next_attempt_at.is_(None), Notification.email_next_attempt_at <= now)))
+    query = (
+        db.query(Notification, User)
+        .join(User, User.id == Notification.user_id)
+        .filter(
+            Notification.email_enabled.is_(True),
+            Notification.email_sent_at.is_(None),
+            Notification.email_attempts < 5,
+            User.email.isnot(None),
+            User.is_active.is_(True),
+            User.deleted_at.is_(None),
+            or_(Notification.email_next_attempt_at.is_(None), Notification.email_next_attempt_at <= now),
+        )
+    )
     if notification_id:
         query = query.filter(Notification.id == notification_id)
     pair = query.order_by(Notification.created_at).with_for_update(skip_locked=True, of=Notification).first()
-    if not pair: return False
+    if not pair:
+        return False
     notification, user = pair
     try:
         send_notification_email(user.email, notification.title, notification.body)
@@ -89,7 +104,9 @@ def deliver_email_once(db, notification_id: uuid.UUID | None = None) -> bool:
         db.commit()
     except EmailDeliveryError as exc:
         notification.email_attempts = (notification.email_attempts or 0) + 1
-        notification.email_next_attempt_at = now + timedelta(seconds=min(3600, 30 * 2 ** notification.email_attempts))
+        notification.email_next_attempt_at = now + timedelta(
+            seconds=min(3600, 30 * 2**notification.email_attempts)
+        )
         db.commit()
         logger.warning('Notification email attempt %s failed: %s', notification.email_attempts, exc)
     return True
