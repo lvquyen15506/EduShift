@@ -19,7 +19,7 @@ services:
 
   api:
     image: ghcr.io/lvquyen15506/edushift-api:${IMAGE_TAG:-latest}
-    command: sh -c "python -m app.db_bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "python -m app.db_bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers $${API_WORKERS:-2}"
     restart: unless-stopped
     depends_on:
       db: {condition: service_healthy}
@@ -45,6 +45,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      API_WORKERS: ${API_WORKERS:-2}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-15}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
     volumes:
       - media:/app/media
     ports:

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 
 from .. import models
+from ..core import public_cache
 from ..core.deps import get_db
 from ..services.admin import DEFAULT_SYSTEM_SETTINGS
 
@@ -17,6 +18,10 @@ async def health():
 
 @router.get('/api/public/settings')
 def public_settings(db: Session = Depends(get_db)):
+    return public_cache.cached(('settings',), lambda: _public_settings(db))
+
+
+def _public_settings(db: Session) -> dict:
     rows = db.query(models.SystemSetting).filter(models.SystemSetting.is_public.is_(True)).all()
     values = {row.key: row.value for row in rows}
     for key, (value, _, _) in DEFAULT_SYSTEM_SETTINGS.items():
@@ -31,6 +36,10 @@ def public_shifts(
     db: Session = Depends(get_db),
 ):
     """Return the safe, public subset of currently recruitable shifts."""
+    return public_cache.cached(('shifts', limit, offset), lambda: _public_shifts(db, limit, offset))
+
+
+def _public_shifts(db: Session, limit: int, offset: int) -> dict:
     now = datetime.utcnow()
     query = (
         db.query(models.JobShift)

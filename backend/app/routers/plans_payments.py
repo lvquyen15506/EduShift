@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..core import public_cache
 from ..core.config import PAYMENT_ORDER_TTL_MINUTES, payment_orders_per_hour, payments_mode
 from ..core.deps import get_db, require_role
 from ..schemas.plans_payments import CheckoutInput, MockPaymentInput, PlanInput, PlanUpdate
@@ -55,13 +56,16 @@ def employer_plan(user: models.User = Depends(require_role('EMPLOYER')), db: Ses
 
 @router.get('/api/plans')
 def public_plans(db: Session = Depends(get_db)):
-    return [
-        plan_dict(p)
-        for p in db.query(models.EmployerPlan)
-        .filter_by(is_active=True)
-        .order_by(models.EmployerPlan.price)
-        .all()
-    ]
+    return public_cache.cached(
+        ('plans',),
+        lambda: [
+            plan_dict(p)
+            for p in db.query(models.EmployerPlan)
+            .filter_by(is_active=True)
+            .order_by(models.EmployerPlan.price)
+            .all()
+        ],
+    )
 
 
 @router.get('/api/payments/config')
