@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 @router.get('/api/health')
-def health():
+async def health():
     return {'status': 'ok', 'service': 'edushift-api'}
 
 
