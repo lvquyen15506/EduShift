@@ -228,9 +228,9 @@ test.describe('Smoke: Employer pages', () => {
         headingLevel: 1,
       });
       if (!ids.paymentId) {
-        throw new Error('Could not obtain a sandbox paymentId for /checkout/[id] smoke check');
+        throw new Error('Could not obtain a mock paymentId for /checkout/[id] smoke check');
       }
-      await verifyRouteInContext(context, `/checkout/${ids.paymentId}`, 'Thanh toán sandbox', {
+      await verifyRouteInContext(context, `/checkout/${ids.paymentId}`, 'Cổng thanh toán', {
         headingLevel: 1,
       });
     } finally {
