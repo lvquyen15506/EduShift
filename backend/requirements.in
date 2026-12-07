@@ -13,3 +13,5 @@ passlib[bcrypt]
 bcrypt==4.0.1
 PyJWT
 email-validator
+# Optional error reporting; only initialised when SENTRY_DSN is set.
+sentry-sdk
