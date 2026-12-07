@@ -21,6 +21,7 @@ test.describe('Flow: Auth & Email OTP registration', () => {
       await page.locator('#register-identifier').fill(prefix);
       await page.locator('#register-email').fill(email);
       await page.locator('#register-password').fill(password);
+      await page.locator('#register-consent').check();
 
       const requestedAt = Date.now();
       await page.getByRole('button', { name: 'Gửi mã xác nhận' }).click();
@@ -86,6 +87,7 @@ test.describe('Flow: Auth & Email OTP registration', () => {
     await page.locator('#register-identifier').fill('sv_weak_pw');
     await page.locator('#register-email').fill('weak-password@example.com');
     await page.locator('#register-password').fill('abcdefgh');
+    await page.locator('#register-consent').check();
     await page.getByRole('button', { name: 'Gửi mã xác nhận' }).click();
 
     await expect(

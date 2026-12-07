@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { SUPPORT_EMAIL } from '@/lib/site';
+
 export default function Support() {
-  const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL;
   return (
     <main className="info-page">
       <Link href="/">← Trang chủ</Link>
@@ -12,13 +13,14 @@ export default function Support() {
       <p>
         <Link href="/forgot-password">Đặt lại mật khẩu</Link> · <Link href="/pricing">Xem bảng giá</Link>
       </p>
-      {email ? (
-        <p>
-          Liên hệ: <a href={'mailto:' + email}>{email}</a>
-        </p>
-      ) : (
-        <p>Kênh liên hệ chính thức sẽ được hiển thị tại đây khi được cấu hình.</p>
-      )}
+      <p>
+        Liên hệ: <a href={'mailto:' + SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a>
+      </p>
+      <p>
+        Yêu cầu về dữ liệu cá nhân (truy cập, chỉnh sửa, xoá) cũng có thể gửi tới email này; bạn có thể tự tải
+        hoặc xoá dữ liệu tại Hồ sơ cá nhân. Xem <Link href="/privacy">Chính sách quyền riêng tư</Link> và{' '}
+        <Link href="/terms">Điều khoản sử dụng</Link>.
+      </p>
     </main>
   );
 }

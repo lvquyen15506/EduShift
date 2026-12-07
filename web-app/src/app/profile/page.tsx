@@ -2,11 +2,17 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Avatar, Button, Card, Skeleton } from 'antd';
-import { CameraOutlined, DeleteOutlined, LogoutOutlined, SaveOutlined } from '@ant-design/icons';
+import { Alert, Avatar, Button, Card, Input, Modal, Skeleton } from 'antd';
+import {
+  CameraOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
+  LogoutOutlined,
+  SaveOutlined,
+} from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
-import { api, mediaUrl } from '@/lib/api';
-import { clearSession, updateStoredUser } from '@/lib/auth';
+import { api, authHeaders, mediaUrl } from '@/lib/api';
+import { API_URL, clearSession, updateStoredUser } from '@/lib/auth';
 
 type Role = 'STUDENT' | 'EMPLOYER' | 'ADMIN';
 type Account = {
@@ -71,6 +77,11 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [avatarSaving, setAvatarSaving] = useState(false);
   const [loggingOutAll, setLoggingOutAll] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -166,6 +177,41 @@ export default function ProfilePage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không thể đăng xuất khỏi các thiết bị.');
       setLoggingOutAll(false);
+    }
+  };
+  const exportData = async () => {
+    setExporting(true);
+    setError('');
+    setSuccess('');
+    try {
+      const response = await fetch(`${API_URL}/api/me/export`, { headers: authHeaders(), cache: 'no-store' });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === 'string' ? data.detail : 'Không tải được dữ liệu.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'edushift-du-lieu-cua-toi.json';
+      link.click();
+      URL.revokeObjectURL(url);
+      setSuccess('Đã tải dữ liệu của bạn.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không tải được dữ liệu.');
+    } finally {
+      setExporting(false);
+    }
+  };
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await api('/api/me', { method: 'DELETE', body: JSON.stringify({ password: deletePassword }) });
+      clearSession();
+      window.location.replace('/');
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : 'Không xoá được tài khoản.');
+      setDeleting(false);
     }
   };
   const name =
@@ -302,6 +348,79 @@ export default function ProfilePage() {
                     Đăng xuất mọi thiết bị
                   </Button>
                 </div>
+                <div
+                  className="profile-security-section"
+                  style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line)' }}
+                >
+                  <h2 style={{ marginTop: 0 }}>Dữ liệu cá nhân</h2>
+                  <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
+                    Tải về bản sao dữ liệu của bạn (JSON) theo quyền truy cập dữ liệu cá nhân.
+                  </p>
+                  <Button
+                    icon={<DownloadOutlined />}
+                    loading={exporting}
+                    onClick={() => {
+                      void exportData();
+                    }}
+                  >
+                    Tải dữ liệu của tôi
+                  </Button>
+                </div>
+                <div
+                  className="profile-danger-zone"
+                  style={{
+                    marginTop: 24,
+                    padding: 16,
+                    border: '1px solid #ff4d4f',
+                    borderRadius: 10,
+                  }}
+                >
+                  <h2 style={{ marginTop: 0, color: '#cf1322' }}>Vùng nguy hiểm</h2>
+                  <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
+                    Xoá tài khoản sẽ xoá thông tin cá nhân, ảnh, lịch và thông báo, rồi đăng xuất mọi thiết
+                    bị. Lịch sử ca và đánh giá được giữ ở dạng ẩn danh. Hành động này không thể hoàn tác.
+                  </p>
+                  <Button
+                    danger
+                    type="primary"
+                    icon={<DeleteOutlined />}
+                    onClick={() => {
+                      setDeletePassword('');
+                      setDeleteError('');
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    Xoá tài khoản
+                  </Button>
+                </div>
+                <Modal
+                  title="Xoá tài khoản vĩnh viễn?"
+                  open={deleteOpen}
+                  okText="Xoá tài khoản"
+                  cancelText="Huỷ"
+                  okButtonProps={{ danger: true, disabled: !deletePassword, loading: deleting }}
+                  cancelButtonProps={{ disabled: deleting }}
+                  onCancel={() => setDeleteOpen(false)}
+                  onOk={() => {
+                    void deleteAccount();
+                  }}
+                >
+                  <p>
+                    Nhập mật khẩu hiện tại để xác nhận. Bạn sẽ không thể đăng nhập lại bằng tài khoản này.
+                  </p>
+                  <Input.Password
+                    autoComplete="current-password"
+                    placeholder="Mật khẩu hiện tại"
+                    value={deletePassword}
+                    onChange={(event) => setDeletePassword(event.target.value)}
+                    onPressEnter={() => {
+                      if (deletePassword) void deleteAccount();
+                    }}
+                  />
+                  {deleteError && (
+                    <Alert style={{ marginTop: 12 }} type="error" showIcon title={deleteError} />
+                  )}
+                </Modal>
               </Card>
             </div>
           )

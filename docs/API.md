@@ -20,7 +20,7 @@ Base URL: `http://localhost:8000` · OpenAPI: `/docs` · ReDoc: `/redoc`.
 
 Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
 
-## Danh sách Endpoints (78 routes trong `backend/app/routers/`)
+## Danh sách Endpoints (81 routes trong `backend/app/routers/`)
 
 ### Hệ thống, Xác thực & Hồ sơ
 
@@ -38,6 +38,8 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | GET | `/api/auth/me` | Đã đăng nhập | Thông tin tài khoản và hồ sơ hiện tại |
 | PATCH | `/api/auth/profile` | Đã đăng nhập | Cập nhật username, email và thông tin hồ sơ theo vai trò |
 | PATCH | `/api/auth/avatar` | Đã đăng nhập | Cập nhật hoặc xóa ảnh đại diện: body `{avatar_data: dataURL \| null}` (JPEG/PNG/WebP ≤ 2 MB). Server chuẩn hoá thành WebP 256×256, bỏ EXIF, lưu file; trả `avatar_url` (`avatar_data` luôn `null`, sắp bỏ) |
+| GET | `/api/me/export` | Đã đăng nhập | Tải JSON dữ liệu của chính mình (hồ sơ, đơn/ca, đánh giá, thông báo, thanh toán của doanh nghiệp); không có mật khẩu/token. Giới hạn 3 lần/giờ (`429`) |
+| DELETE | `/api/me` | Đã đăng nhập | Xoá tài khoản: body `{password}`; sai mật khẩu `403`; admin cuối cùng `409`; thành công `204`. Ẩn danh hoá dữ liệu cá nhân (tên thành "Tài khoản đã xoá"), xoá ảnh/lịch/thông báo/chat/push token, thu hồi mọi phiên, chặn đăng nhập. Giữ đơn ứng tuyển, đánh giá (bỏ nội dung nhận xét của người xoá), gói và giao dịch đã ẩn danh để đối soát. Ca đang mở của doanh nghiệp bị đóng và sinh viên liên quan được báo |
 | GET | `/api/media/{key}` | Công khai | Tệp đã tải lên (ảnh đại diện); tên chứa hash nội dung, cache `immutable` |
 
 ### Công khai & Trợ lý chat

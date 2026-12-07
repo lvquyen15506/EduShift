@@ -1,6 +1,7 @@
 DELETE /api/admin/users/{target_id}
 DELETE /api/chat/history
 DELETE /api/employers/{employer_id}/follow
+DELETE /api/me
 DELETE /api/push-tokens
 DELETE /api/schedules/{schedule_id}
 GET /api/admin/dashboard
@@ -22,6 +23,7 @@ GET /api/employer/payments/{payment_id}
 GET /api/employer/plan
 GET /api/employers/{employer_id}/profile
 GET /api/health
+GET /api/me/export
 GET /api/media/{key:path}
 GET /api/notifications
 GET /api/payments/config

@@ -8,6 +8,7 @@ from .core.logging import configure_logging, init_sentry
 from .core.middleware import RequestContextMiddleware
 from .core.security import create_token, pwd_context
 from .routers import (
+    account,
     admin,
     admin_payments,
     applications,
@@ -47,6 +48,7 @@ app.add_middleware(RequestContextMiddleware)
 for router in (
     public.router,
     auth.router,
+    account.router,
     profile.router,
     employers.router,
     students.router,

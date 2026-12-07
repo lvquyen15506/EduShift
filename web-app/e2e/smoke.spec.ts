@@ -174,7 +174,7 @@ test.describe('Smoke: Public pages', () => {
     { path: '/pricing', heading: 'Bảng giá đăng ca', level: 1 },
     { path: '/support', heading: 'Hỗ trợ EduShift', level: 1 },
     { path: '/terms', heading: 'Điều khoản sử dụng', level: 1 },
-    { path: '/privacy', heading: 'Chính sách riêng tư', level: 1 },
+    { path: '/privacy', heading: 'Chính sách quyền riêng tư', level: 1 },
   ];
 
   for (const route of publicRoutes) {

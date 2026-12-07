@@ -69,6 +69,7 @@ services:
     ports: ["3000:3000"]
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-support@edushift.site}
       API_PROXY_TARGET: http://api:8000
     depends_on: [api]
     volumes: [./web-app:/app, /app/node_modules, /app/.next]

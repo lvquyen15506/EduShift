@@ -96,8 +96,9 @@ Các API mới: `GET /api/public/shifts`, `GET /api/employer/plan`,
 Chi tiết payload và quyền truy cập có tại `/docs` của API.
 
 Trang `/pricing`, `/support`, `/terms` và `/privacy` mở công khai. Điều khoản và
-chính sách riêng tư hiện là bản nháp; kênh hỗ trợ chính thức sẽ hiển thị sau khi
-cấu hình `NEXT_PUBLIC_SUPPORT_EMAIL` lúc build image web. Trước khi mở thanh
+chính sách quyền riêng tư (theo Nghị định 13/2023/NĐ-CP) có hiệu lực từ 07/12/2026; email
+hỗ trợ lấy từ `NEXT_PUBLIC_SUPPORT_EMAIL` lúc build image web (mặc định
+`support@edushift.site`; CI dùng biến repo `SUPPORT_EMAIL`). Trước khi mở thanh
 toán thật cần chọn nhà cung cấp, tài khoản merchant, khóa và webhook HTTPS,
 đồng thời duyệt nội dung pháp lý và thông tin hỗ trợ.
 
