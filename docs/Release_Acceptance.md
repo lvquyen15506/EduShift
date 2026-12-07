@@ -35,7 +35,27 @@ Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sa
 
 ## 3. Kết quả load test
 
-TODO: người rà soát điền số liệu đo thực tế (cấu hình máy, số người dùng đồng thời, p95, tỉ lệ lỗi) theo hướng dẫn trong `loadtest/README.md`. Mục tiêu đặt ra trong tài liệu đó: p95 < 800 ms cho thao tác đọc, tỉ lệ lỗi < 1%. Chưa có số liệu nào được ghi ở đây.
+Đo ngày 2026-12-07 trên stack giống production (image prod, `compose.prod.yml`, API giới hạn 2 vCPU/512 MB, 2 worker; DB 1 vCPU/384 MB; web 1 vCPU). Locust phân tán (1 master + 4 worker), kịch bản 50% khách, 40% sinh viên, 10% nhà tuyển dụng; dữ liệu 300 sinh viên, 30 nhà tuyển dụng, 300 ca. Ramp 5 người/giây lên 1000, chạy 7 phút.
+
+| Người dùng đồng thời | Throughput | p50 | p95 | Lỗi |
+|---|---|---|---|---|
+| 150 | 34 req/s | 15 ms | 400 ms | 0% |
+| 300 | 71 req/s | 22 ms | 460 ms | ~0,3% |
+| 450 | 75 req/s | 150 ms | 2,6 s | ~5% |
+| 1000 (bão hoà) | ~120 req/s | 3,5 s | 11 s | ~4,4% |
+
+Kết luận: với 2 vCPU, hệ thống phục vụ tốt khoảng **300 người dùng thao tác liên tục** (mỗi người 1 request mỗi 2–6 giây; tương đương vài nghìn người dùng thực tế online). Với 1000 người thao tác liên tục, API bão hoà CPU: không sập, nhưng p95 khoảng 11 giây và khoảng 4% request bị reset.
+
+Lỗi tìm ra và đã sửa trong đợt này:
+- **API treo vĩnh viễn khi tải cao (nghiêm trọng).** Connection DB bị giữ ở trạng thái "idle in transaction" và pool cạn. Nguyên nhân: dependency xác thực giữ transaction trong lúc request chờ thread, cộng với cleanup của `get_db` bị huỷ khi client ngắt kết nối. Đã sửa (`get_db` async, dependency trả connection về pool) và có test hồi quy.
+- **N+1 query** ở `/api/shifts` và `/api/student/applications`: eager-load employer/shift. Applications tăng từ 43 lên 125 req/s.
+- **Cache 10 giây cho dữ liệu công khai** (`/api/public/*`, `/api/plans`), tự xoá khi có commit liên quan. Có thêm 2 worker uvicorn và pool cấu hình được.
+
+Giới hạn còn lại (khuyến nghị cho lần sau):
+- `/api/shifts` của sinh viên trả toàn bộ ca OPEN, không phân trang (300 ca tương đương 141 KB, khoảng 23 req/s). Nên thêm phân trang ở API và client khi số ca tăng.
+- Employer dashboard và `/api/candidates` chấm điểm toàn bộ sinh viên mỗi lần gọi (khoảng 40 req/s với 300 sinh viên), nên tăng tuyến tính theo số sinh viên.
+- Login dùng bcrypt (~250 ms CPU mỗi lần): đây là chủ đích bảo mật, nhưng một đợt đăng nhập dồn dập sẽ chiếm CPU.
+- Số đo trang web ở cột Locust (luôn khoảng 2,5 s) là sai số của công cụ: đo trực tiếp bằng curl chỉ khoảng 25 ms.
 
 ## 4. Việc chủ dự án cần làm
 
