@@ -162,7 +162,7 @@ jobs:
       - name: Copy deployment configuration
         run: |
           scp -i "$HOME/.ssh/id_edushift" -o StrictHostKeyChecking=yes \
-            deploy/compose.prod.yml deploy/deploy.sh \
+            deploy/compose.prod.yml deploy/deploy.sh deploy/backup.sh deploy/restore.sh \
             "$VPS_USER@$VPS_HOST:/opt/edushift/"
       - name: Authenticate VPS to GHCR
         env:

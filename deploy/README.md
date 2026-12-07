@@ -149,9 +149,62 @@ docker compose --env-file .env -f compose.prod.yml ps
 docker compose --env-file .env -f compose.prod.yml logs --tail=100 api web
 ~~~
 
-Thiết lập backup PostgreSQL tự động ra nơi khác VPS và thử khôi phục
-định kỳ. Theo dõi dung lượng đĩa vì máy có 30 GB; cấu hình log rotation
-và dọn image cũ khi cần.
+### Giám sát và log
+
+- `.github/workflows/uptime.yml` kiểm tra https://edushift.site, https://api.edushift.site/api/health
+  và https://edushift.site/api/health (web proxy sang API) mỗi 15 phút. Khi lỗi, workflow mở (hoặc
+  comment vào) một issue nhãn `uptime`, và tự đóng issue khi hệ thống khỏe lại.
+- API ghi log JSON một dòng mỗi request ra stdout (`ts`, `level`, `request_id`, `method`, `path`,
+  `status`, `duration_ms`, `user_id`; không ghi token, mật khẩu hay query string). Xem bằng
+  `docker compose --env-file .env -f compose.prod.yml logs --tail=100 api`.
+- Mỗi response có header `X-Request-ID` (nhận giá trị hợp lệ từ client hoặc tự sinh). Lỗi 500 trả
+  thêm `request_id` trong body; dùng giá trị này để tìm đúng dòng log (kèm stack trace).
+- Biến môi trường (trong `.env`): `LOG_LEVEL` (mặc định INFO), `LOG_FORMAT=json|text` (mặc định
+  json trên production), `SENTRY_DSN` (tùy chọn; để trống là tắt Sentry).
+
+### Backup và khôi phục
+
+Workflow CD chép `backup.sh` và `restore.sh` vào /opt/edushift cùng `deploy.sh`.
+`backup.sh` dùng `pg_dump -Fc` và tar volume `edushift_media`, ghi vào
+`/opt/edushift/backups/daily` (giữ 7 bản mới nhất) và sao thêm vào
+`/opt/edushift/backups/weekly` vào Chủ nhật (giữ 4 bản). Thoát với mã khác 0 khi lỗi; `flock`
+chặn chạy chồng. Nếu đặt `BACKUP_RCLONE_REMOTE` (ví dụ `myremote:edushift-backups`) trong `.env`
+thì bản mới được `rclone copy` ra nơi khác; không đặt thì script chỉ ghi log là chưa cấu hình
+off-site.
+
+~~~bash
+# Chạy tay một lần để kiểm tra
+cd /opt/edushift && bash backup.sh
+# Cron hằng ngày lúc 02:30 (crontab -e của user deploy)
+30 2 * * * /bin/bash /opt/edushift/backup.sh >> /var/log/edushift-backup.log 2>&1
+~~~
+
+Khôi phục (xóa dữ liệu hiện tại, nên script hỏi xác nhận; thêm `--yes` để bỏ qua):
+
+~~~bash
+cd /opt/edushift
+ls backups/daily backups/weekly
+bash restore.sh backups/daily/edushift-db-<thời-gian>.dump backups/daily/edushift-media-<thời-gian>.tgz
+# Chỉ khôi phục database: bỏ tham số thứ hai
+~~~
+
+Script dừng `web`, `push-worker`, `api`, chạy `pg_restore --clean --single-transaction`, thay nội
+dung volume media, rồi khởi động lại dịch vụ. Nếu khôi phục lỗi, dịch vụ được giữ ở trạng thái dừng
+để bạn kiểm tra. Thử khôi phục định kỳ trên máy khác; theo dõi dung lượng đĩa (máy có 30 GB),
+cấu hình log rotation cho `/var/log/edushift-backup.log` và dọn image cũ khi cần.
+
+### Việc chủ dự án cần làm trên VPS
+
+- [ ] Cài cron backup bằng dòng ở mục trên (`crontab -e`), chạy thử `bash /opt/edushift/backup.sh`
+      một lần sau deploy đầu tiên có script này, và kiểm tra có file trong `backups/daily`.
+- [ ] (Tùy chọn) Cài và cấu hình `rclone`, rồi thêm `BACKUP_RCLONE_REMOTE=<remote>:<thư-mục>` vào
+      `/opt/edushift/.env` để có bản sao off-site.
+- [ ] Chạy một lần để chuyển ảnh đại diện cũ ra file (an toàn khi chạy lại):
+      `cd /opt/edushift && docker compose --env-file .env -f compose.prod.yml run --rm api python -m app.scripts.migrate_avatars`
+- [ ] (Tùy chọn) Tạo project Sentry và đặt `SENTRY_DSN` trong `.env`, rồi
+      `docker compose --env-file .env -f compose.prod.yml up -d api`.
+- [ ] (Tùy chọn) Đặt `LOG_LEVEL=DEBUG` khi cần điều tra (mặc định INFO).
+- [ ] Bật thông báo email cho issue nhãn `uptime` trong GitHub (Watch > Custom > Issues).
 
 ### Ảnh đại diện (media)
 
