@@ -49,7 +49,7 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | GET | `/api/public/settings` | Không | Cấu hình công khai (branding, SEO, landing) |
 | GET | `/api/public/shifts` | Không | Danh sách ca `OPEN` chưa bắt đầu của doanh nghiệp đã duyệt (`?limit=&offset=`) |
 | GET | `/api/plans` | Không | Danh sách các gói đăng ca đang mở bán (`is_active=true`) |
-| GET | `/api/payments/config` | Không | Trạng thái thanh toán (`available`, `mode`: `disabled` hoặc `sandbox`) |
+| GET | `/api/payments/config` | Không | Trạng thái thanh toán (`available`, `mode`: `disabled` hoặc `mock`; `sandbox` là bí danh của `mock`) |
 | POST | `/api/chat` | Không (tùy chọn Bearer) | Trợ lý chat RAG; sinh viên đã đăng nhập được tư vấn thêm theo lịch cá nhân |
 | GET | `/api/chat/history` | Đã đăng nhập | Lấy lịch sử hội thoại chat của người dùng hiện tại |
 | DELETE | `/api/chat/history` | Đã đăng nhập | Xóa lịch sử hội thoại chat của người dùng hiện tại |

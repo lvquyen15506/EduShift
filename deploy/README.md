@@ -118,8 +118,8 @@ Sau mỗi deploy, script kiểm tra API và web qua loopback. Nếu bản mới
 không khỏe và có tag trước đó trong .env, script thử khởi động lại tag
 trước. Rollback image không tự khôi phục dữ liệu PostgreSQL.
 
-Các gói đăng ca và dữ liệu thuê bao được khởi tạo qua migration baseline khi
-bootstrap database (`python -m app.db_bootstrap`).
+Các gói đăng ca và dữ liệu thuê bao được khởi tạo qua Alembic khi bootstrap
+database (`python -m app.db_bootstrap`; head hiện tại `0003_payment_gateway_mock`).
 Trước lần phát hành này, sao lưu PostgreSQL và kiểm tra có thể khôi phục. Khi
 rollback, xem log API và kiểm tra `/api/health`, `/api/plans`, đăng nhập và tạo
 ca trên môi trường thử trước khi đổi tag. Không xóa bảng mới hoặc chỉnh ngược
@@ -136,7 +136,7 @@ PAYMENT_ORDERS_PER_HOUR=10              # tùy chọn: số đơn tối đa / do
 
 Nếu bỏ trống `PAYMENT_WEBHOOK_SECRET`, API tự suy ra khóa từ `JWT_SECRET`; nếu đặt
 mà ngắn hơn 32 ký tự thì API từ chối khởi động. `PAYMENTS_MODE=sandbox` vẫn được
-chấp nhận như bí danh của `mock`. Migration `0003_payment_gateway_mock` tự chạy khi
+chấp nhận như bí danh của `mock`. Tùy chọn khác: `API_WORKERS` (mặc định 2), `DB_POOL_SIZE`/`DB_MAX_OVERFLOW`, `PUBLIC_CACHE_SECONDS` (mặc định 10). Migration `0003_payment_gateway_mock` tự chạy khi
 bootstrap (đổi trạng thái `SUCCESS` cũ thành `SUCCEEDED`). Quản trị viên xem và
 thu hồi gói ở mục "Giao dịch" (`/admin/payments`). Chỉ bật cổng thật sau khi tích
 hợp provider mới, xác thực webhook HTTPS và kiểm thử đối soát.
@@ -217,11 +217,6 @@ cùng với database, ví dụ:
 docker run --rm -v edushift_media:/media -v "$PWD/backups:/backup" alpine   tar czf "/backup/media-$(date -u +%Y%m%dT%H%M%SZ).tgz" -C /media .
 ~~~
 
-Sau lần deploy đầu tiên có phase này, chuyển ảnh cũ (base64 trong DB) ra file một lần:
-
-~~~bash
-docker compose --env-file .env -f compose.prod.yml exec api python -m app.scripts.migrate_avatars
-~~~
-
-Lệnh chạy lại nhiều lần vẫn an toàn. Khi đã chạy xong trên production, một
+Chuyển ảnh cũ (base64 trong DB) ra file một lần bằng lệnh `migrate_avatars` trong checklist
+“Việc chủ dự án cần làm trên VPS” ở trên; lệnh chạy lại nhiều lần vẫn an toàn. Khi đã chạy xong trên production, một
 migration sau có thể xóa hẳn cột `users.avatar_data`.

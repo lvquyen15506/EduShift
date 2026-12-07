@@ -29,16 +29,18 @@ truy cập ra `exp.host:443`.
 
 ## Chạy phát triển
 
-Sao chép `.env.example` thành `.env` ở thư mục gốc repo (tùy chọn sửa khi muốn đổi SMTP, Gemini hoặc chế độ sandbox; không commit `.env`):
+Sao chép `.env.example` thành `.env` ở thư mục gốc repo (tùy chọn sửa khi muốn đổi SMTP, Gemini hoặc chế độ thanh toán giả lập; không commit `.env`):
 
 ```bash
 cp .env.example .env
+# hoặc bản local có sẵn Mailpit và thanh toán giả lập:
+# cp .env.local.example .env
 docker compose up -d --build
 ```
 
 `docker-compose.yml` khởi động 5 service: `db` (PostgreSQL, cổng `5432`), `api` (`:8000`), `web` (`:3000`), `push-worker` và `mailpit` (`:8025`). Web: http://localhost:3000; tài liệu API: http://localhost:8000/docs; hộp thư thử nghiệm: http://localhost:8025.
 
-File `.env.example` khai báo sẵn cấu hình mẫu cho phát triển local (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE=disabled`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_FROM=no-reply@edushift.local`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=false`, `SMTP_SSL=false`). Riêng trong `docker-compose.yml`, `db` và `api` dùng sẵn `DATABASE_URL` (`postgresql+psycopg://postgres:postgres@db:5432/edushift`) và `JWT_SECRET` cục bộ để chạy ngay không cần chỉnh.
+File `.env.example` khai báo sẵn cấu hình mẫu cho phát triển local (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE=disabled`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_FROM=no-reply@edushift.local`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=false`, `SMTP_SSL=false`). Riêng trong `docker-compose.yml`, `db` và `api` dùng sẵn `DATABASE_URL` (`postgresql+psycopg://postgres:postgres@db:5432/edushift`) và `JWT_SECRET` cục bộ để chạy ngay không cần chỉnh.
 
 Đăng ký sinh viên hoặc doanh nghiệp yêu cầu mã OTP gửi tới email. Mã có hiệu lực
 10 phút, tối đa 5 lần nhập sai, và có thể gửi lại sau 60 giây. Doanh nghiệp vẫn
@@ -80,27 +82,34 @@ trả gói hiện tại, lượt đã dùng/còn lại và hạn dùng. `GET /ap
 đang bán; admin quản lý gói tại `/admin/plans` và API `/api/admin/plans`. Gói đã
 mua giữ giá, hạn mức và thời hạn tại lúc tạo đơn.
 
-`PAYMENTS_MODE` mặc định là `disabled`. Để thử luồng mua trên máy local, đặt
-`PAYMENTS_MODE=sandbox` trong `.env` của Docker Compose rồi khởi động lại API.
-Checkout sandbox tại `/checkout/<payment-id>` cho phép mô phỏng thành công hoặc
-hủy; webhook thử nghiệm `POST /api/payments/webhook` cần header
-`x-edushift-signature` là HMAC-SHA256 của nguyên body với
-`PAYMENT_WEBHOOK_SECRET`. Chỉ phản hồi thành công hợp lệ mới kích hoạt gói;
-gửi lại cùng sự kiện không cộng thêm lượt. Sandbox không xử lý tiền thật.
+`PAYMENTS_MODE` mặc định là `disabled` (`.env.example`); `.env.local.example` và
+`deploy/.env.example` đặt `mock`. Chế độ `mock` là cổng thanh toán **giả lập**, không
+trừ tiền thật (`sandbox` vẫn được chấp nhận như bí danh). Để thử luồng mua trên máy
+local, đặt `PAYMENTS_MODE=mock` trong `.env` của Docker Compose rồi khởi động lại API.
+Trang `/checkout/<payment-id>` có banner "Thanh toán thử nghiệm – không trừ tiền", đơn
+hết hạn sau 15 phút và cho mô phỏng thành công, thất bại hoặc hủy. Trạng thái giao dịch:
+`PENDING` → `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED`. Callback
+`POST /api/payments/webhook` cần header `x-edushift-signature` là HMAC-SHA256 của
+nguyên body với `PAYMENT_WEBHOOK_SECRET` (từ 32 ký tự; production nên đặt). Chỉ
+callback thành công hợp lệ mới kích hoạt gói; gửi lại cùng sự kiện không cộng thêm lượt.
+Mỗi doanh nghiệp tạo tối đa `PAYMENT_ORDERS_PER_HOUR` (mặc định 10) đơn mỗi giờ. Admin
+xem giao dịch và thu hồi gói tại `/admin/payments`. Chưa có cổng thanh toán thật.
 
 Các API mới: `GET /api/public/shifts`, `GET /api/employer/plan`,
 `GET /api/plans`, `GET /api/payments/config`, `POST /api/employer/checkout`,
 `GET /api/employer/payments`, `GET /api/employer/payments/{id}`,
-`POST /api/payments/sandbox/{id}`, `POST /api/payments/webhook`,
+`POST /api/payments/mock/{id}/complete`, `POST /api/payments/webhook`,
+`/api/admin/payments`, `GET /api/me/export`, `DELETE /api/me`,
 `/api/admin/plans`, `/api/admin/users` và `/api/admin/notification-policies`.
 Chi tiết payload và quyền truy cập có tại `/docs` của API.
 
 Trang `/pricing`, `/support`, `/terms` và `/privacy` mở công khai. Điều khoản và
 chính sách quyền riêng tư (theo Nghị định 13/2023/NĐ-CP) có hiệu lực từ 07/12/2026; email
 hỗ trợ lấy từ `NEXT_PUBLIC_SUPPORT_EMAIL` lúc build image web (mặc định
-`support@edushift.site`; CI dùng biến repo `SUPPORT_EMAIL`). Trước khi mở thanh
+`support@edushift.site`; CI dùng biến repo `SUPPORT_EMAIL`). Người dùng có thể tự tải dữ liệu
+(`GET /api/me/export`) và xoá tài khoản (`DELETE /api/me`). Trước khi mở thanh
 toán thật cần chọn nhà cung cấp, tài khoản merchant, khóa và webhook HTTPS,
-đồng thời duyệt nội dung pháp lý và thông tin hỗ trợ.
+đồng thời để luật sư duyệt nội dung pháp lý.
 
 ### Cấu hình Gemini cho chat
 
