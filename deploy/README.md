@@ -123,10 +123,23 @@ bootstrap database (`python -m app.db_bootstrap`).
 Trước lần phát hành này, sao lưu PostgreSQL và kiểm tra có thể khôi phục. Khi
 rollback, xem log API và kiểm tra `/api/health`, `/api/plans`, đăng nhập và tạo
 ca trên môi trường thử trước khi đổi tag. Không xóa bảng mới hoặc chỉnh ngược
-schema khi chưa đối chiếu dữ liệu giao dịch. Trên production giữ
-`PAYMENTS_MODE=disabled`: mã hiện tại chỉ có adapter sandbox, chưa kết nối cổng
-thanh toán thật. Chỉ bật thanh toán thật sau khi tích hợp provider, cấu hình khóa
-riêng trong secret, xác thực webhook HTTPS và kiểm thử đối soát.
+schema khi chưa đối chiếu dữ liệu giao dịch. Thanh toán
+hiện chỉ có cổng **giả lập (mock)**: không trừ tiền thật, trang thanh toán hiện
+cảnh báo "Thanh toán thử nghiệm – không trừ tiền". Chủ hệ thống cần thêm vào
+`/opt/edushift/.env` các dòng sau (rồi `docker compose --env-file .env -f compose.prod.yml up -d`):
+
+~~~bash
+PAYMENTS_MODE=mock                      # disabled = tắt hẳn thanh toán
+PAYMENT_WEBHOOK_SECRET=<openssl rand -hex 32>   # >= 32 ký tự; khóa HMAC ký callback
+PAYMENT_ORDERS_PER_HOUR=10              # tùy chọn: số đơn tối đa / doanh nghiệp / giờ
+~~~
+
+Nếu bỏ trống `PAYMENT_WEBHOOK_SECRET`, API tự suy ra khóa từ `JWT_SECRET`; nếu đặt
+mà ngắn hơn 32 ký tự thì API từ chối khởi động. `PAYMENTS_MODE=sandbox` vẫn được
+chấp nhận như bí danh của `mock`. Migration `0003_payment_gateway_mock` tự chạy khi
+bootstrap (đổi trạng thái `SUCCESS` cũ thành `SUCCEEDED`). Quản trị viên xem và
+thu hồi gói ở mục "Giao dịch" (`/admin/payments`). Chỉ bật cổng thật sau khi tích
+hợp provider mới, xác thực webhook HTTPS và kiểm thử đối soát.
 
 ## 5. Vận hành
 

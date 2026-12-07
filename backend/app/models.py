@@ -140,6 +140,15 @@ class EmployerPayment(Base):
     status = Column(String(20), nullable=False, default='PENDING')
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     confirmed_at = Column(DateTime, nullable=True)
+    provider = Column(String(20), nullable=False, default='MOCK', server_default='MOCK')
+    provider_ref = Column(String(100), nullable=True)
+    method = Column(String(20), nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    revoked_at = Column(DateTime, nullable=True)
+    revoked_by = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=True)
+    revoke_reason = Column(String(500), nullable=True)
+
+    __table_args__ = (Index('ix_employer_payments_employer_created', 'employer_id', 'created_at'),)
 
 
 class AdminAudit(Base):

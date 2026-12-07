@@ -26,5 +26,5 @@ def test_route_inventory_matches_baseline():
     expected = [
         line.strip() for line in INVENTORY_PATH.read_text(encoding='utf-8').splitlines() if line.strip()
     ]
-    assert len(actual) == 79
+    assert len(actual) == 82
     assert actual == expected

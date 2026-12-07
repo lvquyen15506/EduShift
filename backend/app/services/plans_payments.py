@@ -1,9 +1,11 @@
+import json
 import uuid
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models
@@ -59,43 +61,151 @@ def plan_dict(plan: models.EmployerPlan):
     }
 
 
-def settle_payment(db: Session, payment_id: uuid.UUID, outcome: str, event_id: str):
+OUTCOME_STATUS = {'SUCCESS': 'SUCCEEDED', 'FAILED': 'FAILED', 'CANCELLED': 'CANCELLED'}
+EXPIRED_MESSAGE = 'Đơn thanh toán đã hết hạn. Vui lòng tạo đơn mới.'
+
+
+def payment_dict(p: models.EmployerPayment) -> dict:
+    return {
+        'id': str(p.id),
+        'order_code': p.provider_ref,
+        'provider': p.provider,
+        'is_mock': p.provider == 'MOCK',
+        'plan_name': p.plan_name,
+        'amount': p.amount,
+        'post_limit': p.post_limit,
+        'duration_days': p.duration_days,
+        'status': p.status,
+        'method': p.method,
+        'created_at': p.created_at,
+        'expires_at': p.expires_at,
+        'confirmed_at': p.confirmed_at,
+        'revoked_at': p.revoked_at,
+        'revoke_reason': p.revoke_reason,
+    }
+
+
+def expire_stale(db: Session, employer_id=None) -> int:
+    """Lazy expiry: mark PENDING orders past their deadline as EXPIRED."""
+    query = db.query(models.EmployerPayment).filter(
+        models.EmployerPayment.status == 'PENDING',
+        models.EmployerPayment.expires_at <= datetime.utcnow(),
+    )
+    if employer_id is not None:
+        query = query.filter(models.EmployerPayment.employer_id == employer_id)
+    count = query.update({'status': 'EXPIRED'}, synchronize_session=False)
+    if count:
+        db.commit()
+    return count
+
+
+def _grant_plan(db: Session, payment: models.EmployerPayment) -> None:
+    subscription = (
+        db.query(models.EmployerSubscription)
+        .filter_by(employer_id=payment.employer_id)
+        .with_for_update()
+        .first()
+    )
+    if not subscription:
+        raise HTTPException(409, 'Không tìm thấy thuê bao doanh nghiệp')
+    renewing = (
+        subscription.plan_id == payment.plan_id
+        and subscription.expires_at is not None
+        and subscription.expires_at > datetime.utcnow()
+    )
+    subscription.plan_id = payment.plan_id
+    if renewing:
+        subscription.purchased_post_limit = (subscription.purchased_post_limit or 0) + (
+            payment.post_limit or 0
+        )
+    else:
+        subscription.posts_used = 0
+        subscription.purchased_post_limit = payment.post_limit
+        subscription.started_at = datetime.utcnow()
+    subscription.purchased_name = payment.plan_name
+    subscription.purchased_price = payment.amount
+    subscription.expires_at = (subscription.expires_at if renewing else subscription.started_at) + timedelta(
+        days=payment.duration_days
+    )
+
+
+def settle_payment(
+    db: Session, payment_id: uuid.UUID, outcome: str, event_id: str, method: str | None = None
+):
+    """Apply a provider outcome once. Terminal payments never change; repeats return the state."""
     payment = db.query(models.EmployerPayment).filter_by(id=payment_id).with_for_update().first()
     if not payment:
         raise HTTPException(404, 'Không tìm thấy giao dịch')
+    if payment.status == 'PENDING' and payment.expires_at and payment.expires_at <= datetime.utcnow():
+        payment.status = 'EXPIRED'
+        db.commit()
+    if payment.status == 'EXPIRED':
+        raise HTTPException(409, EXPIRED_MESSAGE)
     if payment.status != 'PENDING':
         return {'id': str(payment.id), 'status': payment.status}
-    if outcome == 'SUCCESS':
-        subscription = (
-            db.query(models.EmployerSubscription)
-            .filter_by(employer_id=payment.employer_id)
-            .with_for_update()
-            .first()
-        )
-        if not subscription:
-            raise HTTPException(409, 'Không tìm thấy thuê bao doanh nghiệp')
-        renewing = (
-            subscription.plan_id == payment.plan_id
-            and subscription.expires_at is not None
-            and subscription.expires_at > datetime.utcnow()
-        )
-        subscription.plan_id = payment.plan_id
-        if renewing:
-            subscription.purchased_post_limit = (subscription.purchased_post_limit or 0) + (
-                payment.post_limit or 0
-            )
-        else:
-            subscription.posts_used = 0
-            subscription.purchased_post_limit = payment.post_limit
-        subscription.purchased_name = payment.plan_name
-        subscription.purchased_price = payment.amount
-        if not renewing:
-            subscription.started_at = datetime.utcnow()
-        subscription.expires_at = (
-            subscription.expires_at if renewing else subscription.started_at
-        ) + timedelta(days=payment.duration_days)
-    payment.status = outcome
+    status = OUTCOME_STATUS[outcome]
+    if status == 'SUCCEEDED':
+        _grant_plan(db, payment)
+    payment.status = status
     payment.provider_event_id = event_id
+    payment.method = method or payment.method
     payment.confirmed_at = datetime.utcnow()
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, 'Mã sự kiện thanh toán đã được dùng') from exc
     return {'id': str(payment.id), 'status': payment.status}
+
+
+def revoke_payment(db: Session, payment_id: uuid.UUID, actor: models.User, reason: str) -> dict:
+    """Admin: undo the plan granted by a SUCCEEDED payment, recording who and when."""
+    payment = db.query(models.EmployerPayment).filter_by(id=payment_id).with_for_update().first()
+    if not payment:
+        raise HTTPException(404, 'Không tìm thấy giao dịch')
+    if payment.status != 'SUCCEEDED':
+        raise HTTPException(409, 'Chỉ thu hồi được giao dịch đã thanh toán thành công')
+    if payment.revoked_at is not None:
+        raise HTTPException(409, 'Giao dịch này đã được thu hồi')
+    subscription = (
+        db.query(models.EmployerSubscription)
+        .filter_by(employer_id=payment.employer_id)
+        .with_for_update()
+        .first()
+    )
+    now = datetime.utcnow()
+    changed = bool(
+        subscription
+        and subscription.plan_id == payment.plan_id
+        and subscription.expires_at is not None
+        and subscription.expires_at > now
+    )
+    if changed:
+        remaining_limit = (subscription.purchased_post_limit or 0) - (payment.post_limit or 0)
+        new_expiry = subscription.expires_at - timedelta(days=payment.duration_days)
+        if remaining_limit <= 0 or new_expiry <= now:
+            free_plan = db.query(models.EmployerPlan).filter_by(code='FREE').one()
+            subscription.plan_id = free_plan.id
+            subscription.posts_used = subscription.free_posts_used
+            subscription.purchased_post_limit = None
+            subscription.purchased_name = None
+            subscription.purchased_price = None
+            subscription.expires_at = None
+        else:
+            subscription.purchased_post_limit = remaining_limit
+            subscription.expires_at = new_expiry
+    payment.revoked_at = now
+    payment.revoked_by = actor.id
+    payment.revoke_reason = reason.strip() or None
+    db.add(
+        models.AdminAudit(
+            actor_id=actor.id,
+            action='PAYMENT_REVOKE',
+            target_id=str(payment.id),
+            detail=json.dumps(
+                {'reason': payment.revoke_reason, 'subscription_changed': changed}, ensure_ascii=False
+            ),
+        )
+    )
+    db.commit()
+    return {**payment_dict(payment), 'subscription_changed': changed}

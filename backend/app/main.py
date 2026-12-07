@@ -7,6 +7,7 @@ from .core.config import ALGORITHM, SECRET_KEY, cors_origins, validate_runtime_c
 from .core.security import create_token, pwd_context
 from .routers import (
     admin,
+    admin_payments,
     applications,
     auth,
     chat,
@@ -43,6 +44,7 @@ for router in (
     students.router,
     schedules.router,
     admin.router,
+    admin_payments.router,
     plans_payments.router,
     shifts.router,
     chat.router,

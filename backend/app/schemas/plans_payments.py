@@ -34,11 +34,20 @@ class CheckoutInput(BaseModel):
     plan_id: uuid.UUID
 
 
-class SandboxPaymentInput(BaseModel):
+PAYMENT_METHOD_PATTERN = r'^(QR|CARD|WALLET)$'
+
+
+class MockPaymentInput(BaseModel):
     outcome: str = Field(pattern=r'^(SUCCESS|FAILED|CANCELLED)$')
+    method: str | None = Field(default=None, pattern=PAYMENT_METHOD_PATTERN)
+
+
+class RevokePaymentInput(BaseModel):
+    reason: str = Field(default='', max_length=500)
 
 
 class PaymentWebhookInput(BaseModel):
     payment_id: uuid.UUID
     outcome: str = Field(pattern=r'^(SUCCESS|FAILED|CANCELLED)$')
     event_id: str = Field(min_length=1, max_length=100)
+    method: str | None = Field(default=None, pattern=PAYMENT_METHOD_PATTERN)

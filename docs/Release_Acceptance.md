@@ -7,7 +7,7 @@ Cập nhật: 2026-12-04. Nhánh triển khai: `dev`. Chỉ merge vào `main` sa
 - **Backend**: 30/30 test trong `backend/tests` đạt trên PostgreSQL.
 - **Web (`web-app`)**: `npm run lint` (0 lỗi, 0 cảnh báo) và `npm run build` đạt.
 - **Mobile (`mobile-app`)**: `npm run typecheck` và `npm run lint` đạt; `expo-doctor` 21/21 sau khi cập nhật 8 gói SDK 57; export Android đạt.
-- **Thanh toán**: mới triển khai chế độ sandbox (`PAYMENTS_MODE=sandbox`, mặc định `disabled`), chưa kết nối cổng thanh toán thật.
+- **Thanh toán**: mới có cổng giả lập (`PAYMENTS_MODE=mock`, không trừ tiền thật; `sandbox` là bí danh), chưa kết nối cổng thanh toán thật.
 
 | Yêu cầu | Bằng chứng hiện có | Còn cần xác nhận |
 | --- | --- | --- |

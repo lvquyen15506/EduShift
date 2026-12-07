@@ -75,7 +75,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start full stack with Docker Compose
         env:
-          PAYMENTS_MODE: sandbox
+          PAYMENTS_MODE: mock
           PAYMENT_WEBHOOK_SECRET: ci
         run: docker compose up -d --build
       - name: Wait for API and Web health
