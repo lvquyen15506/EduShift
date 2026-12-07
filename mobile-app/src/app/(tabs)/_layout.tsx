@@ -50,7 +50,7 @@ export default function TabsLayout() {
         options={{
           title: 'Trợ lý',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />
+            <Ionicons name="chatbubble-ellipses-outline" size={size} color={String(color)} />
           ),
         }}
       />
@@ -59,7 +59,9 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'Hồ sơ',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person-outline" size={size} color={String(color)} />
+          ),
         }}
       />
     </Tabs>
