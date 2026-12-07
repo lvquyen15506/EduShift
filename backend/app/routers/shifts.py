@@ -24,7 +24,7 @@ def list_shifts(
 ):
     query = (
         db.query(models.JobShift)
-        .options(joinedload(models.JobShift.applications))
+        .options(selectinload(models.JobShift.applications), joinedload(models.JobShift.employer))
         .order_by(models.JobShift.start_time.asc())
     )
     if user.role == 'EMPLOYER':

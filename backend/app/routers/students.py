@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .. import models
 from ..core.deps import get_db, require_role
@@ -18,7 +18,7 @@ def student_dashboard(user: models.User = Depends(require_role('STUDENT')), db: 
     shifts = (
         db.query(models.JobShift)
         .filter(models.JobShift.status == 'OPEN', models.JobShift.start_time > datetime.utcnow())
-        .options(joinedload(models.JobShift.applications))
+        .options(selectinload(models.JobShift.applications), joinedload(models.JobShift.employer))
         .order_by(models.JobShift.start_time)
         .limit(6)
         .all()
@@ -45,6 +45,7 @@ def student_applications(user: models.User = Depends(require_role('STUDENT')), d
     applications = (
         db.query(models.Application)
         .filter(models.Application.student_id == user.id)
+        .options(joinedload(models.Application.shift).joinedload(models.JobShift.employer))
         .order_by(models.Application.applied_at.desc())
         .all()
     )
