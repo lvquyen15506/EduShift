@@ -3,7 +3,9 @@ import {
   apiLogin,
   closeShiftViaApi,
   createShiftViaApi,
+  createPlanViaAdminApi,
   createVerifiedEmployerViaApi,
+  deactivatePlanViaAdminApi,
   softDeleteUserViaApi,
 } from '../helpers/api';
 import { loginViaUi } from '../helpers/auth';
@@ -21,7 +23,11 @@ test.describe('Flow: mock payment unlocks posting', () => {
     const shiftIds: string[] = [];
     let employerId = '';
     let token = '';
+    let planId = '';
     try {
+      // A fresh database (CI) has only the free plan, so the test brings its own paid plan.
+      const plan = await createPlanViaAdminApi(prefix);
+      planId = plan.id;
       const employer = await createVerifiedEmployerViaApi(prefix);
       employerId = employer.id;
       token = employer.token;
@@ -32,8 +38,8 @@ test.describe('Flow: mock payment unlocks posting', () => {
       await loginViaUi(page, employer.email, employer.password);
       await page.goto('/pricing', { waitUntil: 'networkidle' });
       await page
+        .locator('.pricing-card', { hasText: plan.name })
         .getByRole('button', { name: /Mua gói ngay/i })
-        .first()
         .click();
 
       await expect(page).toHaveURL(/\/checkout\//);
@@ -49,6 +55,7 @@ test.describe('Flow: mock payment unlocks posting', () => {
         for (const id of shiftIds) await closeShiftViaApi(token, id);
       }
       if (employerId) await softDeleteUserViaApi(employerId);
+      if (planId) await deactivatePlanViaAdminApi(planId);
     }
   });
 });

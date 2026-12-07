@@ -148,3 +148,34 @@ export async function findUserIdByEmailViaAdminApi(email: string): Promise<strin
   const match = rows.find((row) => row.email?.toLowerCase() === email.toLowerCase());
   return match?.id ?? null;
 }
+
+export async function createPlanViaAdminApi(prefix: string): Promise<{ id: string; name: string }> {
+  const admin = await adminLogin();
+  const code = prefix
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '_')
+    .slice(0, 40);
+  const name = `Gói ${prefix}`.slice(0, 120);
+  const res = await fetch(`${E2E_API_URL}/api/admin/plans`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.access_token}` },
+    body: JSON.stringify({ code, name, post_limit: 5, price: 1000, duration_days: 30 }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to create plan via admin API: ${res.status} ${await res.text()}`);
+  }
+  return { id: ((await res.json()) as { id: string }).id, name };
+}
+
+export async function deactivatePlanViaAdminApi(planId: string): Promise<void> {
+  try {
+    const admin = await adminLogin();
+    await fetch(`${E2E_API_URL}/api/admin/plans/${encodeURIComponent(planId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.access_token}` },
+      body: JSON.stringify({ is_active: false }),
+    });
+  } catch {
+    // Best-effort cleanup
+  }
+}
