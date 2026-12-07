@@ -15,6 +15,7 @@ from ..schemas.applications import (
     LeaveDecision,
     ReviewCreate,
 )
+from ..services.account_data import active_students
 from ..services.avatars import avatar_url
 from ..services.notifications import build_notification
 from ..services.schedules import remove_shift_schedule
@@ -79,7 +80,7 @@ def invite_student(
     if shift.status != 'OPEN' or shift.start_time <= datetime.utcnow():
         raise HTTPException(409, 'Ca không còn nhận ứng viên')
     student = (
-        db.query(models.Student)
+        active_students(db)
         .options(selectinload(models.Student.schedules))
         .filter(models.Student.user_id == req.student_id)
         .first()

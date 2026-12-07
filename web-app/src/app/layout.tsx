@@ -6,6 +6,7 @@ import './branding.css';
 import AntdProvider from '@/components/AntdProvider';
 import AuthGuard from '@/components/AuthGuard';
 import { BrandingProvider } from '@/components/Branding';
+import { SITE_URL } from '@/lib/site';
 import { brandText, type PublicBrandSettings } from '@/lib/branding';
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
@@ -25,11 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   const { name, title, description } = brandText(settings);
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+    metadataBase: new URL(SITE_URL),
     title: { default: title, template: '%s · ' + name },
     description,
     keywords: ['việc làm part-time', 'việc làm sinh viên', 'ca làm', name],
-    openGraph: { type: 'website', siteName: name, locale: 'vi_VN', title, description },
+    openGraph: { type: 'website', siteName: name, locale: 'vi_VN', url: '/', title, description },
     twitter: { card: 'summary_large_image', title, description },
     robots: { index: true, follow: true },
   };

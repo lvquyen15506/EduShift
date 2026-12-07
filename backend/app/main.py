@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .core.config import ALGORITHM, SECRET_KEY, cors_origins, validate_runtime_config
 from .core.security import create_token, pwd_context
 from .routers import (
+    account,
     admin,
     applications,
     auth,
@@ -38,6 +39,7 @@ app.add_middleware(
 for router in (
     public.router,
     auth.router,
+    account.router,
     profile.router,
     employers.router,
     students.router,

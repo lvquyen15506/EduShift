@@ -8,6 +8,7 @@ import LandingPricing from './landing-pricing';
 import ChatWidget from '@/components/ChatWidget';
 import { BrandLogo } from '@/components/Branding';
 import LandingHeader from './landing-header';
+import { SUPPORT_EMAIL } from '@/lib/site';
 
 const steps = [
   {
@@ -256,7 +257,8 @@ export default async function Home() {
             <strong>Hỗ trợ & pháp lý</strong>
             <Link href="/support">Hỗ trợ, liên hệ</Link>
             <Link href="/terms">Điều khoản</Link>
-            <Link href="/privacy">Riêng tư</Link>
+            <Link href="/privacy">Quyền riêng tư</Link>
+            <a href={'mailto:' + SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a>
           </div>
         </nav>
         <a href="#top">Lên đầu trang ↑</a>

@@ -8,6 +8,7 @@ from .. import models
 from ..core.deps import get_db, require_role, user_or_401
 from ..matching import match_student_shift, utc_naive
 from ..schemas.shifts import ShiftCreate, ShiftStatusUpdate
+from ..services.account_data import active_students
 from ..services.notifications import build_notification
 from ..services.plans_payments import ensure_subscription
 from ..services.shifts import shift_dict
@@ -84,7 +85,7 @@ def create_shift(req: ShiftCreate, user: models.User = Depends(user_or_401), db:
     subscription.posts_used += 1
     if plan.code == 'FREE':
         subscription.free_posts_used += 1
-    students = db.query(models.Student).options(selectinload(models.Student.schedules)).all()
+    students = active_students(db).options(selectinload(models.Student.schedules)).all()
     follower_ids = {
         follow.student_id for follow in db.query(models.EmployerFollow).filter_by(employer_id=user.id).all()
     }
@@ -220,7 +221,7 @@ def candidates(
         if shift_id:
             raise HTTPException(404, 'Không tìm thấy ca làm')
         return []
-    students = db.query(models.Student).options(selectinload(models.Student.schedules)).all()
+    students = active_students(db).options(selectinload(models.Student.schedules)).all()
     result = []
     for student in students:
         match = match_student_shift(student, shift)

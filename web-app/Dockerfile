@@ -10,6 +10,10 @@ CMD ["npm", "run", "dev"]
 FROM node:22-alpine AS build
 WORKDIR /app
 ENV API_PROXY_TARGET=http://api:8000
+# NEXT_PUBLIC_* values are inlined at build time, so they must be build args.
+ARG NEXT_PUBLIC_SITE_URL=https://edushift.site
+ARG NEXT_PUBLIC_SUPPORT_EMAIL=support@edushift.site
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_SUPPORT_EMAIL=$NEXT_PUBLIC_SUPPORT_EMAIL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
