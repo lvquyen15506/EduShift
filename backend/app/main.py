@@ -3,10 +3,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .core.config import ALGORITHM, SECRET_KEY, cors_origins, validate_runtime_config
+from .core.config import ALGORITHM, APP_ENV, SECRET_KEY, cors_origins, validate_runtime_config
+from .core.logging import configure_logging, init_sentry
+from .core.middleware import RequestContextMiddleware
 from .core.security import create_token, pwd_context
 from .routers import (
+    account,
     admin,
+    admin_payments,
     applications,
     auth,
     chat,
@@ -22,6 +26,9 @@ from .routers import (
 )
 from .services.notifications import build_notification
 
+configure_logging(APP_ENV)
+init_sentry()
+
 app = FastAPI(
     title='EduShift API',
     version='1.0.0',
@@ -33,16 +40,21 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=['*'],
     allow_headers=['*'],
+    expose_headers=['X-Request-ID'],
 )
+# Added last so it is outermost: every response, including CORS preflights and 500s, gets a request id.
+app.add_middleware(RequestContextMiddleware)
 
 for router in (
     public.router,
     auth.router,
+    account.router,
     profile.router,
     employers.router,
     students.router,
     schedules.router,
     admin.router,
+    admin_payments.router,
     plans_payments.router,
     shifts.router,
     chat.router,

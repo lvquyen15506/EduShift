@@ -1,9 +1,19 @@
 import { useState } from 'react';
 import { Link, Redirect, router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton, LoadingView } from '../components/Ui';
 import { errorMessage } from '../lib/api';
+import { openPage, PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '../lib/password';
 import { useSession } from '../lib/session';
 import { colors } from '../theme';
@@ -15,6 +25,7 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [stage, setStage] = useState<'details' | 'verify'>('details');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,6 +40,10 @@ export default function Register() {
     }
     if (!isValidNewPassword(password)) {
       setError(PASSWORD_RULE_MESSAGE);
+      return;
+    }
+    if (!agreed) {
+      setError('Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư để tạo tài khoản.');
       return;
     }
     setBusy(true);
@@ -117,6 +132,26 @@ export default function Register() {
                   placeholder="Ít nhất 8 ký tự, gồm cả chữ và số"
                   placeholderTextColor="#9b8790"
                 />
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: agreed }}
+                  onPress={() => setAgreed((value) => !value)}
+                  style={styles.consent}
+                >
+                  <View style={[styles.box, agreed && styles.boxOn]}>
+                    {agreed ? <Text style={styles.tick}>✓</Text> : null}
+                  </View>
+                  <Text style={styles.consentText}>
+                    Tôi đồng ý với{' '}
+                    <Text style={styles.link} onPress={() => openPage(TERMS_URL)}>
+                      Điều khoản sử dụng
+                    </Text>{' '}
+                    và{' '}
+                    <Text style={styles.link} onPress={() => openPage(PRIVACY_URL)}>
+                      Chính sách quyền riêng tư
+                    </Text>
+                  </Text>
+                </Pressable>
               </>
             ) : (
               <>
@@ -194,6 +229,20 @@ const styles = StyleSheet.create({
     color: colors.ink,
     backgroundColor: '#fff',
   },
+  consent: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
+  box: {
+    width: 22,
+    height: 22,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  boxOn: { backgroundColor: colors.magenta, borderColor: colors.magenta },
+  tick: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  consentText: { flex: 1, color: colors.ink, fontSize: 13, lineHeight: 20 },
   error: { color: colors.red, fontSize: 13, lineHeight: 19 },
   notice: { color: '#17593b', fontSize: 13, lineHeight: 19 },
   actions: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 6 },

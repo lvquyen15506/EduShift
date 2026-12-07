@@ -1,0 +1,82 @@
+name: Uptime check
+
+# Probes the public site and API every 15 minutes. A failure opens (or updates) a GitHub issue
+# labelled "uptime"; the issue is closed automatically once everything is healthy again.
+# Note: GitHub may delay or skip scheduled runs under load, and disables schedules on repos that
+# have had no activity for 60 days.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Probe endpoints
+        id: probe
+        run: |
+          set -u
+          urls=(
+            "https://edushift.site"
+            "https://api.edushift.site/api/health"
+            "https://edushift.site/api/health"
+          )
+          : > failures.txt
+          for url in "${urls[@]}"; do
+            # 3 retries, 10 s connect / 20 s total per attempt; any non-2xx/3xx or network error fails.
+            if code="$(curl -sS -o /dev/null -w '%{http_code}' --location --max-redirs 3 \
+                  --retry 3 --retry-delay 5 --retry-all-errors --connect-timeout 10 --max-time 20 \
+                  "$url" 2> curl-error.txt)" && [ "$code" -ge 200 ] && [ "$code" -lt 400 ]; then
+              echo "OK   $code $url"
+            else
+              reason="HTTP ${code:-000}"
+              [ -s curl-error.txt ] && reason="$reason ($(head -c 200 curl-error.txt | tr '\n' ' '))"
+              echo "FAIL $url -> $reason"
+              echo "- $url: $reason" >> failures.txt
+            fi
+          done
+          if [ -s failures.txt ]; then echo "healthy=false" >> "$GITHUB_OUTPUT"; else echo "healthy=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Ensure the uptime label exists
+        run: gh label create uptime --color B60205 --description "Automated uptime monitoring" 2>/dev/null || true
+
+      - name: Open or update the incident issue
+        if: steps.probe.outputs.healthy == 'false'
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="Checked at $(date -u '+%Y-%m-%d %H:%M:%S UTC') ([workflow run]($RUN_URL)).
+
+          Failing endpoints:
+
+          $(cat failures.txt)"
+          existing="$(gh issue list --label uptime --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still failing. $body"
+          else
+            gh issue create --label uptime --title "Uptime alert: EduShift is unreachable" --body "$body"
+          fi
+
+      - name: Close the incident issue when healthy again
+        if: steps.probe.outputs.healthy == 'true'
+        run: |
+          for number in $(gh issue list --label uptime --state open --json number --jq '.[].number'); do
+            gh issue close "$number" --comment "All endpoints are healthy again as of $(date -u '+%Y-%m-%d %H:%M:%S UTC'). Closing automatically."
+          done
+
+      - name: Fail the run when unhealthy
+        if: steps.probe.outputs.healthy == 'false'
+        run: exit 1

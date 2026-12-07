@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton, LoadingView, Notice } from '../../components/Ui';
+import { exportMyData } from '../../lib/account-data';
 import { API_URL, api, errorMessage } from '../../lib/api';
+import { contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '../../lib/legal';
 import { useSession } from '../../lib/session';
 import { colors } from '../../theme';
 
@@ -34,7 +36,7 @@ const labels: [Field, string][] = [
 ];
 
 export default function Profile() {
-  const { session, signOut } = useSession();
+  const { session, signOut, deleteAccount } = useSession();
   const [account, setAccount] = useState<StudentAccount | null>(null);
   const [fields, setFields] = useState<Record<Field, string>>({
     full_name: '',
@@ -50,6 +52,8 @@ export default function Profile() {
   const [success, setSuccess] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -164,6 +168,45 @@ export default function Profile() {
     }
   }
 
+  async function downloadData() {
+    if (!session || busy) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      await exportMyData(session.access_token);
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmDelete() {
+    if (!deletePassword) {
+      setError('Nhập mật khẩu để xác nhận xoá tài khoản.');
+      return;
+    }
+    Alert.alert('Xoá tài khoản vĩnh viễn?', 'Hành động này không thể hoàn tác.', [
+      { text: 'Huỷ', style: 'cancel' },
+      { text: 'Xoá tài khoản', style: 'destructive', onPress: () => void removeAccount() },
+    ]);
+  }
+
+  async function removeAccount() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      await deleteAccount(deletePassword);
+      router.replace('/login');
+    } catch (cause) {
+      setError(errorMessage(cause));
+      setBusy(false);
+    }
+  }
+
   if (loading && !account) return <LoadingView />;
   if (!account)
     return (
@@ -249,6 +292,26 @@ export default function Profile() {
           busy={busy}
         />
       </View>
+      <View style={styles.card}>
+        <Text style={styles.label}>Quyền riêng tư và hỗ trợ</Text>
+        <Text style={styles.link} onPress={() => openPage(TERMS_URL)}>
+          Điều khoản sử dụng
+        </Text>
+        <Text style={styles.link} onPress={() => openPage(PRIVACY_URL)}>
+          Chính sách quyền riêng tư
+        </Text>
+        <Text style={styles.link} onPress={contactSupport}>
+          Liên hệ hỗ trợ
+        </Text>
+        <ActionButton
+          title="Tải dữ liệu của tôi"
+          secondary
+          onPress={() => {
+            void downloadData();
+          }}
+          busy={busy}
+        />
+      </View>
       <ActionButton
         title="Đăng xuất"
         secondary
@@ -256,6 +319,38 @@ export default function Profile() {
           void signOut();
         }}
       />
+      <View style={[styles.card, styles.danger]}>
+        <Text style={styles.dangerTitle}>Xoá tài khoản</Text>
+        <Text style={styles.username}>
+          Thông tin cá nhân, ảnh đại diện, lịch, thông báo và tin nhắn sẽ bị xoá hoặc ẩn danh. Đơn ứng tuyển
+          và đánh giá được giữ ở dạng ẩn danh để đối soát. Mọi phiên đăng nhập sẽ bị thu hồi và không thể khôi
+          phục. Bạn nên tải dữ liệu của mình trước.
+        </Text>
+        {deleting ? (
+          <>
+            <TextInput
+              style={styles.input}
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              secureTextEntry
+              autoCapitalize="none"
+              placeholder="Nhập mật khẩu để xác nhận"
+            />
+            <ActionButton title="Xoá tài khoản vĩnh viễn" onPress={confirmDelete} busy={busy} />
+            <Text
+              style={styles.link}
+              onPress={() => {
+                setDeleting(false);
+                setDeletePassword('');
+              }}
+            >
+              Huỷ
+            </Text>
+          </>
+        ) : (
+          <ActionButton title="Xoá tài khoản" secondary onPress={() => setDeleting(true)} />
+        )}
+      </View>
     </ScrollView>
   );
 }
@@ -303,6 +398,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     color: colors.ink,
   },
+  link: { color: colors.magenta, fontSize: 14, fontWeight: '700' },
+  danger: { borderColor: colors.red },
+  dangerTitle: { color: colors.red, fontSize: 16, fontWeight: '800' },
   error: { color: colors.red, fontSize: 13 },
   success: { color: colors.green, fontSize: 13 },
 });

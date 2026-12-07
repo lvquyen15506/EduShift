@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from .. import models
 from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
+from ..services.account_data import active_students
 from ..services.shifts import shift_dict
 
 router = APIRouter()
@@ -32,7 +33,7 @@ def dashboard(user: models.User = Depends(require_role('EMPLOYER')), db: Session
     )
     top_candidates = []
     if active_shift:
-        students = db.query(models.Student).options(selectinload(models.Student.schedules)).all()
+        students = active_students(db).options(selectinload(models.Student.schedules)).all()
         for student in students:
             match = match_student_shift(student, active_shift)
             if match['available']:

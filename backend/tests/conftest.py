@@ -30,3 +30,11 @@ def verified_register(monkeypatch):
         return client.post('/api/auth/register/verify', json={'email': payload['email'], 'code': sent[0][1]})
 
     return create
+
+
+@pytest.fixture(autouse=True)
+def fresh_public_cache():
+    from app.core import public_cache
+
+    public_cache.clear()
+    yield

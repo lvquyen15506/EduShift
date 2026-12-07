@@ -342,3 +342,25 @@
     transition: none;
   }
 }
+
+.consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.consent input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--magenta);
+}
+
+.consent a {
+  color: var(--magenta);
+  font-weight: 700;
+}

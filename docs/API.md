@@ -20,7 +20,7 @@ Base URL: `http://localhost:8000` · OpenAPI: `/docs` · ReDoc: `/redoc`.
 
 Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.vn / EduShift123!`, `sv001 / EduShift123!`.
 
-## Danh sách Endpoints (78 routes trong `backend/app/routers/`)
+## Danh sách Endpoints (81 routes trong `backend/app/routers/`)
 
 ### Hệ thống, Xác thực & Hồ sơ
 
@@ -38,6 +38,8 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | GET | `/api/auth/me` | Đã đăng nhập | Thông tin tài khoản và hồ sơ hiện tại |
 | PATCH | `/api/auth/profile` | Đã đăng nhập | Cập nhật username, email và thông tin hồ sơ theo vai trò |
 | PATCH | `/api/auth/avatar` | Đã đăng nhập | Cập nhật hoặc xóa ảnh đại diện: body `{avatar_data: dataURL \| null}` (JPEG/PNG/WebP ≤ 2 MB). Server chuẩn hoá thành WebP 256×256, bỏ EXIF, lưu file; trả `avatar_url` (`avatar_data` luôn `null`, sắp bỏ) |
+| GET | `/api/me/export` | Đã đăng nhập | Tải JSON dữ liệu của chính mình (hồ sơ, đơn/ca, đánh giá, thông báo, thanh toán của doanh nghiệp); không có mật khẩu/token. Giới hạn 3 lần/giờ (`429`) |
+| DELETE | `/api/me` | Đã đăng nhập | Xoá tài khoản: body `{password}`; sai mật khẩu `403`; admin cuối cùng `409`; thành công `204`. Ẩn danh hoá dữ liệu cá nhân (tên thành "Tài khoản đã xoá"), xoá ảnh/lịch/thông báo/chat/push token, thu hồi mọi phiên, chặn đăng nhập. Giữ đơn ứng tuyển, đánh giá (bỏ nội dung nhận xét của người xoá), gói và giao dịch đã ẩn danh để đối soát. Ca đang mở của doanh nghiệp bị đóng và sinh viên liên quan được báo |
 | GET | `/api/media/{key}` | Công khai | Tệp đã tải lên (ảnh đại diện); tên chứa hash nội dung, cache `immutable` |
 
 ### Công khai & Trợ lý chat
@@ -47,7 +49,7 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | GET | `/api/public/settings` | Không | Cấu hình công khai (branding, SEO, landing) |
 | GET | `/api/public/shifts` | Không | Danh sách ca `OPEN` chưa bắt đầu của doanh nghiệp đã duyệt (`?limit=&offset=`) |
 | GET | `/api/plans` | Không | Danh sách các gói đăng ca đang mở bán (`is_active=true`) |
-| GET | `/api/payments/config` | Không | Trạng thái thanh toán (`available`, `mode`: `disabled` hoặc `sandbox`) |
+| GET | `/api/payments/config` | Không | Trạng thái thanh toán (`available`, `mode`: `disabled` hoặc `mock`; `sandbox` là bí danh của `mock`) |
 | POST | `/api/chat` | Không (tùy chọn Bearer) | Trợ lý chat RAG; sinh viên đã đăng nhập được tư vấn thêm theo lịch cá nhân |
 | GET | `/api/chat/history` | Đã đăng nhập | Lấy lịch sử hội thoại chat của người dùng hiện tại |
 | DELETE | `/api/chat/history` | Đã đăng nhập | Xóa lịch sử hội thoại chat của người dùng hiện tại |
@@ -75,11 +77,15 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 |---|---|---|---|
 | GET | `/api/dashboard` | `EMPLOYER` | KPI, ca gần đây, ứng viên phù hợp, số đơn 7 ngày UTC và 5 ca sắp tới |
 | GET | `/api/employer/plan` | `EMPLOYER` | Gói hiện tại, lượt đã dùng/còn lại và thời hạn sử dụng |
-| POST | `/api/employer/checkout` | `EMPLOYER` | Tạo đơn mua gói theo giá server (chỉ mở khi `PAYMENTS_MODE=sandbox`) |
+| GET | `/api/payments/config` | Không | `available`, `mode` (`disabled`/`mock`), `is_mock`, `order_ttl_minutes` |
+| POST | `/api/employer/checkout` | `EMPLOYER` | Tạo đơn mua gói theo giá server, hết hạn sau 15 phút; trả `order_code`, `checkout_url`. Tối đa `PAYMENT_ORDERS_PER_HOUR` (mặc định 10) đơn/giờ, vượt quá trả `429` (chỉ mở khi `PAYMENTS_MODE=mock`) |
 | GET | `/api/employer/payments` | `EMPLOYER` | Lịch sử giao dịch mua gói của doanh nghiệp |
 | GET | `/api/employer/payments/{payment_id}` | `EMPLOYER` | Chi tiết một giao dịch mua gói của doanh nghiệp |
-| POST | `/api/payments/sandbox/{payment_id}` | `EMPLOYER` | Mô phỏng kết quả thanh toán sandbox (`SUCCESS`/`FAILED`/`CANCELLED`) |
-| POST | `/api/payments/webhook` | Không (HMAC `x-edushift-signature`) | Webhook sandbox kích hoạt gói idempotent theo `event_id` |
+| POST | `/api/payments/mock/{payment_id}/complete` | `EMPLOYER` (chủ đơn) | Trang mock gửi `{outcome: SUCCESS/FAILED/CANCELLED, method: QR/CARD/WALLET}`; server tự ký HMAC callback rồi xử lý. Thay cho `/api/payments/sandbox/{id}` cũ |
+| POST | `/api/payments/webhook` | Không (HMAC SHA-256 `x-edushift-signature` với `PAYMENT_WEBHOOK_SECRET`) | Callback cổng thanh toán, idempotent; đơn hết hạn trả `409` |
+| GET | `/api/admin/payments` | `ADMIN` | Danh sách giao dịch, lọc `?status=&employer=&date_from=&date_to=` |
+| GET | `/api/admin/payments/{payment_id}` | `ADMIN` | Chi tiết giao dịch (có cờ `is_mock`) |
+| POST | `/api/admin/payments/{payment_id}/revoke` | `ADMIN` | Thu hồi gói của giao dịch `SUCCEEDED` (`{reason}`), ghi người/thời điểm và audit |
 | GET | `/api/candidates` | `EMPLOYER` | Ứng viên phù hợp với `?shift_id=<UUID>` (mặc định ca mở mới nhất) |
 | GET | `/api/students/{student_id}/profile` | `EMPLOYER` | Xem hồ sơ, kỹ năng, lịch sử ứng tuyển và đánh giá của sinh viên |
 
@@ -141,7 +147,7 @@ Thông báo luôn được lưu trong database để xem tại `/api/notificatio
 ## Xác minh, gói đăng ca và vận hành tuyển dụng
 
 - Doanh nghiệp mới đăng ký cần được quản trị viên xác minh qua `PATCH /api/admin/employers/{employer_id}/verify` trước khi đăng ca.
-- Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ hoạt động ở chế độ sandbox** (`PAYMENTS_MODE=sandbox`, mặc định `disabled`).
+- Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ có cổng giả lập** (`PAYMENTS_MODE=mock`, `sandbox` là bí danh, `disabled` để tắt; không trừ tiền thật). Trạng thái giao dịch: `PENDING` → `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED` (15 phút); trạng thái cuối không đổi và callback lặp là idempotent.
 - Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi hết chỗ hoặc đã bắt đầu.
 - Chủ ca dùng `POST /api/shifts/{shift_id}/invitations` với `student_id` để mời sinh viên phù hợp. Sinh viên trả lời qua `PATCH /api/applications/{application_id}/respond` với `accept` (`true`/`false`). Chủ ca có thể hủy ca đã nhận (`POST /api/applications/{application_id}/cancel`) trước check-in; sinh viên có thể gửi yêu cầu xin nghỉ (`POST /api/applications/{application_id}/leave-request`) và chủ ca duyệt/từ chối (`PATCH /api/applications/{application_id}/leave-request`).
 

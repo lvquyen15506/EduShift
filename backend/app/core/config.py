@@ -1,3 +1,4 @@
+import hashlib
 import os
 
 _UNSET = object()
@@ -68,3 +69,47 @@ def auth_rate_limit_settings() -> tuple[int, int, int]:
     max_fails_per_ip = max(1, int(os.getenv('LOGIN_MAX_FAILS_PER_IP', '30')))
     lock_minutes = max(1, int(os.getenv('LOGIN_LOCK_MINUTES', '15')))
     return max_fails, max_fails_per_ip, lock_minutes
+
+
+PAYMENT_ORDER_TTL_MINUTES = 15
+PAYMENT_MODES = ('disabled', 'mock')
+
+
+def payments_mode() -> str:
+    """Return 'mock' or 'disabled'. 'sandbox' is the legacy alias of 'mock'; unknown values disable."""
+    raw = (os.getenv('PAYMENTS_MODE') or 'disabled').strip().lower()
+    if raw == 'sandbox':
+        raw = 'mock'
+    return raw if raw in PAYMENT_MODES else 'disabled'
+
+
+def payment_orders_per_hour() -> int:
+    """Max checkout orders one employer may create per hour (PAYMENT_ORDERS_PER_HOUR, default 10)."""
+    try:
+        return max(1, int(os.getenv('PAYMENT_ORDERS_PER_HOUR') or '10'))
+    except ValueError:
+        return 10
+
+
+def payment_signing_secret() -> bytes:
+    """HMAC key for payment callbacks: PAYMENT_WEBHOOK_SECRET, else derived from JWT_SECRET."""
+    explicit = (os.getenv('PAYMENT_WEBHOOK_SECRET') or '').strip()
+    if explicit:
+        return explicit.encode()
+    return hashlib.sha256(b'edushift-payments:' + SECRET_KEY.encode()).hexdigest().encode()
+
+
+def validate_payments_config(app_env=_UNSET, mode_raw=_UNSET, secret_raw=_UNSET) -> None:
+    """Fail fast in production only for values that are genuinely invalid."""
+    env = (os.getenv('APP_ENV', 'development') if app_env is _UNSET else app_env) or 'development'
+    if env.strip().lower() != 'production':
+        return
+    mode = (os.getenv('PAYMENTS_MODE') if mode_raw is _UNSET else mode_raw) or 'disabled'
+    if mode.strip().lower() not in (*PAYMENT_MODES, 'sandbox'):
+        raise RuntimeError('PAYMENTS_MODE must be one of: disabled, mock')
+    secret = ((os.getenv('PAYMENT_WEBHOOK_SECRET') if secret_raw is _UNSET else secret_raw) or '').strip()
+    if secret and len(secret) < 32:
+        raise RuntimeError('PAYMENT_WEBHOOK_SECRET must be at least 32 characters when set in production')
+
+
+validate_payments_config()

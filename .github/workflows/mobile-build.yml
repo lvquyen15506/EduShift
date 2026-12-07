@@ -27,8 +27,8 @@ jobs:
       run:
         working-directory: mobile-app
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -57,8 +57,8 @@ jobs:
       EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID || secrets.EXPO_PROJECT_ID }}
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.edushift.site' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -66,11 +66,16 @@ jobs:
       - run: npm ci
       - name: Check EAS setup
         run: |
-          test -n "$EXPO_TOKEN" || { echo 'Thiếu secret EXPO_TOKEN'; exit 1; }
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo '::notice::Không có EXPO_TOKEN (ví dụ PR của Dependabot hoặc fork), bỏ qua bước build EAS.'
+            exit 0
+          fi
           test -n "$EXPO_PROJECT_ID" || { echo 'Thiếu variable EXPO_PROJECT_ID'; exit 1; }
       - name: Build installable app
+        if: env.EXPO_TOKEN != ''
         run: npx --yes eas-cli@latest build --platform "${{ matrix.platform }}" --profile preview --non-interactive --json > eas-build.json
       - name: Download build artifact
+        if: env.EXPO_TOKEN != ''
         run: |
           url=$(jq -r 'if type == "array" then .[0] else . end | .artifacts.buildUrl // .artifacts.applicationArchiveUrl // empty' eas-build.json)
           test -n "$url" || { echo 'EAS không trả URL bản build'; exit 1; }
@@ -79,7 +84,8 @@ jobs:
           curl --fail --location --retry 3 "$url" --output "build/edushift.$extension"
           file "build/edushift.$extension"
           unzip -t "build/edushift.$extension" > /dev/null
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
+        if: env.EXPO_TOKEN != ''
         with:
           name: edushift-${{ matrix.platform }}-${{ github.run_number }}
           path: mobile-app/build/
@@ -98,8 +104,8 @@ jobs:
       EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID || secrets.EXPO_PROJECT_ID }}
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.edushift.site' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -107,9 +113,13 @@ jobs:
       - run: npm ci
       - name: Check EAS setup
         run: |
-          test -n "$EXPO_TOKEN" || { echo 'Thiếu secret EXPO_TOKEN'; exit 1; }
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo '::notice::Không có EXPO_TOKEN (ví dụ PR của Dependabot hoặc fork), bỏ qua bước build EAS.'
+            exit 0
+          fi
           test -n "$EXPO_PROJECT_ID" || { echo 'Thiếu variable EXPO_PROJECT_ID'; exit 1; }
       - name: Build Android APK and iOS IPA
+        if: env.EXPO_TOKEN != ''
         run: |
           mkdir -p build
           for platform in android ios; do
@@ -121,7 +131,8 @@ jobs:
             curl --fail --location --retry 3 "$url" --output "build/edushift-production.$extension"
             unzip -t "build/edushift-production.$extension" > /dev/null
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
+        if: env.EXPO_TOKEN != ''
         with:
           name: edushift-production-${{ github.run_number }}
           path: mobile-app/build/
@@ -140,8 +151,8 @@ jobs:
       EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID || secrets.EXPO_PROJECT_ID }}
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.edushift.site' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -149,7 +160,11 @@ jobs:
       - run: npm ci
       - name: Check EAS setup
         run: |
-          test -n "$EXPO_TOKEN" || { echo 'Thiếu secret EXPO_TOKEN'; exit 1; }
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo '::notice::Không có EXPO_TOKEN (ví dụ PR của Dependabot hoặc fork), bỏ qua bước build EAS.'
+            exit 0
+          fi
           test -n "$EXPO_PROJECT_ID" || { echo 'Thiếu variable EXPO_PROJECT_ID'; exit 1; }
       - name: Build and submit iOS to TestFlight
+        if: env.EXPO_TOKEN != ''
         run: npx --yes eas-cli@latest build --platform ios --profile production --auto-submit --non-interactive

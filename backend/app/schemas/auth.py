@@ -53,3 +53,7 @@ class PasswordResetConfirm(EmailOtpConfirm):
     @classmethod
     def check_new_password(cls, value: str) -> str:
         return validate_new_password(value)
+
+
+class AccountDeleteRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=200)

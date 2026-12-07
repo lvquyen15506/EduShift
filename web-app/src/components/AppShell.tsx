@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   AppstoreOutlined,
+  CreditCardOutlined,
   BellOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
@@ -50,6 +51,7 @@ const navigation = {
   ADMIN: [
     { href: '/admin', label: 'Điều hành', icon: <AppstoreOutlined /> },
     { href: '/admin/plans', label: 'Gói đăng ca', icon: <AppstoreOutlined /> },
+    { href: '/admin/payments', label: 'Giao dịch', icon: <CreditCardOutlined /> },
     { href: '/admin/notifications', label: 'Thông báo', icon: <BellOutlined /> },
     { href: '/admin/users', label: 'Tài khoản', icon: <UserOutlined /> },
     { href: '/admin/shifts', label: 'Ca làm việc', icon: <UnorderedListOutlined /> },

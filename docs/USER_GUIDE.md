@@ -123,7 +123,7 @@ dùng. Gói mua giữ mức giá, hạn mức và thời hạn tại lúc tạo 
 
 - **Miễn phí**: 5 lượt tổng cộng.
 - Gói khác được cấu hình tại **Admin → Gói đăng ca**.
-- Local có sandbox để mô phỏng thành công/hủy; sandbox không thu tiền.
+- Local có cổng thanh toán giả lập (mock) để mô phỏng thành công/hủy; không thu tiền thật.
 - Production mặc định tắt thanh toán cho đến khi có provider, webhook HTTPS và
   kiểm thử đối soát.
 

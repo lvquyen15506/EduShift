@@ -1486,13 +1486,34 @@
 .info-page a {
   color: #a10d61;
 }
-.info-draft {
-  display: inline-block;
-  margin-top: 25px;
-  color: #a10d61;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+.info-meta {
+  color: #7a6672;
+  font-size: 14px;
+}
+.info-page ul {
+  padding-left: 22px;
+}
+.info-page table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin: 12px 0;
+}
+.info-page th,
+.info-page td {
+  border: 1px solid #e6d3dd;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.info-page th {
+  background: #fbeef4;
+}
+.info-footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid #e6d3dd;
+  font-size: 14px;
 }
 @media (max-width: 700px) {
   .landing-footer nav {

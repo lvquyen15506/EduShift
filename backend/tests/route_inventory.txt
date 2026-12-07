@@ -1,11 +1,14 @@
 DELETE /api/admin/users/{target_id}
 DELETE /api/chat/history
 DELETE /api/employers/{employer_id}/follow
+DELETE /api/me
 DELETE /api/push-tokens
 DELETE /api/schedules/{schedule_id}
 GET /api/admin/dashboard
 GET /api/admin/notification-policies
 GET /api/admin/notification-policies/{kind}/preview
+GET /api/admin/payments
+GET /api/admin/payments/{payment_id}
 GET /api/admin/plans
 GET /api/admin/settings
 GET /api/admin/shifts
@@ -20,6 +23,7 @@ GET /api/employer/payments/{payment_id}
 GET /api/employer/plan
 GET /api/employers/{employer_id}/profile
 GET /api/health
+GET /api/me/export
 GET /api/media/{key:path}
 GET /api/notifications
 GET /api/payments/config
@@ -50,6 +54,7 @@ PATCH /api/auth/profile
 PATCH /api/notifications/read-all
 PATCH /api/notifications/{notification_id}/read
 PATCH /api/shifts/{shift_id}/status
+POST /api/admin/payments/{payment_id}/revoke
 POST /api/admin/plans
 POST /api/admin/users
 POST /api/applications
@@ -66,7 +71,7 @@ POST /api/auth/register
 POST /api/auth/register/verify
 POST /api/chat
 POST /api/employer/checkout
-POST /api/payments/sandbox/{payment_id}
+POST /api/payments/mock/{payment_id}/complete
 POST /api/payments/webhook
 POST /api/push-tokens
 POST /api/schedules

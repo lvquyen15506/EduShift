@@ -96,6 +96,25 @@ export async function verifyEmployerViaAdminApi(employerId: string): Promise<voi
   }
 }
 
+export async function createShiftViaApi(employerToken: string, title: string): Promise<string> {
+  const start = new Date(Date.now() + 5 * 24 * 3600 * 1000);
+  const res = await fetch(`${E2E_API_URL}/api/shifts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${employerToken}` },
+    body: JSON.stringify({
+      title,
+      location: 'Cầu Giấy, Hà Nội',
+      start_time: start.toISOString(),
+      end_time: new Date(start.getTime() + 3 * 3600 * 1000).toISOString(),
+      required_workers: 1,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to create shift via API: ${res.status} ${await res.text()}`);
+  }
+  return ((await res.json()) as { id: string }).id;
+}
+
 export async function closeShiftViaApi(employerToken: string, shiftId: string): Promise<void> {
   await fetch(`${E2E_API_URL}/api/shifts/${encodeURIComponent(shiftId)}/status`, {
     method: 'PATCH',

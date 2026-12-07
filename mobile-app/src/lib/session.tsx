@@ -36,6 +36,7 @@ type AuthContextValue = {
   signUp: (fullName: string, username: string, email: string, password: string) => Promise<void>;
   verifySignUp: (email: string, code: string, username: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -218,6 +219,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearLocalSession();
   }, [clearLocalSession]);
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      const currentToken = latestTokenRef.current;
+      if (!currentToken) throw new Error('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.');
+      await removePushToken(currentToken).catch(() => {});
+      await api('/api/me', { method: 'DELETE', token: currentToken, body: { password } });
+      // The server already revoked every session; only local state is left to clear.
+      await clearLocalSession();
+    },
+    [clearLocalSession],
+  );
+
   useEffect(() => {
     if (!session) {
       registeredUserIdRef.current = null;
@@ -229,8 +242,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const value = useMemo(
-    () => ({ session, loading, signIn, signUp, verifySignUp, signOut }),
-    [session, loading, signIn, signUp, verifySignUp, signOut],
+    () => ({ session, loading, signIn, signUp, verifySignUp, signOut, deleteAccount }),
+    [session, loading, signIn, signUp, verifySignUp, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

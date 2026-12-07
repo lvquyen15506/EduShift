@@ -19,6 +19,15 @@ updates:
     groups:
       web-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint and eslint-config-next do not support TS 7 / ESLint 10 yet.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      # Keep @types/node on the Node major used by the Dockerfile and CI (22).
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
   - package-ecosystem: npm
     directory: /mobile-app
     schedule: {interval: weekly, day: monday}
@@ -27,6 +36,13 @@ updates:
       mobile-minor-patch:
         update-types: [minor, patch]
     ignore:
+      # typescript-eslint does not support TS 7 / ESLint 10 (expo lint fails) yet.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint-config-expo
+        update-types: [version-update:semver-major]
       # Expo SDK packages must move together via `npx expo install --fix`.
       - dependency-name: "expo*"
         update-types: [version-update:semver-major]

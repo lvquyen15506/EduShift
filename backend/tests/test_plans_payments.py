@@ -88,7 +88,7 @@ def test_plan_purchase_uses_server_price_and_snapshot(monkeypatch, verified_regi
         second = client.post(
             '/api/payments/webhook', content=raw, headers={'x-edushift-signature': signature}
         )
-        assert second.status_code == 200 and second.json()['status'] == 'SUCCESS'
+        assert second.status_code == 200 and second.json()['status'] == 'SUCCEEDED'
         info = client.get('/api/employer/plan', headers=employer_headers).json()
         assert info['posts_remaining'] == 2 and info['plan']['post_limit'] == 2
         start = datetime.now(UTC) + timedelta(days=4)
@@ -112,7 +112,7 @@ def test_plan_purchase_uses_server_price_and_snapshot(monkeypatch, verified_regi
         assert renewal.status_code == 201, renewal.text
         before_expiry = db.query(EmployerSubscription).filter_by(employer_id=employer_id).one().expires_at
         paid = client.post(
-            '/api/payments/sandbox/' + renewal.json()['id'],
+            '/api/payments/mock/' + renewal.json()['id'] + '/complete',
             headers=employer_headers,
             json={'outcome': 'SUCCESS'},
         )
@@ -124,11 +124,11 @@ def test_plan_purchase_uses_server_price_and_snapshot(monkeypatch, verified_regi
         assert subscription.expires_at > before_expiry + timedelta(days=29)
         assert (
             client.post(
-                '/api/payments/sandbox/' + renewal.json()['id'],
+                '/api/payments/mock/' + renewal.json()['id'] + '/complete',
                 headers=employer_headers,
                 json={'outcome': 'SUCCESS'},
             ).json()['status']
-            == 'SUCCESS'
+            == 'SUCCEEDED'
         )
         assert client.get('/api/employer/plan', headers=employer_headers).json()['posts_remaining'] == 1
         subscription.expires_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)

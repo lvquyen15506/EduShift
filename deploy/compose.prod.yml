@@ -19,7 +19,7 @@ services:
 
   api:
     image: ghcr.io/lvquyen15506/edushift-api:${IMAGE_TAG:-latest}
-    command: sh -c "python -m app.db_bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "python -m app.db_bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers $${API_WORKERS:-2}"
     restart: unless-stopped
     depends_on:
       db: {condition: service_healthy}
@@ -28,7 +28,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://edushift.site}
-      PAYMENTS_MODE: ${PAYMENTS_MODE:-disabled}
+      PAYMENTS_MODE: ${PAYMENTS_MODE:-mock}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+      PAYMENT_ORDERS_PER_HOUR: ${PAYMENT_ORDERS_PER_HOUR:-10}
       SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in .env}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM in .env}
@@ -40,6 +42,12 @@ services:
       GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
       MEDIA_ROOT: /app/media
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      API_WORKERS: ${API_WORKERS:-2}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-15}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
     volumes:
       - media:/app/media
     ports:

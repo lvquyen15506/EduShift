@@ -16,6 +16,7 @@ export default function RegisterPage() {
   const [identifier, setIdentifier] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [consent, setConsent] = useState(false);
   const [code, setCode] = useState('');
   const [stage, setStage] = useState<'details' | 'verify' | 'success'>('details');
   const [error, setError] = useState('');
@@ -29,6 +30,7 @@ export default function RegisterPage() {
     setName('');
     setEmail('');
     setPassword('');
+    setConsent(false);
     setStage('details');
     setCode('');
     setError('');
@@ -224,6 +226,20 @@ export default function RegisterPage() {
                     required
                   />
                 </div>
+                <label className={styles.consent} htmlFor="register-consent">
+                  <input
+                    id="register-consent"
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(event) => setConsent(event.target.checked)}
+                    required
+                  />
+                  <span>
+                    Tôi đã đọc và đồng ý với <Link href="/terms">Điều khoản sử dụng</Link> và{' '}
+                    <Link href="/privacy">Chính sách quyền riêng tư</Link>, bao gồm việc EduShift xử lý dữ
+                    liệu cá nhân của tôi theo Nghị định 13/2023/NĐ-CP.
+                  </span>
+                </label>
               </>
             ) : (
               <OtpCodeInput id="register-code" value={code} onChange={setCode} disabled={loading} />

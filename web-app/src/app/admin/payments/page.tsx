@@ -1,0 +1,264 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  Descriptions,
+  Drawer,
+  Empty,
+  Input,
+  Modal,
+  Select,
+  Table,
+  Tag,
+  message,
+} from 'antd';
+import AppShell from '@/components/AppShell';
+import { api } from '@/lib/api';
+
+type Payment = {
+  id: string;
+  order_code: string | null;
+  is_mock: boolean;
+  employer_name: string | null;
+  employer_email: string | null;
+  plan_name: string;
+  amount: number;
+  post_limit: number | null;
+  duration_days: number;
+  status: string;
+  method: string | null;
+  created_at: string;
+  expires_at: string | null;
+  confirmed_at: string | null;
+  revoked_at: string | null;
+  revoked_by_username: string | null;
+  revoke_reason: string | null;
+  provider_event_id: string | null;
+};
+const STATUS: Record<string, { label: string; color: string }> = {
+  PENDING: { label: 'Đang chờ', color: 'blue' },
+  SUCCEEDED: { label: 'Thành công', color: 'green' },
+  FAILED: { label: 'Thất bại', color: 'red' },
+  CANCELLED: { label: 'Đã huỷ', color: 'default' },
+  EXPIRED: { label: 'Hết hạn', color: 'orange' },
+};
+const METHODS: Record<string, string> = { QR: 'Mã QR', CARD: 'Thẻ', WALLET: 'Ví điện tử' };
+const money = (value: number) =>
+  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+const when = (value: string | null) =>
+  value ? new Date(/[zZ]$/.test(value) ? value : value + 'Z').toLocaleString('vi-VN') : '—';
+
+function StatusTag({ row }: { row: Payment }) {
+  const meta = STATUS[row.status] ?? { label: row.status, color: 'default' };
+  return (
+    <>
+      <Tag color={meta.color}>{meta.label}</Tag>
+      {row.revoked_at && <Tag color="volcano">Đã thu hồi</Tag>}
+      {row.is_mock && <Tag color="purple">MOCK</Tag>}
+    </>
+  );
+}
+
+export default function AdminPayments() {
+  const [rows, setRows] = useState<Payment[] | null>(null);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState<string | undefined>();
+  const [employer, setEmployer] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [selected, setSelected] = useState<Payment | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, holder] = message.useMessage();
+  const [modal, modalHolder] = Modal.useModal();
+
+  const load = useCallback(async () => {
+    const query = new URLSearchParams();
+    if (status) query.set('status', status);
+    if (employer.trim()) query.set('employer', employer.trim());
+    if (dateFrom) query.set('date_from', dateFrom);
+    if (dateTo) query.set('date_to', dateTo);
+    try {
+      setRows(await api<Payment[]>('/api/admin/payments?' + query.toString()));
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể tải giao dịch');
+    }
+  }, [status, employer, dateFrom, dateTo]);
+  useEffect(() => {
+    // Fetch on mount and whenever a filter changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  function confirmRevoke(row: Payment) {
+    setReason('');
+    modal.confirm({
+      title: 'Thu hồi gói đã cấp?',
+      content: (
+        <div>
+          <p>
+            Gói {row.plan_name} của {row.employer_name} sẽ bị thu hồi. Hành động được ghi lại kèm tên quản trị
+            viên và thời điểm, và không thể hoàn tác.
+          </p>
+          <Input.TextArea
+            aria-label="Lý do thu hồi"
+            placeholder="Lý do (không bắt buộc)"
+            maxLength={500}
+            rows={3}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+      ),
+      okText: 'Thu hồi gói',
+      okButtonProps: { danger: true },
+      cancelText: 'Không',
+      onOk: async () => {
+        setBusy(true);
+        try {
+          const updated = await api<Payment>('/api/admin/payments/' + row.id + '/revoke', {
+            method: 'POST',
+            body: JSON.stringify({ reason }),
+          });
+          setSelected(updated);
+          await load();
+          msg.success('Đã thu hồi gói');
+        } catch (e) {
+          msg.error(e instanceof Error ? e.message : 'Không thể thu hồi');
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
+  }
+
+  return (
+    <AppShell>
+      {holder}
+      {modalHolder}
+      <div className="role-page admin-page">
+        <div className="role-heading">
+          <div>
+            <span className="eyebrow">QUẢN TRỊ / GIAO DỊCH</span>
+            <h1>Giao dịch</h1>
+            <p>Theo dõi đơn mua gói. Giao dịch MOCK là thanh toán thử nghiệm, không có tiền thật.</p>
+          </div>
+        </div>
+        {error && <Alert type="error" title={error} />}
+        <Card className="admin-table-card">
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+            <Select
+              allowClear
+              placeholder="Trạng thái"
+              aria-label="Lọc theo trạng thái"
+              style={{ width: 160 }}
+              value={status}
+              onChange={setStatus}
+              options={Object.entries(STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
+            />
+            <Input
+              allowClear
+              placeholder="Doanh nghiệp (tên, username, email)"
+              aria-label="Lọc theo doanh nghiệp"
+              style={{ width: 280 }}
+              value={employer}
+              onChange={(e) => setEmployer(e.target.value)}
+            />
+            <Input
+              type="date"
+              aria-label="Từ ngày"
+              style={{ width: 160 }}
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+            <Input
+              type="date"
+              aria-label="Đến ngày"
+              style={{ width: 160 }}
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+            />
+          </div>
+          <Table
+            rowKey="id"
+            loading={!rows && !error}
+            dataSource={rows ?? []}
+            scroll={{ x: 900 }}
+            locale={{ emptyText: <Empty description="Chưa có giao dịch" /> }}
+            columns={[
+              { title: 'Mã đơn', dataIndex: 'order_code', render: (v: string | null) => v ?? '—' },
+              { title: 'Doanh nghiệp', dataIndex: 'employer_name' },
+              { title: 'Gói', dataIndex: 'plan_name' },
+              { title: 'Số tiền', dataIndex: 'amount', render: money },
+              { title: 'Trạng thái', render: (_: unknown, row: Payment) => <StatusTag row={row} /> },
+              { title: 'Tạo lúc', dataIndex: 'created_at', render: when },
+              {
+                title: 'Thao tác',
+                render: (_: unknown, row: Payment) => (
+                  <Button onClick={() => setSelected(row)}>Chi tiết</Button>
+                ),
+              },
+            ]}
+          />
+        </Card>
+        <Drawer
+          title="Chi tiết giao dịch"
+          open={Boolean(selected)}
+          onClose={() => setSelected(null)}
+          size={520}
+        >
+          {selected && (
+            <>
+              {selected.is_mock && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="Giao dịch MOCK – thanh toán thử nghiệm, không trừ tiền"
+                  style={{ marginBottom: 16 }}
+                />
+              )}
+              <Descriptions column={1} size="small" bordered>
+                <Descriptions.Item label="Mã đơn">{selected.order_code ?? '—'}</Descriptions.Item>
+                <Descriptions.Item label="Trạng thái">
+                  <StatusTag row={selected} />
+                </Descriptions.Item>
+                <Descriptions.Item label="Doanh nghiệp">
+                  {selected.employer_name} ({selected.employer_email ?? '—'})
+                </Descriptions.Item>
+                <Descriptions.Item label="Gói">
+                  {selected.plan_name} · {selected.post_limit} lượt / {selected.duration_days} ngày
+                </Descriptions.Item>
+                <Descriptions.Item label="Số tiền">{money(selected.amount)}</Descriptions.Item>
+                <Descriptions.Item label="Phương thức">
+                  {selected.method ? (METHODS[selected.method] ?? selected.method) : '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="Tạo lúc">{when(selected.created_at)}</Descriptions.Item>
+                <Descriptions.Item label="Hết hạn đơn">{when(selected.expires_at)}</Descriptions.Item>
+                <Descriptions.Item label="Xác nhận lúc">{when(selected.confirmed_at)}</Descriptions.Item>
+                <Descriptions.Item label="Mã sự kiện">{selected.provider_event_id ?? '—'}</Descriptions.Item>
+                {selected.revoked_at && (
+                  <Descriptions.Item label="Thu hồi">
+                    {when(selected.revoked_at)} bởi {selected.revoked_by_username ?? '—'}
+                    {selected.revoke_reason ? ` · ${selected.revoke_reason}` : ''}
+                  </Descriptions.Item>
+                )}
+              </Descriptions>
+              {selected.status === 'SUCCEEDED' && !selected.revoked_at && (
+                <Button
+                  danger
+                  loading={busy}
+                  style={{ marginTop: 16 }}
+                  onClick={() => confirmRevoke(selected)}
+                >
+                  Thu hồi gói
+                </Button>
+              )}
+            </>
+          )}
+        </Drawer>
+      </div>
+    </AppShell>
+  );
+}

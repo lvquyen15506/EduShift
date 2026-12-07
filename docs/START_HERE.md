@@ -43,7 +43,7 @@ khoản đã có. Dữ liệu doanh nghiệp, sinh viên và ca thật vì thế
 ```bash
 git clone <repo-url> edushift
 cd edushift
-cp .env.local.example .env    # mẫu local sẵn Mailpit (OTP) và PAYMENTS_MODE=sandbox
+cp .env.local.example .env    # mẫu local sẵn Mailpit (OTP) và PAYMENTS_MODE=mock
 # hoặc: cp .env.example .env  # mẫu mặc định tắt thanh toán (PAYMENTS_MODE=disabled)
 docker compose up -d --build
 ```
@@ -74,14 +74,14 @@ File `.env` không được commit. Không đặt Gemini key vào `NEXT_PUBLIC_*
 
 ### Local
 
-Để chạy local nhanh với hộp thư thử nghiệm Mailpit và thanh toán sandbox, chép `.env.local.example` thành `.env` ở thư mục gốc (`cp .env.local.example .env`). File này cấu hình sẵn các giá trị chỉ dùng cho máy phát triển: SMTP trỏ tới `mailpit:1025` (`SMTP_STARTTLS=false`, `SMTP_SSL=false`, tài khoản/mật khẩu rỗng, `SMTP_FROM=no-reply@edushift.local`) và `PAYMENTS_MODE=sandbox`.
+Để chạy local nhanh với hộp thư thử nghiệm Mailpit và thanh toán giả lập, chép `.env.local.example` thành `.env` ở thư mục gốc (`cp .env.local.example .env`). File này cấu hình sẵn các giá trị chỉ dùng cho máy phát triển: SMTP trỏ tới `mailpit:1025` (`SMTP_STARTTLS=false`, `SMTP_SSL=false`, tài khoản/mật khẩu rỗng, `SMTP_FROM=no-reply@edushift.local`) và `PAYMENTS_MODE=mock`.
 
 `.env.example` ở thư mục gốc cũng liệt kê đầy đủ các biến cho môi trường phát triển (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE`, `SMTP_*`), nhưng đặt `PAYMENTS_MODE=disabled`. Trong `docker-compose.yml`, database, `JWT_SECRET` và Mailpit có sẵn mặc định và `PAYMENTS_MODE` mặc định là `disabled`. Có thể chỉnh hoặc thêm vào `.env`:
 
 ```env
 GEMINI_API_KEYS=key_from_google_ai_studio
 GEMINI_MODEL=gemini-3.8-flash
-PAYMENTS_MODE=sandbox
+PAYMENTS_MODE=mock
 PAYMENT_WEBHOOK_SECRET=local-secret
 ```
 
@@ -102,11 +102,15 @@ CORS_ORIGINS=https://edushift.site,https://www.edushift.site
 GEMINI_API_KEY=<secret>
 GEMINI_API_KEYS=
 GEMINI_MODEL=gemini-3.8-flash
-PAYMENTS_MODE=disabled
+PAYMENTS_MODE=mock
+PAYMENT_WEBHOOK_SECRET=<openssl rand -hex 32>
+# Tùy chọn: API_WORKERS=2, PAYMENT_ORDERS_PER_HOUR=10, SENTRY_DSN=, BACKUP_RCLONE_REMOTE=
 ```
 
-SMTP thật (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `SMTP_SSL`) là bắt buộc cho OTP. Giữ `PAYMENTS_MODE=disabled` đến khi có provider,
-merchant, webhook HTTPS và kiểm thử đối soát (thanh toán hiện chỉ có chế độ sandbox).
+SMTP thật (`SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `SMTP_SSL`) là bắt buộc cho OTP. `PAYMENTS_MODE=mock` là cổng thanh toán **giả lập**, không trừ tiền thật (`sandbox` là bí danh; đặt
+`disabled` để tắt hẳn). `PAYMENT_WEBHOOK_SECRET` phải từ 32 ký tự, nếu ngắn hơn API từ chối khởi động.
+Chỉ nghĩ đến cổng thật khi có provider, merchant, webhook HTTPS và kiểm thử đối soát; hiện chưa có. Danh sách
+biến đầy đủ và việc cần làm trên VPS (cron backup, `migrate_avatars`, Sentry) nằm trong `deploy/README.md`.
 
 ## 5. VPS mới
 
@@ -153,7 +157,7 @@ API và `push-worker` chạy `python -m app.db_bootstrap` trước khi khởi đ
 PostgreSQL advisory lock để tránh chạy trùng). Với database cũ chưa có
 `alembic_version`, bootstrap chạy tập câu lệnh legacy đóng băng một lần cuối,
 đánh dấu `0001_baseline` (`alembic stamp 0001_baseline`) rồi `alembic upgrade head`;
-với database mới hoặc đã được Alembic quản lý, bootstrap chạy `alembic upgrade head`.
+với database mới hoặc đã được Alembic quản lý, bootstrap chạy `alembic upgrade head`. Revision hiện tại: `0001_baseline` → `0002_avatar_key` → `0003_payment_gateway_mock` (thêm cột cổng thanh toán, đổi trạng thái `SUCCESS` thành `SUCCEEDED`). Sau bản phát hành có `0002`, chạy một lần `python -m app.scripts.migrate_avatars` (xem `deploy/README.md`).
 Luôn backup trước khi cập nhật và xem log sau khi API healthy. Dữ liệu cũ
 không bị seed hoặc ghi đè. Nếu triển khai qua GitHub Actions, merge vào `main`
 sẽ publish image và script `deploy/deploy.sh` health check rồi rollback image
@@ -168,10 +172,10 @@ curl -fsS https://api.edushift.site/api/health
 curl -I https://edushift.site/
 ```
 
-Smoke test tối thiểu: trang landing, đăng ký OTP, đăng nhập, admin xác minh
+Smoke test tối thiểu: trang landing, `/terms`, `/privacy`, đăng ký OTP, đăng nhập, admin xác minh
 doanh nghiệp, đăng ca, sinh viên tìm ca/ứng tuyển, thông báo, chat, mobile gọi
-được API HTTPS. Kiểm tra dung lượng disk, log rotation và backup khôi phục định
-kỳ.
+được API HTTPS. Kiểm tra dung lượng disk, log rotation; backup chạy bằng cron `deploy/backup.sh` và
+nên thử khôi phục định kỳ bằng `deploy/restore.sh`. Log API là JSON kèm `X-Request-ID`.
 
 ## 8. Mobile
 
@@ -180,6 +184,8 @@ Trong `mobile-app/.env` đặt:
 ```env
 EXPO_PUBLIC_API_URL=https://api.edushift.site
 ```
+
+Mobile dùng Expo SDK 58 (`npx expo install --fix` khi nâng SDK). Workflow mobile bỏ qua bước build EAS khi không có `EXPO_TOKEN`.
 
 Điện thoại thật không dùng `localhost`; Android emulator local dùng
 `http://10.0.2.2:8000`, iOS simulator dùng `http://localhost:8000`. Sau khi
@@ -222,14 +228,18 @@ production, khôi phục từ bản backup `pg_dump`.
 - Web/mobile: `package-lock.json` là nguồn ghim phiên bản; dùng `npm ci` khi cài.
 - Dependabot (`.github/dependabot.yml`) mở PR cập nhật hằng tuần cho pip, npm và GitHub Actions.
   Gói Expo SDK nâng bằng `npx expo install --fix`, không merge PR major của Expo riêng lẻ.
+  Dependabot bỏ qua major TypeScript 7, ESLint 10, `eslint-config-expo` và `@types/node` vì công cụ chưa tương thích; GitHub Actions dùng bản major chạy Node 24. `npm audit` của web và mobile hiện 0 lỗ hổng.
 
 ## 11. Các lệnh kiểm thử trước khi phát hành
 
 ```bash
-cd backend && python -m pytest -q
+cd backend && python -m pytest -q          # 89 test (CI chạy thêm ruff và alembic check)
 cd ../web-app && npm run lint && npm run build
+cd ../web-app && npm run test:e2e         # Playwright, 17 test, cần stack đầy đủ (CI có job web-e2e)
 cd ../mobile-app && npm run lint && npm run typecheck
 ```
+
+Bộ load test Locust nằm trong `loadtest/` (xem `loadtest/README.md`); không chạy vào production khi chưa được chủ dự án đồng ý.
 
 Nếu test dùng database riêng, không trỏ test vào PostgreSQL production. Đọc
 `deploy/README.md`, `docs/API.md` và `plan10-10.md` khi cần chi tiết vận hành,
