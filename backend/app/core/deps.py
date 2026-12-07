@@ -10,6 +10,23 @@ from ..database import get_db
 from .security import decode_access_token
 
 
+def release_connection(db: Session) -> None:
+    """End the read-only auth transaction so its pooled connection is returned.
+
+    FastAPI runs a sync dependency and the sync endpoint in separate worker-thread
+    acquisitions. Holding a connection in between let requests that had finished auth
+    wait for a thread while every thread waited for a connection: under load the API
+    deadlocked. Loaded objects stay usable (no expiry); later queries start a new
+    transaction.
+    """
+    expire = db.expire_on_commit
+    db.expire_on_commit = False
+    try:
+        db.commit()
+    finally:
+        db.expire_on_commit = expire
+
+
 def current_user(authorization: str | None, db: Session) -> models.User | None:
     if not authorization:
         return None
@@ -32,6 +49,7 @@ def current_user(authorization: str | None, db: Session) -> models.User | None:
             return None
         if int(user.token_version) != token_tv:
             return None
+        release_connection(db)
         return user
     except (ValueError, TypeError, jwt.PyJWTError):
         return None
