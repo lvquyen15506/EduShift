@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Card, Skeleton } from 'antd';
+import { formatVnDate } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
 
 type PlanInfo = {
@@ -38,13 +39,14 @@ export default function EmployerPlan() {
             <p style={{ margin: '8px 0' }}>
               Đã dùng {info.posts_used} lượt · Còn {info.posts_remaining ?? 'không giới hạn'} lượt
             </p>
-            {info.expires_at && (
-              <small>Hết hạn {new Date(info.expires_at + 'Z').toLocaleDateString('vi-VN')}</small>
-            )}
+            {info.expires_at && <small>Hết hạn {formatVnDate(info.expires_at)}</small>}
           </div>
-          <Link href="/pricing">
-            {info.posts_remaining === 0 ? 'Đã hết lượt — xem gói →' : 'Xem bảng giá →'}
-          </Link>
+          <div className="plan-card-links">
+            <Link href="/payments">Lịch sử mua gói</Link>
+            <Link href="/pricing">
+              {info.posts_remaining === 0 ? 'Đã hết lượt — xem gói →' : 'Xem bảng giá →'}
+            </Link>
+          </div>
         </div>
       )}
     </Card>

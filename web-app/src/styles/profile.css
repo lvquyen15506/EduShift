@@ -366,3 +366,16 @@
   color: #a78f97;
   font-size: 10px;
 }
+
+.profile-password-form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+.profile-password-form label {
+  display: grid;
+  gap: 6px;
+}
+.profile-password-form .ant-btn {
+  justify-self: start;
+}

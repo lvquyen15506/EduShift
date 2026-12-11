@@ -79,9 +79,12 @@ export default function Pricing() {
           <h1>Bảng giá đăng ca</h1>
           <p>Chọn gói phù hợp để tiếp tục đăng ca và tìm ứng viên.</p>
         </div>
-        <Link className="pricing-back" href={shellRole ? '/dashboard' : '/'}>
-          ← Quay lại
-        </Link>
+        <div className="plan-card-links">
+          {shellRole === 'EMPLOYER' && <Link href="/payments">Lịch sử mua gói</Link>}
+          <Link className="pricing-back" href={shellRole ? '/dashboard' : '/'}>
+            ← Quay lại
+          </Link>
+        </div>
       </div>
       {error && <Alert type="error" title={error} style={{ marginBottom: 20 }} />}
       {!plans && !error && <Skeleton active />}
