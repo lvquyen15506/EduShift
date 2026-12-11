@@ -105,7 +105,7 @@ test.describe('Flow: Shift lifecycle & validation', () => {
       });
       await expect(empAcceptPage.getByRole('heading', { name: 'Ứng viên phù hợp', level: 1 })).toBeVisible();
 
-      const appRow = empAcceptPage.locator('.application-row', { hasText: studentPrefix });
+      const appRow = empAcceptPage.locator('.application-row', { hasText: studentPrefix }).first();
       await expect(appRow).toBeVisible();
       await expect(appRow).toContainText('Chờ duyệt');
       await appRow.getByRole('button', { name: 'Chấp nhận' }).click();
