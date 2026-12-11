@@ -1,20 +1,25 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { router, Stack } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { shiftIdFromPush } from '../lib/notification-route';
 import { AuthProvider } from '../lib/session';
 import { colors } from '../theme';
 
 export default function RootLayout() {
+  // Also fires for a notification tapped while the app was closed. The detail screen shows every
+  // application status, so rejected and cancelled applications open correctly too.
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledRef = useRef<string | null>(null);
   useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const shiftId = response.notification.request.content.data?.shift_id;
-      if (typeof shiftId === 'string' && shiftId)
-        router.push({ pathname: '/jobs/[id]', params: { id: shiftId } });
-    });
-    return () => subscription.remove();
-  }, []);
+    if (!lastResponse) return;
+    const key = lastResponse.notification.request.identifier + ':' + lastResponse.notification.date;
+    if (handledRef.current === key) return;
+    handledRef.current = key;
+    const shiftId = shiftIdFromPush(lastResponse.notification.request.content.data);
+    if (shiftId) router.push({ pathname: '/jobs/[id]', params: { id: shiftId } });
+  }, [lastResponse]);
   return (
     <SafeAreaProvider>
       <AuthProvider>
@@ -29,6 +34,15 @@ export default function RootLayout() {
             options={{
               headerShown: true,
               title: 'Chi tiết ca làm',
+              headerTintColor: colors.magenta,
+              headerShadowVisible: false,
+            }}
+          />
+          <Stack.Screen
+            name="applications"
+            options={{
+              headerShown: true,
+              title: 'Ca của tôi',
               headerTintColor: colors.magenta,
               headerShadowVisible: false,
             }}

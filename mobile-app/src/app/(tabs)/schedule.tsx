@@ -16,6 +16,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { ActionButton, LoadingView, Notice } from '../../components/Ui';
 import { api, errorMessage } from '../../lib/api';
+import { formatDateTime, VN_TIME_ZONE } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { parseScheduleCsv, type ImportedSchedule } from '../../lib/schedule-file';
 import type { ScheduleItem } from '../../lib/types';
@@ -335,8 +336,12 @@ export default function Schedule() {
               </Text>
             </View>
             <Text style={styles.time}>
-              {new Date(item.start_time).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' })}{' '}
-              – {new Date(item.end_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+              {formatDateTime(item.start_time)} –{' '}
+              {new Date(item.end_time).toLocaleTimeString('vi-VN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: VN_TIME_ZONE,
+              })}
             </Text>
             <View style={styles.row}>
               <Text style={styles.source}>

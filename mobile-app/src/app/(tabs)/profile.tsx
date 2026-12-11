@@ -3,7 +3,8 @@ import { router, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ActionButton, LoadingView, Notice } from '../../components/Ui';
+import { ChangePasswordCard } from '../../components/ChangePasswordCard';
+import { ActionButton, KeyboardView, LoadingView, Notice } from '../../components/Ui';
 import { exportMyData } from '../../lib/account-data';
 import { API_URL, api, errorMessage } from '../../lib/api';
 import { contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '../../lib/legal';
@@ -219,139 +220,143 @@ export default function Profile() {
       />
     );
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={styles.eyebrow}>TÀI KHOẢN SINH VIÊN</Text>
-      <Text style={styles.heading}>Hồ sơ của tôi</Text>
-      <View style={styles.avatarBox}>
-        {account.avatar_url ? (
-          <Image source={{ uri: API_URL + account.avatar_url }} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatarFallback}>
-            <Text style={styles.initial}>{account.profile.full_name.trim().slice(0, 1).toUpperCase()}</Text>
-          </View>
-        )}
-        <Text style={styles.username}>{account.username || account.email}</Text>
-        <Text style={styles.rating}>
-          ★{' '}
-          {account.profile.average_rating == null
-            ? 'Chưa có đánh giá'
-            : Number(account.profile.average_rating).toFixed(1) + '/5 từ doanh nghiệp'}
-        </Text>
+    <KeyboardView>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        <Text style={styles.eyebrow}>TÀI KHOẢN SINH VIÊN</Text>
+        <Text style={styles.heading}>Hồ sơ của tôi</Text>
+        <View style={styles.avatarBox}>
+          {account.avatar_url ? (
+            <Image source={{ uri: API_URL + account.avatar_url }} style={styles.avatar} />
+          ) : (
+            <View style={styles.avatarFallback}>
+              <Text style={styles.initial}>{account.profile.full_name.trim().slice(0, 1).toUpperCase()}</Text>
+            </View>
+          )}
+          <Text style={styles.username}>{account.username || account.email}</Text>
+          <Text style={styles.rating}>
+            ★{' '}
+            {account.profile.average_rating == null
+              ? 'Chưa có đánh giá'
+              : Number(account.profile.average_rating).toFixed(1) + '/5 từ doanh nghiệp'}
+          </Text>
+          <ActionButton
+            title="Đổi ảnh đại diện"
+            secondary
+            onPress={() => {
+              void chooseAvatar();
+            }}
+            busy={busy}
+          />
+        </View>
+        <View style={styles.card}>
+          {labels.map(([key, label]) => (
+            <View key={key}>
+              <Text style={styles.label}>{label}</Text>
+              <TextInput
+                style={styles.input}
+                value={fields[key]}
+                onChangeText={(value) => setFields((current) => ({ ...current, [key]: value }))}
+                autoCapitalize={key === 'email' ? 'none' : 'sentences'}
+                keyboardType={key === 'email' ? 'email-address' : key === 'phone' ? 'phone-pad' : 'default'}
+              />
+            </View>
+          ))}
+          <Text style={styles.label}>Vị trí gần đúng (tùy chọn)</Text>
+          <Text style={styles.username}>
+            Chỉ dùng để ước tính điểm khoảng cách. Doanh nghiệp không thấy tọa độ của bạn. Có thể xóa bằng
+            cách để trống cả hai ô.
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={latitude}
+            onChangeText={setLatitude}
+            keyboardType="numbers-and-punctuation"
+            placeholder="Vĩ độ, ví dụ 21.0285"
+          />
+          <TextInput
+            style={styles.input}
+            value={longitude}
+            onChangeText={setLongitude}
+            keyboardType="numbers-and-punctuation"
+            placeholder="Kinh độ, ví dụ 105.8542"
+          />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {success ? <Text style={styles.success}>{success}</Text> : null}
+          <ActionButton
+            title="Lưu hồ sơ"
+            onPress={() => {
+              void save();
+            }}
+            busy={busy}
+          />
+        </View>
+        <View style={styles.card}>
+          <Text style={styles.label}>Quyền riêng tư và hỗ trợ</Text>
+          <Text style={styles.link} onPress={() => openPage(TERMS_URL)}>
+            Điều khoản sử dụng
+          </Text>
+          <Text style={styles.link} onPress={() => openPage(PRIVACY_URL)}>
+            Chính sách quyền riêng tư
+          </Text>
+          <Text style={styles.link} onPress={contactSupport}>
+            Liên hệ hỗ trợ
+          </Text>
+          <ActionButton
+            title="Tải dữ liệu của tôi"
+            secondary
+            onPress={() => {
+              void downloadData();
+            }}
+            busy={busy}
+          />
+        </View>
+        <ChangePasswordCard />
         <ActionButton
-          title="Đổi ảnh đại diện"
+          title="Đăng xuất"
           secondary
           onPress={() => {
-            void chooseAvatar();
+            void signOut();
           }}
-          busy={busy}
         />
-      </View>
-      <View style={styles.card}>
-        {labels.map(([key, label]) => (
-          <View key={key}>
-            <Text style={styles.label}>{label}</Text>
-            <TextInput
-              style={styles.input}
-              value={fields[key]}
-              onChangeText={(value) => setFields((current) => ({ ...current, [key]: value }))}
-              autoCapitalize={key === 'email' ? 'none' : 'sentences'}
-              keyboardType={key === 'email' ? 'email-address' : key === 'phone' ? 'phone-pad' : 'default'}
-            />
-          </View>
-        ))}
-        <Text style={styles.label}>Vị trí gần đúng (tùy chọn)</Text>
-        <Text style={styles.username}>
-          Chỉ dùng để ước tính điểm khoảng cách. Doanh nghiệp không thấy tọa độ của bạn. Có thể xóa bằng cách
-          để trống cả hai ô.
-        </Text>
-        <TextInput
-          style={styles.input}
-          value={latitude}
-          onChangeText={setLatitude}
-          keyboardType="numbers-and-punctuation"
-          placeholder="Vĩ độ, ví dụ 21.0285"
-        />
-        <TextInput
-          style={styles.input}
-          value={longitude}
-          onChangeText={setLongitude}
-          keyboardType="numbers-and-punctuation"
-          placeholder="Kinh độ, ví dụ 105.8542"
-        />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {success ? <Text style={styles.success}>{success}</Text> : null}
-        <ActionButton
-          title="Lưu hồ sơ"
-          onPress={() => {
-            void save();
-          }}
-          busy={busy}
-        />
-      </View>
-      <View style={styles.card}>
-        <Text style={styles.label}>Quyền riêng tư và hỗ trợ</Text>
-        <Text style={styles.link} onPress={() => openPage(TERMS_URL)}>
-          Điều khoản sử dụng
-        </Text>
-        <Text style={styles.link} onPress={() => openPage(PRIVACY_URL)}>
-          Chính sách quyền riêng tư
-        </Text>
-        <Text style={styles.link} onPress={contactSupport}>
-          Liên hệ hỗ trợ
-        </Text>
-        <ActionButton
-          title="Tải dữ liệu của tôi"
-          secondary
-          onPress={() => {
-            void downloadData();
-          }}
-          busy={busy}
-        />
-      </View>
-      <ActionButton
-        title="Đăng xuất"
-        secondary
-        onPress={() => {
-          void signOut();
-        }}
-      />
-      <View style={[styles.card, styles.danger]}>
-        <Text style={styles.dangerTitle}>Xoá tài khoản</Text>
-        <Text style={styles.username}>
-          Thông tin cá nhân, ảnh đại diện, lịch, thông báo và tin nhắn sẽ bị xoá hoặc ẩn danh. Đơn ứng tuyển
-          và đánh giá được giữ ở dạng ẩn danh để đối soát. Mọi phiên đăng nhập sẽ bị thu hồi và không thể khôi
-          phục. Bạn nên tải dữ liệu của mình trước.
-        </Text>
-        {deleting ? (
-          <>
-            <TextInput
-              style={styles.input}
-              value={deletePassword}
-              onChangeText={setDeletePassword}
-              secureTextEntry
-              autoCapitalize="none"
-              placeholder="Nhập mật khẩu để xác nhận"
-            />
-            <ActionButton title="Xoá tài khoản vĩnh viễn" onPress={confirmDelete} busy={busy} />
-            <Text
-              style={styles.link}
-              onPress={() => {
-                setDeleting(false);
-                setDeletePassword('');
-              }}
-            >
-              Huỷ
-            </Text>
-          </>
-        ) : (
-          <ActionButton title="Xoá tài khoản" secondary onPress={() => setDeleting(true)} />
-        )}
-      </View>
-    </ScrollView>
+        <View style={[styles.card, styles.danger]}>
+          <Text style={styles.dangerTitle}>Xoá tài khoản</Text>
+          <Text style={styles.username}>
+            Thông tin cá nhân, ảnh đại diện, lịch, thông báo và tin nhắn sẽ bị xoá hoặc ẩn danh. Đơn ứng tuyển
+            và đánh giá được giữ ở dạng ẩn danh để đối soát. Mọi phiên đăng nhập sẽ bị thu hồi và không thể
+            khôi phục. Bạn nên tải dữ liệu của mình trước.
+          </Text>
+          {deleting ? (
+            <>
+              <TextInput
+                style={styles.input}
+                value={deletePassword}
+                onChangeText={setDeletePassword}
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder="Nhập mật khẩu để xác nhận"
+              />
+              <ActionButton title="Xoá tài khoản vĩnh viễn" onPress={confirmDelete} busy={busy} />
+              <Text
+                style={styles.link}
+                onPress={() => {
+                  setDeleting(false);
+                  setDeletePassword('');
+                }}
+              >
+                Huỷ
+              </Text>
+            </>
+          ) : (
+            <ActionButton title="Xoá tài khoản" secondary onPress={() => setDeleting(true)} />
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardView>
   );
 }
 

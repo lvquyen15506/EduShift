@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { LoadingView, Notice } from '../../components/Ui';
 import { api, errorMessage } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import type { NotificationItem } from '../../lib/types';
 import { colors } from '../../theme';
@@ -127,9 +128,7 @@ export default function Notifications() {
         >
           <Text style={styles.title}>{item.title}</Text>
           <Text style={styles.body}>{item.body}</Text>
-          <Text style={styles.time}>
-            {new Date(item.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
-          </Text>
+          <Text style={styles.time}>{formatDateTime(item.created_at, 'short')}</Text>
           {item.shift_id ? <Text style={styles.link}>Xem ca làm →</Text> : null}
         </Pressable>
       )}

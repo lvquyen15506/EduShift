@@ -44,7 +44,14 @@ async function sendRequest(path: string, options: ApiOptions, bearerToken?: stri
   });
 }
 
+export type ApiResult<T> = { data: T; headers: Headers };
+
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  return (await apiWithHeaders<T>(path, options)).data;
+}
+
+/** Like `api`, but also exposes the response headers (for example X-Total-Count). */
+export async function apiWithHeaders<T>(path: string, options: ApiOptions = {}): Promise<ApiResult<T>> {
   const canRefresh = Boolean(options.token && !options.skipAuthRefresh && authBridge);
   let activeToken = canRefresh ? authBridge?.getAccessToken() || options.token : options.token;
   let response = await sendRequest(path, options, activeToken);
@@ -60,7 +67,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     }
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return { data: undefined as T, headers: response.headers };
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new ApiError(
@@ -68,7 +75,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       response.status,
     );
   }
-  return data as T;
+  return { data: data as T, headers: response.headers };
 }
 
 export function errorMessage(error: unknown): string {

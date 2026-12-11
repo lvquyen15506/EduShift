@@ -1,3 +1,5 @@
+import type { ApplicationStatus } from './applications';
+
 export type ScheduleItem = {
   id: string;
   title: string;
@@ -26,6 +28,8 @@ export type Shift = {
   status: string;
   applicants: number;
   match_score?: number;
+  application_id?: string | null;
+  application_status?: ApplicationStatus | null;
 };
 
 export type EmployerProfile = {
@@ -55,7 +59,9 @@ export type ShiftDetail = Shift & {
   applied: boolean;
   invitation_id?: string | null;
   application_id?: string | null;
-  application_status?: 'ACCEPTED' | 'COMPLETED';
+  application_status?: ApplicationStatus | null;
+  cancellation_reason?: string | null;
+  cancellation_requested_by?: 'STUDENT' | 'EMPLOYER' | null;
   checked_in_at?: string | null;
   checked_out_at?: string | null;
   completed_at?: string | null;
