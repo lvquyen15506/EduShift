@@ -68,6 +68,7 @@ def dashboard(user: models.User = Depends(require_role('EMPLOYER')), db: Session
         .filter(
             models.JobShift.employer_id == user.id,
             models.Application.applied_at >= datetime.combine(days[0], datetime.min.time()),
+            models.Application.status != 'WITHDRAWN',
         )
         .all()
     )

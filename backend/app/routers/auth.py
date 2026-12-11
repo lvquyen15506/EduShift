@@ -22,6 +22,7 @@ from ..core.security import (
     unauthorized_refresh_response,
 )
 from ..schemas.auth import (
+    ChangePasswordRequest,
     LoginRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
@@ -212,6 +213,46 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
         },
         raw_refresh,
         is_mobile,
+    )
+
+
+@router.post('/api/auth/change-password')
+def change_password(
+    req: ChangePasswordRequest,
+    request: Request,
+    user: models.User = Depends(user_or_401),
+    db: Session = Depends(get_db),
+):
+    client_ip = get_client_ip(request)
+    key = str(user.id)
+    check_auth_rate_limit(db, key, client_ip, action='change_password')
+    db.refresh(user, with_for_update=True)  # serialise concurrent changes of one account
+    if not pwd_context.verify(req.current_password, user.password_hash):
+        record_auth_attempt(db, key, client_ip, success=False, action='change_password')
+        raise HTTPException(403, 'Mật khẩu hiện tại không đúng')
+    if pwd_context.verify(req.new_password, user.password_hash):
+        raise HTTPException(422, 'Mật khẩu mới phải khác mật khẩu hiện tại')
+    user.password_hash = pwd_context.hash(req.new_password)
+    revoke_user_sessions(db, user)
+    access_token, raw_refresh, expires_in = issue_tokens(
+        db, user, user_agent=request.headers.get('user-agent'), commit=False
+    )
+    db.commit()
+    record_auth_attempt(db, key, client_ip, success=True, action='change_password')
+    return auth_session_response(
+        status.HTTP_200_OK,
+        {
+            'message': 'Đã đổi mật khẩu',
+            'user_id': str(user.id),
+            'role': user.role,
+            'username': user.username,
+            'email': user.email,
+            'access_token': access_token,
+            'token_type': 'bearer',
+            'expires_in': expires_in,
+        },
+        raw_refresh,
+        req.client == 'mobile',
     )
 
 

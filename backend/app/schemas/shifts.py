@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ShiftCreate(BaseModel):
@@ -50,3 +50,33 @@ class ShiftOut(BaseModel):
 
 class ShiftStatusUpdate(BaseModel):
     status: str
+
+
+class ShiftUpdate(BaseModel):
+    """Partial edit: only the fields sent change. Null is allowed only for the coordinates."""
+
+    title: str | None = Field(default=None, max_length=200)
+    description: str | None = None
+    location: str | None = Field(default=None, max_length=300)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    hourly_rate: float | None = Field(default=None, ge=0)
+    required_workers: int | None = Field(default=None, ge=1)
+    required_skills: list[str] | None = None
+
+    @model_validator(mode='after')
+    def no_null_for_required_fields(self):
+        nullable = {'latitude', 'longitude'}
+        for name in self.model_fields_set - nullable:
+            if getattr(self, name) is None:
+                raise ValueError(f'{name}: không được để trống')
+        return self
+
+    @field_validator('title', 'location')
+    @classmethod
+    def required_text(cls, value: str | None):
+        if value is not None and not value.strip():
+            raise ValueError('Không được để trống')
+        return value.strip() if value is not None else value

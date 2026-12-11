@@ -38,7 +38,9 @@ def admin_dashboard(user: models.User = Depends(require_role('ADMIN')), db: Sess
             'students': db.query(models.Student).count(),
             'employers': db.query(models.Employer).count(),
             'shifts': db.query(models.JobShift).count(),
-            'applications': db.query(models.Application).count(),
+            'applications': db.query(models.Application)
+            .filter(models.Application.status != 'WITHDRAWN')
+            .count(),
             'unverified_employers': db.query(models.Employer)
             .filter(models.Employer.is_verified.is_(False))
             .count(),

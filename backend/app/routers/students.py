@@ -8,7 +8,7 @@ from .. import models
 from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
 from ..schemas.profile import LocationUpdate
-from ..services.shifts import shift_dict
+from ..services.shifts import shift_dict, utc_aware
 
 router = APIRouter()
 
@@ -49,6 +49,13 @@ def student_applications(user: models.User = Depends(require_role('STUDENT')), d
         .order_by(models.Application.applied_at.desc())
         .all()
     )
+    reviewed_ids = {
+        row.application_id
+        for row in db.query(models.Review.application_id).filter(
+            models.Review.reviewer_role == 'STUDENT',
+            models.Review.application_id.in_([a.id for a in applications]),
+        )
+    }
     return [
         {
             'id': str(a.id),
@@ -57,16 +64,19 @@ def student_applications(user: models.User = Depends(require_role('STUDENT')), d
             'company_id': str(a.shift.employer_id),
             'company_name': a.shift.employer.company_name,
             'location': a.shift.location,
-            'start_time': a.shift.start_time.isoformat(),
-            'end_time': a.shift.end_time.isoformat(),
+            'hourly_rate': a.shift.hourly_rate,
+            'start_time': utc_aware(a.shift.start_time).isoformat(),
+            'end_time': utc_aware(a.shift.end_time).isoformat(),
+            'shift_status': a.shift.status,
             'status': a.status,
             'match_score': a.match_score,
-            'applied_at': a.applied_at.isoformat(),
-            'checked_in_at': a.checked_in_at,
-            'checked_out_at': a.checked_out_at,
-            'completed_at': a.completed_at,
+            'applied_at': utc_aware(a.applied_at).isoformat(),
+            'checked_in_at': utc_aware(a.checked_in_at),
+            'checked_out_at': utc_aware(a.checked_out_at),
+            'completed_at': utc_aware(a.completed_at),
             'cancellation_reason': a.cancellation_reason,
             'cancellation_requested_by': a.cancellation_requested_by,
+            'reviewed': a.id in reviewed_ids,
         }
         for a in applications
     ]
@@ -83,7 +93,8 @@ def student_public_profile(
         raise HTTPException(404, 'Không tìm thấy hồ sơ sinh viên')
     applications = (
         db.query(models.Application)
-        .filter(models.Application.student_id == student_id)
+        .options(joinedload(models.Application.shift).joinedload(models.JobShift.employer))
+        .filter(models.Application.student_id == student_id, models.Application.status != 'WITHDRAWN')
         .order_by(models.Application.applied_at.desc())
         .all()
     )
@@ -108,7 +119,7 @@ def student_public_profile(
                 'title': a.shift.title,
                 'company_name': a.shift.employer.company_name,
                 'status': a.status,
-                'start_time': a.shift.start_time.isoformat(),
+                'start_time': utc_aware(a.shift.start_time).isoformat(),
             }
             for a in applications
         ],

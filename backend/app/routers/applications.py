@@ -2,7 +2,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .. import models
 from ..core.deps import get_db, require_role, user_or_401
@@ -19,6 +20,7 @@ from ..services.account_data import active_students
 from ..services.avatars import avatar_url
 from ..services.notifications import build_notification
 from ..services.schedules import remove_shift_schedule
+from ..services.shifts import utc_aware
 
 router = APIRouter()
 
@@ -34,16 +36,29 @@ def apply_shift(
         raise HTTPException(404, 'Không tìm thấy ca làm')
     if shift.status != 'OPEN' or shift.start_time <= datetime.utcnow():
         raise HTTPException(409, 'Ca làm không còn nhận ứng tuyển')
-    if db.query(models.Application).filter_by(student_id=user.id, shift_id=shift.id).first():
+    existing = (
+        db.query(models.Application)
+        .filter_by(student_id=user.id, shift_id=shift.id)
+        .with_for_update()
+        .first()
+    )
+    if existing and existing.status != 'WITHDRAWN':
         raise HTTPException(409, 'Bạn đã ứng tuyển ca này')
     match = match_student_shift(user.student_profile, shift)
-    application = models.Application(
-        student_id=user.id,
-        shift_id=shift.id,
-        match_score=match['score'],
-        match_reasons=', '.join(match['reasons']),
-    )
-    db.add(application)
+    if existing:
+        application = existing
+        application.status = 'PENDING'
+        application.match_score = match['score']
+        application.match_reasons = ', '.join(match['reasons'])
+        application.applied_at = datetime.utcnow()
+    else:
+        application = models.Application(
+            student_id=user.id,
+            shift_id=shift.id,
+            match_score=match['score'],
+            match_reasons=', '.join(match['reasons']),
+        )
+        db.add(application)
     db.add(
         build_notification(
             db,
@@ -54,12 +69,47 @@ def apply_shift(
             kind='APPLICATION',
         )
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:  # a concurrent first application by the same student
+        db.rollback()
+        raise HTTPException(409, 'Bạn đã ứng tuyển ca này') from exc
     return {
         'message': 'Ứng tuyển thành công',
         'application_id': str(application.id),
         'match_score': application.match_score,
     }
+
+
+@router.post('/api/applications/{application_id}/withdraw')
+def withdraw_application(
+    application_id: uuid.UUID,
+    user: models.User = Depends(require_role('STUDENT')),
+    db: Session = Depends(get_db),
+):
+    application = (
+        db.query(models.Application)
+        .filter_by(id=application_id, student_id=user.id)
+        .with_for_update()
+        .first()
+    )
+    if not application:
+        raise HTTPException(404, 'Không tìm thấy đơn ứng tuyển')
+    if application.status != 'PENDING':
+        raise HTTPException(409, 'Chỉ có thể rút đơn đang chờ doanh nghiệp duyệt')
+    application.status = 'WITHDRAWN'
+    db.add(
+        build_notification(
+            db,
+            user_id=application.shift.employer_id,
+            shift_id=application.shift_id,
+            title='Ứng viên đã rút đơn',
+            body=f'{user.student_profile.full_name} đã rút đơn ứng tuyển ca {application.shift.title}.',
+            kind='APPLICATION',
+        )
+    )
+    db.commit()
+    return {'id': str(application.id), 'status': application.status}
 
 
 @router.post('/api/shifts/{shift_id}/invitations', status_code=201)
@@ -69,6 +119,13 @@ def invite_student(
     user: models.User = Depends(require_role('EMPLOYER')),
     db: Session = Depends(get_db),
 ):
+    # Lock order: the application row (if any) first, then the shift, like accept and respond.
+    existing = (
+        db.query(models.Application)
+        .filter_by(shift_id=shift_id, student_id=req.student_id)
+        .with_for_update()
+        .first()
+    )
     shift = (
         db.query(models.JobShift)
         .filter(models.JobShift.id == shift_id, models.JobShift.employer_id == user.id)
@@ -87,19 +144,26 @@ def invite_student(
     )
     if not student:
         raise HTTPException(404, 'Không tìm thấy sinh viên')
-    if db.query(models.Application).filter_by(shift_id=shift.id, student_id=student.user_id).first():
+    if existing and existing.status != 'WITHDRAWN':
         raise HTTPException(409, 'Sinh viên đã có đơn hoặc lời mời cho ca này')
     match = match_student_shift(student, shift)
     if not match['available']:
         raise HTTPException(409, 'Ca không phù hợp lịch sinh viên')
-    application = models.Application(
-        student_id=student.user_id,
-        shift_id=shift.id,
-        status='INVITED',
-        match_score=match['score'],
-        match_reasons=', '.join(match['reasons']),
-    )
-    db.add(application)
+    if existing:  # (student_id, shift_id) is unique: a withdrawn row is reused
+        application = existing
+        application.status = 'INVITED'
+        application.match_score = match['score']
+        application.match_reasons = ', '.join(match['reasons'])
+        application.applied_at = datetime.utcnow()
+    else:
+        application = models.Application(
+            student_id=student.user_id,
+            shift_id=shift.id,
+            status='INVITED',
+            match_score=match['score'],
+            match_reasons=', '.join(match['reasons']),
+        )
+        db.add(application)
     db.add(
         build_notification(
             db,
@@ -110,7 +174,11 @@ def invite_student(
             kind='INVITATION',
         )
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:  # a concurrent first application or invitation
+        db.rollback()
+        raise HTTPException(409, 'Sinh viên đã có đơn hoặc lời mời cho ca này') from exc
     return {'id': str(application.id), 'status': 'INVITED'}
 
 
@@ -127,7 +195,8 @@ def shift_applications(
         raise HTTPException(404, 'Không tìm thấy ca làm')
     applications = (
         db.query(models.Application)
-        .filter(models.Application.shift_id == shift_id)
+        .options(joinedload(models.Application.student).joinedload(models.Student.user))
+        .filter(models.Application.shift_id == shift_id, models.Application.status != 'WITHDRAWN')
         .order_by(models.Application.applied_at.desc())
         .all()
     )
@@ -150,10 +219,10 @@ def shift_applications(
             'university': item.student.university,
             'status': item.status,
             'match_score': item.match_score,
-            'applied_at': item.applied_at.replace(tzinfo=UTC).isoformat(),
-            'checked_in_at': item.checked_in_at,
-            'checked_out_at': item.checked_out_at,
-            'completed_at': item.completed_at,
+            'applied_at': utc_aware(item.applied_at).isoformat(),
+            'checked_in_at': utc_aware(item.checked_in_at),
+            'checked_out_at': utc_aware(item.checked_out_at),
+            'completed_at': utc_aware(item.completed_at),
             'cancellation_reason': item.cancellation_reason,
             'cancellation_requested_by': item.cancellation_requested_by,
             'reviewed': item.id in reviewed_ids,
