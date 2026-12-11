@@ -24,6 +24,11 @@ export function ShiftInfo({ shift }: { shift: ShiftDetail }) {
           <Text style={styles.scoreText}>{shift.match_score}% phù hợp với bạn</Text>
         </View>
       </View>
+      {shift.is_simulated ? (
+        <Text style={styles.simulated} accessibilityRole="alert">
+          Doanh nghiệp này do EduShift tạo để demo. Ca làm không có thật và không trả lương.
+        </Text>
+      ) : null}
       <View style={card.card}>
         <Text style={card.section}>Thông tin ca làm</Text>
         <Text style={card.line}>◷ {formatDateTime(shift.start_time, 'full')}</Text>
@@ -81,6 +86,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mint,
   },
   scoreText: { color: colors.green, fontSize: 13, fontWeight: '800' },
+  simulated: {
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: colors.blush,
+    color: colors.ink,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   zone: { color: colors.muted, fontSize: 11 },
   tag: {
     paddingHorizontal: 9,

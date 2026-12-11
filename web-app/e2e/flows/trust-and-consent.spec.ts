@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { adminLogin, createUnverifiedEmployerViaApi } from '../helpers/api';
+import {
+  adminLogin,
+  apiLogin,
+  createShiftViaApi,
+  createUnverifiedEmployerViaApi,
+  findUserIdByEmailViaAdminApi,
+  softDeleteUserViaApi,
+} from '../helpers/api';
 import { loginViaUi, newRoleContext } from '../helpers/auth';
 import { E2E_API_URL, uniquePrefix } from '../helpers/env';
 
@@ -93,6 +100,50 @@ test.describe('Flow: Trust and consent', () => {
       expect(calls).toBe(1);
     } finally {
       await context.close();
+    }
+  });
+
+  test('an admin creates a simulated employer and students always see the label', async ({ browser }) => {
+    const prefix = uniquePrefix('sim');
+    const email = `${prefix}@example.com`.toLowerCase();
+    const label = `[Mô phỏng] Quán ${prefix}`;
+    const adminContext = await newRoleContext(browser, 'ADMIN');
+    const studentContext = await newRoleContext(browser, 'STUDENT');
+    try {
+      const admin = await adminContext.newPage();
+      await admin.goto('/admin/users', { waitUntil: 'domcontentloaded' });
+      await admin.getByRole('button', { name: 'Thêm tài khoản' }).click();
+      const dialog = admin.getByRole('dialog');
+      await dialog.getByLabel('Tên hiển thị').fill(`Quán ${prefix}`);
+      await dialog.getByLabel('Username').fill(prefix);
+      await dialog.getByLabel('Email').fill(email);
+      await dialog.getByLabel('Mật khẩu ban đầu').fill('EduShift123!');
+      await expect(dialog.getByLabel('Doanh nghiệp mô phỏng')).toHaveCount(0);
+      await dialog.getByLabel('Vai trò').click();
+      await admin.locator('.ant-select-item-option', { hasText: 'Doanh nghiệp' }).last().click();
+      await expect(dialog.getByLabel('Mã số thuế')).toBeVisible();
+      await dialog.getByLabel('Doanh nghiệp mô phỏng').click();
+      await expect(dialog.getByLabel('Mã số thuế')).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Đồng ý' }).click();
+      const row = admin.locator('.ant-table-tbody tr', { hasText: email });
+      await expect(row.getByText('Mô phỏng', { exact: true })).toBeVisible();
+      await expect(row.getByRole('button', { name: 'Thu hồi duyệt' })).toBeVisible();
+
+      const employer = await apiLogin(email, 'EduShift123!');
+      const shiftId = await createShiftViaApi(employer.access_token, `Ca ${prefix}`);
+      const student = await studentContext.newPage();
+      await student.goto(`/student/shifts/${shiftId}`, { waitUntil: 'domcontentloaded' });
+      await expect(student.getByText(label, { exact: true })).toBeVisible();
+      await expect(student.getByText('không trả lương')).toBeVisible();
+      await student.getByRole('link', { name: 'Xem hồ sơ doanh nghiệp' }).click();
+      await expect(student.getByRole('heading', { name: label, level: 1 })).toBeVisible();
+      await expect(student.getByText('Doanh nghiệp đã xác minh')).toHaveCount(0);
+      await expect(student.getByText('không trả lương')).toBeVisible();
+    } finally {
+      await adminContext.close();
+      await studentContext.close();
+      const id = await findUserIdByEmailViaAdminApi(email);
+      if (id) await softDeleteUserViaApi(id);
     }
   });
 });

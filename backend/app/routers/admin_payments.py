@@ -21,7 +21,7 @@ def _admin_row(db: Session, payment: models.EmployerPayment) -> dict:
     return {
         **payment_dict(payment),
         'employer_id': str(payment.employer_id),
-        'employer_name': employer.company_name if employer else None,
+        'employer_name': employer.display_name if employer else None,
         'employer_email': employer.user.email if employer else None,
         'revoked_by_username': revoker.username if revoker else None,
         'provider_event_id': payment.provider_event_id,

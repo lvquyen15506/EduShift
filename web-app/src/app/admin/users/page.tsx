@@ -31,6 +31,7 @@ type User = {
   created_at: string;
   is_verified: boolean | null;
   tax_code: string | null;
+  is_simulated: boolean;
   is_active: boolean;
   deleted_at: string | null;
 };
@@ -45,6 +46,8 @@ export default function AdminUsers() {
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
   const formRole = Form.useWatch('role', form);
+  const formSimulated = Form.useWatch('is_simulated', form);
+  const simulated = editing ? editing.is_simulated : Boolean(formSimulated);
   const [msg, holder] = message.useMessage();
   useEffect(() => {
     api<User[]>('/api/admin/users')
@@ -165,7 +168,9 @@ export default function AdminUsers() {
                   title: 'Mã số thuế',
                   width: 170,
                   render: (_: unknown, row: User) =>
-                    row.role !== 'EMPLOYER' ? null : row.tax_code ? (
+                    row.role !== 'EMPLOYER' ? null : row.is_simulated ? (
+                      <Tag color="purple">Mô phỏng</Tag>
+                    ) : row.tax_code ? (
                       <Space orientation="vertical" size={0}>
                         <Typography.Text copyable style={{ whiteSpace: 'nowrap' }}>
                           {row.tax_code}
@@ -199,9 +204,11 @@ export default function AdminUsers() {
                           <Button
                             size="small"
                             loading={busy === row.id}
-                            disabled={!row.is_verified && !row.tax_code}
+                            disabled={!row.is_verified && !row.tax_code && !row.is_simulated}
                             title={
-                              !row.is_verified && !row.tax_code ? 'Cần mã số thuế trước khi duyệt' : undefined
+                              !row.is_verified && !row.tax_code && !row.is_simulated
+                                ? 'Cần mã số thuế trước khi duyệt'
+                                : undefined
                             }
                             onClick={() => void action(row, 'verify')}
                           >
@@ -280,7 +287,17 @@ export default function AdminUsers() {
                 ]}
               />
             </Form.Item>
-            {formRole === 'EMPLOYER' && (
+            {!editing && formRole === 'EMPLOYER' && (
+              <Form.Item
+                name="is_simulated"
+                label="Doanh nghiệp mô phỏng"
+                valuePropName="checked"
+                extra="Dùng để demo, đăng ca được ngay và không cần mã số thuế. Sinh viên luôn thấy nhãn “Mô phỏng”. Không đổi lại được sau khi tạo."
+              >
+                <Switch />
+              </Form.Item>
+            )}
+            {formRole === 'EMPLOYER' && !simulated && (
               <Form.Item
                 name="tax_code"
                 label="Mã số thuế"

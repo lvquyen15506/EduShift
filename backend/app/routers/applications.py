@@ -489,7 +489,7 @@ def cancel_accepted_application(
             user_id=application.student_id,
             shift_id=application.shift_id,
             title='Ca làm đã bị hủy',
-            body=f'{user.employer_profile.company_name} đã hủy ca {application.shift.title}. Lý do: {application.cancellation_reason}',
+            body=f'{user.employer_profile.display_name} đã hủy ca {application.shift.title}. Lý do: {application.cancellation_reason}',
             kind='APPLICATION',
         )
     )

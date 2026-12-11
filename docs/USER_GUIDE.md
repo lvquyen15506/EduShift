@@ -147,6 +147,8 @@ hồ sơ hoặc yêu cầu. Popup và trang thông báo tổng dùng chung dữ 
 
 - **Dashboard**: tổng quan người dùng, ca, ứng tuyển và doanh nghiệp chờ duyệt.
 - **Người dùng**: tìm kiếm, xem hồ sơ, kích hoạt/vô hiệu hóa theo quyền.
+  Để demo, bấm **Thêm tài khoản**, chọn vai trò Doanh nghiệp và bật **Doanh nghiệp mô phỏng**:
+  đăng ca được ngay, không cần mã số thuế, sinh viên luôn thấy nhãn `[Mô phỏng]`.
 - **Ca**: xem và xử lý ca cần kiểm tra.
 - **Gói đăng ca**: cấu hình giá, hạn mức, thời hạn và mô tả.
 - **Cài đặt**: chỉnh logo, tên, tagline, màu thương hiệu, SEO và landing.

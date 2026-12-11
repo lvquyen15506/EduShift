@@ -48,7 +48,8 @@ def shift_dict(shift: models.JobShift):
     return {
         **data,
         'employer_id': str(shift.employer_id),
-        'company_name': shift.employer.company_name,
+        'company_name': shift.employer.display_name,
+        'is_simulated': shift.employer.is_simulated,
         'required_skills': [x for x in (shift.required_skills or '').split(',') if x],
         'applicants': len(live_applications(shift)),
     }

@@ -1,6 +1,6 @@
 # EduShift — checklist nghiệm thu phát hành
 
-Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sau khi các mục bắt buộc bên dưới đạt trên môi trường phát hành. Alembic head hiện tại: `0004_employer_tax_code`.
+Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sau khi các mục bắt buộc bên dưới đạt trên môi trường phát hành. Alembic head hiện tại: `0005_simulated_employer`.
 
 ## 1. Đã làm và cách kiểm chứng
 

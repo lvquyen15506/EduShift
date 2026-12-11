@@ -5,6 +5,7 @@ import re
 TAX_CODE_ERROR = (
     'Mã số thuế không hợp lệ. Nhập 10 số, 10 số kèm 3 số chi nhánh, hoặc 12 số với hộ kinh doanh.'
 )
+SIMULATED_TAX_CODE = 'Doanh nghiệp mô phỏng không có mã số thuế'
 _WEIGHTS = (31, 29, 23, 19, 17, 13, 7, 5, 3)
 
 

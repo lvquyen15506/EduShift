@@ -139,7 +139,7 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | GET | `/api/admin/users/{target_id}` | `ADMIN` | Chi tiết một tài khoản người dùng |
 | PATCH | `/api/admin/users/{target_id}` | `ADMIN` | Sửa hồ sơ, vai trò (khi chưa có lịch sử) hoặc khóa/mở khóa (`is_active`) |
 | DELETE | `/api/admin/users/{target_id}` | `ADMIN` | Xóa mềm tài khoản (`deleted_at`, khóa đăng nhập, giữ lịch sử) |
-| PATCH | `/api/admin/employers/{employer_id}/verify` | `ADMIN` | Xác minh hoặc thu hồi xác minh doanh nghiệp; trả `409` nếu doanh nghiệp chưa có `tax_code` |
+| PATCH | `/api/admin/employers/{employer_id}/verify` | `ADMIN` | Xác minh hoặc thu hồi xác minh doanh nghiệp; trả `409` nếu doanh nghiệp chưa có `tax_code` (trừ doanh nghiệp mô phỏng) |
 | GET | `/api/admin/shifts` | `ADMIN` | Danh sách toàn bộ ca làm trên hệ thống |
 | GET | `/api/admin/plans` | `ADMIN` | Danh sách toàn bộ gói đăng ca (kể cả gói ngừng bán) |
 | POST | `/api/admin/plans` | `ADMIN` | Tạo gói đăng ca trả phí mới |
@@ -154,6 +154,7 @@ Thông báo luôn được lưu trong database để xem tại `/api/notificatio
 
 - Doanh nghiệp mới đăng ký cần được quản trị viên xác minh qua `PATCH /api/admin/employers/{employer_id}/verify` trước khi đăng ca.
 - `tax_code` (mã số thuế) nhận khi đăng ký, trong `PATCH /api/auth/profile` và trong API tài khoản của admin: 10 số (có số kiểm tra), 10 số kèm 3 số chi nhánh, hoặc 12 số của hộ kinh doanh. Chỉ chủ tài khoản và admin xem được. Doanh nghiệp đã duyệt không tự đổi mã được (`409`).
+- `is_simulated` (doanh nghiệp mô phỏng, dùng để demo): chỉ admin đặt được, khi gọi `POST /api/admin/users`, và không đổi được sau đó. Tài khoản này được duyệt ngay, không có `tax_code` (`409`/`422` nếu gửi). Mọi tên doanh nghiệp trả về cho người khác có tiền tố `[Mô phỏng]`; chi tiết ca và hồ sơ công khai có thêm `is_simulated`, và `verified` luôn là `false`.
 - Match Score: phần thời gian được 60 điểm khi sinh viên có lịch `STUDY`, `BUSY` hoặc `FREE` trong vòng 7 ngày quanh ca, chỉ 30 điểm và lý do “Chưa khai báo lịch quanh ngày này” khi chưa có. Kỹ năng tối đa 25 điểm, đánh giá tối đa 15 điểm; nếu biết vị trí thì 10% điểm tính theo khoảng cách.
 - Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ có cổng giả lập** (`PAYMENTS_MODE=mock`, `sandbox` là bí danh, `disabled` để tắt; không trừ tiền thật). Trạng thái giao dịch: `PENDING` → `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED` (15 phút); trạng thái cuối không đổi và callback lặp là idempotent.
 - Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi đã bắt đầu. Đóng ca đủ người thì sinh viên đã nhận vẫn giữ ca; mở lại khi vẫn kín chỗ sẽ về `FULL`. Khi đóng, các lời mời chưa trả lời chuyển `CANCELLED` (bởi `EMPLOYER`), sinh viên được báo và có thể được mời lại.

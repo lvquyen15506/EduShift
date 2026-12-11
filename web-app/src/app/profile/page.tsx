@@ -32,6 +32,7 @@ type Account = {
     skills?: string;
     address?: string;
     tax_code?: string | null;
+    is_simulated?: boolean;
   } | null;
 };
 const roleFields: Record<Role, { key: string; label: string; max: number; required?: boolean }[]> = {
@@ -97,7 +98,7 @@ export default function ProfilePage() {
         const values: Record<string, string> = { username: data.username || '', email: data.email || '' };
         for (const field of roleFields[data.role]) {
           const value = data.profile?.[field.key as keyof NonNullable<Account['profile']>];
-          values[field.key] = value || '';
+          values[field.key] = typeof value === 'string' ? value : '';
         }
         setFields(values);
       })
@@ -322,17 +323,19 @@ export default function ProfilePage() {
                     <h2>{account.role === 'STUDENT' ? 'Thông tin sinh viên' : 'Thông tin doanh nghiệp'}</h2>
                   )}
                   <div className="profile-form-row">
-                    {roleFields[account.role].map((field) => (
-                      <label key={field.key}>
-                        {field.label}
-                        <input
-                          value={fields[field.key] || ''}
-                          maxLength={field.max}
-                          required={field.required}
-                          onChange={(event) => setFields({ ...fields, [field.key]: event.target.value })}
-                        />
-                      </label>
-                    ))}
+                    {roleFields[account.role]
+                      .filter((field) => field.key !== 'tax_code' || !account.profile?.is_simulated)
+                      .map((field) => (
+                        <label key={field.key}>
+                          {field.label}
+                          <input
+                            value={fields[field.key] || ''}
+                            maxLength={field.max}
+                            required={field.required}
+                            onChange={(event) => setFields({ ...fields, [field.key]: event.target.value })}
+                          />
+                        </label>
+                      ))}
                   </div>
                   <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>
                     Lưu thay đổi

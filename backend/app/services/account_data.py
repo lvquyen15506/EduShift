@@ -135,7 +135,7 @@ def _student_export(db: Session, user: models.User) -> dict:
             {
                 **_row(a, frozenset({'student_id'})),
                 'shift_title': a.shift.title,
-                'employer_name': a.shift.employer.company_name,
+                'employer_name': a.shift.employer.display_name,
             }
             for a in applications
         ],

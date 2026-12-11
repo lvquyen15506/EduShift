@@ -107,11 +107,13 @@ def _day_range(shifts: list[models.JobShift]) -> str:
 
 def _match_text(matches: list[tuple[models.JobShift, int]]) -> tuple[str, str]:
     shift, score = matches[0]
+    # This text names no employer, so a demo shift carries the label in its title.
+    label = models.SIMULATED_LABEL if shift.employer.is_simulated else ''
     if len(matches) == 1:
-        return 'Có ca làm phù hợp', f'{shift.title} phù hợp {score}% với hồ sơ và lịch của bạn.'
+        return f'{label}Có ca làm phù hợp', f'{shift.title} phù hợp {score}% với hồ sơ và lịch của bạn.'
     days = _day_range([item for item, _ in matches])
     return (
-        f'Có {len(matches)} ca làm phù hợp',
+        f'{label}Có {len(matches)} ca làm phù hợp',
         f'{shift.title}: {len(matches)} ca {days} phù hợp với hồ sơ và lịch của bạn.',
     )
 
@@ -151,5 +153,5 @@ def notify_new_shifts(db: Session, employer: models.Employer, shifts: list[model
         if student.user_id not in followers:
             notify(student.user_id, [shift for shift, _ in matches], _match_text(matches), 'MATCH')
     for student_id in followers:
-        notify(student_id, shifts, _follow_text(employer.company_name, shifts), 'FOLLOWED_EMPLOYER')
+        notify(student_id, shifts, _follow_text(employer.display_name, shifts), 'FOLLOWED_EMPLOYER')
     return matched

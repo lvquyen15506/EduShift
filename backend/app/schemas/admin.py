@@ -1,7 +1,7 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from ..core.security import validate_new_password
-from ..core.tax_code import normalize_tax_code
+from ..core.tax_code import SIMULATED_TAX_CODE, normalize_tax_code
 
 
 class AdminUserCreate(BaseModel):
@@ -11,6 +11,15 @@ class AdminUserCreate(BaseModel):
     role: str = Field(pattern=r'^(STUDENT|EMPLOYER|ADMIN)$')
     name: str = Field(min_length=2, max_length=200)
     tax_code: str | None = None
+    is_simulated: bool = False
+
+    @model_validator(mode='after')
+    def check_simulated(self):
+        if self.is_simulated and self.role != 'EMPLOYER':
+            raise ValueError('Chỉ doanh nghiệp mới có loại mô phỏng')
+        if self.is_simulated and self.tax_code:
+            raise ValueError(SIMULATED_TAX_CODE)
+        return self
 
     @field_validator('tax_code')
     @classmethod

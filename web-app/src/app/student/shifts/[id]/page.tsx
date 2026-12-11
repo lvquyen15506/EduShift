@@ -7,6 +7,7 @@ import AppShell from '@/components/AppShell';
 import LocationMap from '@/components/LocationMap';
 import ApplicationActions from '@/components/student/ApplicationActions';
 import { CancellationNote } from '@/components/student/ApplicationCard';
+import SimulatedNotice from '@/components/student/SimulatedNotice';
 import ShiftConflictAlert, { SHIFT_CONFLICT_ID } from '@/components/student/ShiftConflictAlert';
 import { api } from '@/lib/api';
 import {
@@ -22,6 +23,7 @@ type Shift = {
   id: string;
   employer_id?: string;
   company_name?: string;
+  is_simulated?: boolean;
   title: string;
   description?: string;
   location: string;
@@ -143,6 +145,7 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
               </div>
               {status && <Tag color={applicationStatus(status).color}>{applicationStatus(status).label}</Tag>}
             </div>
+            {shift.is_simulated && <SimulatedNotice />}
             <div className="shift-detail-grid">
               <main>
                 <Card className="shift-overview-card">

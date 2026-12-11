@@ -34,6 +34,7 @@ DNS, Nginx, SMTP và cập nhật VPS nằm trong [START_HERE.md](START_HERE.md)
 
 1. Đăng ký tạo `users` và profile sau khi OTP hợp lệ.
 2. Admin tra mã số thuế rồi xác minh employer; thiếu mã thì chưa duyệt được.
+   Doanh nghiệp mô phỏng (chỉ admin tạo) không cần mã và luôn hiện nhãn `[Mô phỏng]`.
 3. Employer tạo `shifts`; quota được khóa và trừ trong transaction.
 4. Student tạo `applications`; matching là luật tính điểm theo lịch, kỹ năng, đánh giá và khoảng cách (không dùng AI); AI chỉ dùng cho chat.
 5. Employer accept tạo schedule nguồn `SHIFT` và notification cho hai bên.

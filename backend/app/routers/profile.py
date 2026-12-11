@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..core.deps import get_db, user_or_401
+from ..core.tax_code import SIMULATED_TAX_CODE
 from ..schemas.profile import AvatarUpdate, ProfileUpdate
 from ..services.avatars import decode_data_url, set_user_avatar
 from ..services.profile import account_dict
@@ -45,6 +46,8 @@ def update_profile(
         raise HTTPException(422, 'Cần giữ ít nhất email hoặc tên đăng nhập')
     profile = user.student_profile or user.employer_profile
     if profile:
+        if user.role == 'EMPLOYER' and profile.is_simulated and updates.get('tax_code'):
+            raise HTTPException(409, SIMULATED_TAX_CODE)
         if (
             user.role == 'EMPLOYER'
             and profile.is_verified
