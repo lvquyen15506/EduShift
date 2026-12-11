@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import { formatTime } from '@/lib/vn-time';
+import { formatDate, formatTime } from '@/lib/vn-time';
 
 /** Shared application (đơn ứng tuyển) types and labels for student and employer screens. */
 
@@ -80,7 +80,17 @@ export const APPLICATION_TABS: { key: ApplicationTab; label: string; statuses: A
   },
 ];
 
-export function applicationTab(status: ApplicationStatus): ApplicationTab {
+type Attendable = Pick<StudentApplication, 'status' | 'end_time' | 'checked_in_at'>;
+
+/** The shift ended without a check-in: nothing is upcoming or pending any more. */
+export function isMissed(app: Attendable, now: number): boolean {
+  const live = ['ACCEPTED', 'LEAVE_REQUESTED', 'PENDING', 'INVITED'].includes(app.status);
+  return live && !app.checked_in_at && new Date(app.end_time).getTime() < now;
+}
+
+export function applicationTab(app: Attendable, now: number): ApplicationTab {
+  if (isMissed(app, now)) return 'done';
+  const { status } = app;
   return APPLICATION_TABS.find((tab) => tab.statuses.includes(status))?.key ?? 'done';
 }
 
@@ -109,8 +119,11 @@ export function checkInState(app: ApplicationTarget, now: number): ActionState {
   const start = new Date(app.start_time).getTime();
   const end = new Date(app.end_time).getTime();
   const opens = start - CHECK_IN_LEAD_MINUTES * 60_000;
-  if (now < opens) return { enabled: false, hint: `Có thể check-in từ ${formatTime(opens)}` };
-  if (now > end) return { enabled: false, hint: 'Ca đã kết thúc, không thể check-in nữa' };
+  if (now < opens) {
+    const day = formatDate(opens) === formatDate(now) ? '' : ` ngày ${formatDate(opens)}`;
+    return { enabled: false, hint: `Có thể check-in từ ${formatTime(opens)}${day}` };
+  }
+  if (now > end) return { enabled: false, hint: 'Ca đã kết thúc mà bạn chưa check-in' };
   return { enabled: true };
 }
 

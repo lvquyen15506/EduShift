@@ -6,14 +6,15 @@ Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sa
 
 ### Kiểm thử tự động
 
-- **Backend**: 89 test pytest trên PostgreSQL (con số do người rà soát chạy lại; CI chạy kèm `ruff check`, `ruff format --check` và `alembic check`).
-- **Web E2E (Playwright, `web-app/e2e`)**: 17 test. Cách đếm: đếm số lần gọi `test(` trong các file spec (`smoke.spec.ts` 6, `flows/auth-and-otp.spec.ts` 4, `flows/admin.spec.ts` 2, `flows/shift-lifecycle.spec.ts` 2, `flows/employer-quota.spec.ts` 1, `flows/mock-payment.spec.ts` 1, `flows/profile-avatar.spec.ts` 1); không có `test.skip`/`test.fixme`. Job `web-e2e` trong `.github/workflows/ci-cd.yml` chạy `npm run test:e2e`.
+- **Backend**: 137 test pytest trên PostgreSQL (con số do người rà soát chạy lại; CI chạy kèm `ruff check`, `ruff format --check` và `alembic check`).
+- **Web E2E (Playwright, `web-app/e2e`)**: 22 test. Cách đếm: đếm số lần gọi `test(` trong các file spec (`smoke.spec.ts` 6, `flows/auth-and-otp.spec.ts` 4, `flows/admin.spec.ts` 2, `flows/shift-lifecycle.spec.ts` 2, `flows/employer-quota.spec.ts` 1, `flows/mock-payment.spec.ts` 1, `flows/profile-avatar.spec.ts` 1, `flows/student-applications.spec.ts` 2, `flows/employer-manage.spec.ts` 3); không có `test.skip`/`test.fixme`. Job `web-e2e` trong `.github/workflows/ci-cd.yml` chạy `npm run test:e2e`.
 - **Web**: `lint`, `format:check`, `tsc`, `build` chạy trong CI. **Mobile**: `typecheck`, `lint`, `expo-doctor`; `npm audit` 0 lỗ hổng.
 
 ### Hạng mục đã hoàn thành trong mã nguồn
 
 | Hạng mục | Nội dung | Cách kiểm chứng |
 | --- | --- | --- |
+| Vòng đời ca trên web và mobile | "Ca của tôi", nhận/từ chối lời mời, rút đơn, xin nghỉ và duyệt nghỉ, huỷ ca, check-in/out, đánh giá; tìm/lọc ca; sửa ca; lịch sử mua gói; đổi mật khẩu | `backend/tests/test_contract_shifts_applications.py`; E2E `student-applications`, `employer-manage`, `shift-lifecycle`. Mobile chưa thử trên máy thật |
 | Cổng thanh toán giả lập | `PAYMENTS_MODE=mock` (`sandbox` là bí danh, `disabled` tắt hẳn); adapter `backend/app/services/payments`; trang `/checkout/[id]` có banner "không trừ tiền" và đơn hết hạn sau 15 phút; trạng thái `PENDING`/`SUCCEEDED`/`FAILED`/`CANCELLED`/`EXPIRED`; callback ký HMAC, idempotent; giới hạn `PAYMENT_ORDERS_PER_HOUR` (mặc định 10); admin xem và thu hồi gói tại `/admin/payments`; migration `0003_payment_gateway_mock` (đổi `SUCCESS` cũ thành `SUCCEEDED`) | Test backend; E2E `flows/mock-payment.spec.ts`; `alembic check` |
 | Pháp lý và dữ liệu cá nhân | Trang `/terms`, `/privacy` (theo Nghị định 13/2023/NĐ-CP, hiệu lực 07/12/2026); ô đồng ý khi đăng ký; `GET /api/me/export` (giới hạn 3 lần/giờ); `DELETE /api/me` (ẩn danh hoá, giữ bản ghi đối soát); email hỗ trợ `NEXT_PUBLIC_SUPPORT_EMAIL` | `backend/tests/test_account_data.py`; mô tả trong `docs/API.md` |
 | Thương hiệu và SEO | favicon, ảnh OG/Twitter, `sitemap`, `robots`; hướng dẫn chuyển hướng www tại `deploy/nginx-www-redirect.md` | Build web; xem tài liệu |
@@ -25,7 +26,7 @@ Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sa
 ## 2. Cổng kiểm tra trước khi merge `main`
 
 1. `dev` có CI API, web (gồm `web-e2e`) xanh; workflow mobile xanh ở commit chứa thay đổi mobile mới nhất.
-2. Chạy lại toàn bộ test API (89), E2E (17), web lint/build, mobile typecheck/lint/Expo Doctor trên commit phát hành.
+2. Chạy lại toàn bộ test API (137), E2E (22), web lint/build, mobile typecheck/lint/Expo Doctor trên commit phát hành.
 3. Thử tay luồng doanh nghiệp đăng ca → sinh viên nhận thông báo → ứng tuyển/nhận ca → lịch tự cập nhật → chấm công → hai phía đánh giá trên bản cài thật.
 4. Rà quyền truy cập: doanh nghiệp không đọc được thời khóa biểu hoặc tọa độ chính xác của sinh viên; sinh viên không sửa được ca và đơn của người khác.
 5. Kiểm tra giao diện ở 390px, 768px và 1280px; so sánh với Figma, ghi sai khác cần sửa.

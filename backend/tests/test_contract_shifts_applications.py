@@ -674,6 +674,25 @@ def test_edit_free_changes_before_anyone_is_accepted_notify_applicants(world):
     assert notified == {w.student.id}
 
 
+def test_leave_can_only_be_requested_before_the_shift_starts(world):
+    from app.models import JobShift
+
+    w = world
+    shift = w.make_shift()
+    application = w.make_application(shift, w.student, 'ACCEPTED')
+    url = f'/api/applications/{application}/leave-request'
+    with w.SessionLocal() as db:
+        row = db.get(JobShift, uuid.UUID(shift))
+        original = row.start_time
+        row.start_time = _naive(timedelta(minutes=-1))
+        db.commit()
+        late = w.client.post(url, json={'reason': 'Em bận thi'}, headers=w.student.headers)
+        assert late.status_code == 409 and 'đã bắt đầu' in late.json()['detail']
+        row.start_time = original
+        db.commit()
+    assert w.client.post(url, json={'reason': 'Em bận thi'}, headers=w.student.headers).status_code == 200
+
+
 def test_a_pending_leave_request_keeps_its_seat_when_capacity_shrinks(world):
     w = world
     shift = w.make_shift(required_workers=3)

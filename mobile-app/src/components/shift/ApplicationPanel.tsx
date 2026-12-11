@@ -1,5 +1,5 @@
 import { Text } from 'react-native';
-import { cancellationActor } from '../../lib/applications';
+import { cancellationActor, hasStarted, isMissed } from '../../lib/applications';
 import type { ShiftDetail } from '../../lib/types';
 import { ActionButton, StatusBadge } from '../Ui';
 import { cardStyles as card } from './card-styles';
@@ -22,6 +22,8 @@ function statusText(shift: ShiftDetail): string {
     case 'ACCEPTED':
       if (shift.checked_out_at) return 'Đã check-out, đang chờ doanh nghiệp xác nhận.';
       if (shift.checked_in_at) return 'Đã check-in.';
+      if (isMissed({ ...shift, status: shift.application_status }))
+        return 'Ca đã kết thúc mà bạn chưa check-in.';
       return 'Bạn đã nhận ca. Check-in từ 30 phút trước giờ bắt đầu.';
     case 'LEAVE_REQUESTED':
       return 'Yêu cầu xin nghỉ đã được gửi, đang chờ doanh nghiệp duyệt.';
@@ -59,16 +61,18 @@ export function ApplicationPanel({
   const status = shift.application_status;
   if (!status) return null;
   const reason = reasonText(shift);
+  const missed = isMissed({ ...shift, status });
+  const started = hasStarted(shift);
   return (
     <>
       <Text style={card.section}>Đơn ứng tuyển của bạn</Text>
       <StatusBadge status={status} />
       <Text style={card.line}>{statusText(shift)}</Text>
       {reason ? <Text style={card.error}>{reason}</Text> : null}
-      {status === 'ACCEPTED' && !shift.checked_in_at ? (
+      {status === 'ACCEPTED' && !shift.checked_in_at && !missed ? (
         <>
           <ActionButton title="Check-in" onPress={() => onAttend('check-in')} busy={busy} />
-          <LeaveRequestForm busy={busy} onSubmit={onRequestLeave} />
+          {started ? null : <LeaveRequestForm busy={busy} onSubmit={onRequestLeave} />}
         </>
       ) : null}
       {status === 'ACCEPTED' && shift.checked_in_at && !shift.checked_out_at ? (

@@ -62,7 +62,21 @@ export const GROUP_TITLES: Record<ApplicationGroup, string> = {
   closed: 'Đã kết thúc',
 };
 
-export function applicationGroup(status: string): ApplicationGroup {
+type Attendable = { status?: string | null; end_time: string; checked_in_at?: string | null };
+
+/** The shift ended without a check-in: nothing is upcoming or waiting any more. */
+export function isMissed(app: Attendable): boolean {
+  const live = ['ACCEPTED', 'LEAVE_REQUESTED', 'PENDING', 'INVITED'].includes(app.status || '');
+  return live && !app.checked_in_at && new Date(app.end_time).getTime() < Date.now();
+}
+
+export function hasStarted(shift: { start_time: string }): boolean {
+  return new Date(shift.start_time).getTime() <= Date.now();
+}
+
+export function applicationGroup(app: Attendable): ApplicationGroup {
+  if (isMissed(app)) return 'closed';
+  const { status } = app;
   if (status === 'ACCEPTED' || status === 'LEAVE_REQUESTED') return 'upcoming';
   if (status === 'PENDING' || status === 'INVITED') return 'waiting';
   return 'closed';

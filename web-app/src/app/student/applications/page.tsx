@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Empty, Skeleton, Tabs, message } from 'antd';
 import AppShell from '@/components/AppShell';
+import { useNow } from '@/components/student/ApplicationActions';
 import ApplicationCard from '@/components/student/ApplicationCard';
 import { api } from '@/lib/api';
 import {
@@ -30,6 +31,7 @@ function MyApplications() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const now = useNow();
   const [messageApi, contextHolder] = message.useMessage();
   const requested = params.get('tab');
   const activeTab: ApplicationTab = APPLICATION_TABS.some((tab) => tab.key === requested)
@@ -53,9 +55,9 @@ function MyApplications() {
 
   const grouped = useMemo(() => {
     const result: Record<ApplicationTab, StudentApplication[]> = { upcoming: [], pending: [], done: [] };
-    for (const row of rows ?? []) result[applicationTab(row.status)].push(row);
+    for (const row of rows ?? []) result[applicationTab(row, now)].push(row);
     return result;
-  }, [rows]);
+  }, [rows, now]);
 
   const retry = () => {
     setError('');

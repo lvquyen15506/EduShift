@@ -34,6 +34,7 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | POST | `/api/auth/login` | Không | Đăng nhập bằng email/username và mật khẩu, cấp `access_token` + refresh session |
 | POST | `/api/auth/refresh` | Refresh token (cookie/body) | Xoay vòng refresh token và cấp `access_token` mới |
 | POST | `/api/auth/logout` | Không (tùy chọn cookie/body) | Thu hồi refresh token hiện tại và xóa cookie (`204`) |
+| POST | `/api/auth/change-password` | Đã đăng nhập | Đổi mật khẩu (`{current_password, new_password, client}`); thu hồi mọi phiên cũ rồi trả token mới như đăng nhập; sai mật khẩu hiện tại trả `403` |
 | POST | `/api/auth/logout-all` | Đã đăng nhập | Thu hồi mọi access & refresh token của tài khoản (`204`) |
 | GET | `/api/auth/me` | Đã đăng nhập | Thông tin tài khoản và hồ sơ hiện tại |
 | PATCH | `/api/auth/profile` | Đã đăng nhập | Cập nhật username, email và thông tin hồ sơ theo vai trò |
@@ -93,18 +94,20 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 
 | Method | Path | Quyền yêu cầu | Mô tả |
 |---|---|---|---|
-| GET | `/api/shifts` | `STUDENT` / `EMPLOYER` / `ADMIN` | Danh sách ca theo vai trò; hỗ trợ lọc `?status=` |
+| GET | `/api/shifts` | `STUDENT` / `EMPLOYER` / `ADMIN` | Danh sách ca theo vai trò; lọc `?status=`. Sinh viên chỉ thấy ca mở chưa bắt đầu và có thêm `q`, `date_from`, `date_to` (ngày Việt Nam), `min_rate`, `skill`, `sort=start_time\|rate_desc`, `limit`, `offset`; tổng số nằm ở header `X-Total-Count` |
 | POST | `/api/shifts` | `EMPLOYER` (đã xác minh) | Tạo ca mới (kiểm tra và trừ lượt Free/gói trong transaction) |
 | GET | `/api/shifts/{shift_id}` | `STUDENT` / `EMPLOYER` / `ADMIN` | Chi tiết ca; sinh viên nhận thêm Match Score và trạng thái đơn/chấm công |
+| PATCH | `/api/shifts/{shift_id}` | `EMPLOYER` (chủ ca) | Sửa ca chưa bắt đầu (chỉ gửi trường cần đổi). Đã có sinh viên nhận ca thì không đổi được giờ/địa điểm và không giảm được lương (`409`) |
 | PATCH | `/api/shifts/{shift_id}/status` | `EMPLOYER` (chủ ca) | Mở (`OPEN`) hoặc đóng (`CLOSED`) tuyển cho ca |
 | POST | `/api/shifts/{shift_id}/invitations` | `EMPLOYER` (chủ ca) | Mời sinh viên phù hợp lịch nhận ca (`INVITED`) |
 | GET | `/api/shifts/{shift_id}/applications` | `EMPLOYER` (chủ ca) | Danh sách đơn ứng tuyển của ca |
-| POST | `/api/applications` | `STUDENT` | Ứng tuyển vào ca mở (`{shift_id}`) |
+| POST | `/api/applications` | `STUDENT` | Ứng tuyển vào ca mở (`{shift_id}`); dùng lại được sau khi rút đơn |
+| POST | `/api/applications/{application_id}/withdraw` | `STUDENT` | Rút đơn `PENDING` (`WITHDRAWN`), doanh nghiệp được báo |
 | PATCH | `/api/applications/{application_id}/accept` | `EMPLOYER` (chủ ca) | Chấp nhận đơn `PENDING` và tự xếp ca vào lịch sinh viên |
 | PATCH | `/api/applications/{application_id}/reject` | `EMPLOYER` (chủ ca) | Từ chối đơn `PENDING` |
 | PATCH | `/api/applications/{application_id}/respond` | `STUDENT` | Trả lời lời mời `INVITED` (`{accept: true|false}`) |
 | POST | `/api/applications/{application_id}/cancel` | `EMPLOYER` (chủ ca) | Hủy ca đã nhận (`ACCEPTED`/`LEAVE_REQUESTED`) trước khi check-in |
-| POST | `/api/applications/{application_id}/leave-request` | `STUDENT` | Gửi yêu cầu xin nghỉ ca đã nhận trước khi check-in |
+| POST | `/api/applications/{application_id}/leave-request` | `STUDENT` | Gửi yêu cầu xin nghỉ ca đã nhận, trước giờ bắt đầu và khi chưa check-in |
 | PATCH | `/api/applications/{application_id}/leave-request` | `EMPLOYER` (chủ ca) | Duyệt hoặc từ chối yêu cầu xin nghỉ ca của sinh viên |
 | PATCH | `/api/applications/{application_id}/check-in` | `STUDENT` | Check-in ca đã nhận từ 30 phút trước đến giờ kết thúc |
 | PATCH | `/api/applications/{application_id}/check-out` | `STUDENT` | Check-out sau giờ kết thúc khi đã check-in |

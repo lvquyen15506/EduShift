@@ -128,7 +128,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     router.replace('/login');
   };
   const isActive = (href: string) =>
-    pathname === href || (href === '/shifts' && pathname.startsWith('/shifts/'));
+    pathname === href ||
+    (href === '/shifts' && pathname.startsWith('/shifts/')) ||
+    (href === '/pricing' && pathname === '/payments');
   const notificationTarget = (item: Notification) => notificationHref(role, item);
   const markRead = async () => {
     try {

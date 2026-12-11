@@ -529,6 +529,8 @@ def request_leave(
         raise HTTPException(404, 'Không tìm thấy ca đã nhận')
     if application.status != 'ACCEPTED' or application.checked_in_at:
         raise HTTPException(409, 'Ca này không thể xin nghỉ')
+    if application.shift.start_time <= datetime.utcnow():
+        raise HTTPException(409, 'Ca đã bắt đầu nên không thể xin nghỉ')
     application.status = 'LEAVE_REQUESTED'
     application.cancellation_reason = req.reason.strip()
     application.cancellation_requested_by = 'STUDENT'

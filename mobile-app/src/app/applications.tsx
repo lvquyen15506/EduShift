@@ -21,7 +21,7 @@ function groupApplications(items: StudentApplication[]): Section[] {
   return GROUP_ORDER.map((key) => ({
     key,
     title: GROUP_TITLES[key],
-    data: items.filter((item) => applicationGroup(item.status) === key),
+    data: items.filter((item) => applicationGroup(item) === key),
   })).filter((section) => section.data.length > 0);
 }
 

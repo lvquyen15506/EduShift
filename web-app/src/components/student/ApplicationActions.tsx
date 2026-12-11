@@ -210,9 +210,11 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
           >
             Check-in
           </Button>
-          <Button disabled={disabled} onClick={() => setLeaveOpen(true)}>
-            Xin nghỉ
-          </Button>
+          {new Date(app.start_time).getTime() > now && (
+            <Button disabled={disabled} onClick={() => setLeaveOpen(true)}>
+              Xin nghỉ
+            </Button>
+          )}
         </div>
         {hint(state.hint)}
       </>

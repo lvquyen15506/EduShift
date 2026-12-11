@@ -261,6 +261,10 @@
 .invitation-panel {
   margin: 10px 0;
 }
+/* The character counter hangs below the box; keep it clear of the modal buttons. */
+.ant-modal .ant-input-textarea-show-count {
+  margin-bottom: 26px;
+}
 @media (max-width: 1000px) {
   .application-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -270,8 +274,11 @@
   .application-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .shift-filters .filter-wide {
-    grid-column: auto;
+  /* Two compact columns, so results stay within reach on a phone. */
+  .shift-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
   }
   .action-row .ant-btn {
     flex: 1 1 auto;
