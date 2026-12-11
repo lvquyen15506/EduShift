@@ -130,7 +130,7 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     }
   });
 
-  test('create-shift validation blocks empty fields, end before start, and negative wage', async ({
+  test('create-shift validation blocks empty fields, end equal to start, and negative wage', async ({
     browser,
   }) => {
     const context = await browser.newContext();
@@ -157,19 +157,17 @@ test.describe('Flow: Shift lifecycle & validation', () => {
         .evaluate((el: HTMLInputElement) => !el.validity.valid);
       expect(emptyTitleInvalid).toBe(true);
 
-      // 2) End before start: custom submit handler renders error Alert
+      // 2) End equal to start (an earlier end means the next day): custom submit handler renders error Alert
       await page.locator('input[name="title"]').fill(uniquePrefix('invalid-time'));
       await page.locator('textarea[name="description"]').fill('Test validation');
       await page.locator('input[name="location"]').fill('Hà Nội');
       await page.locator('input[name="date"]').fill(futureDateString(4));
       await page.locator('input[name="hourly_rate"]').fill('50000');
       await page.locator('input[name="start"]').fill('18:00');
-      await page.locator('input[name="end"]').fill('10:00');
+      await page.locator('input[name="end"]').fill('18:00');
       await page.getByRole('button', { name: /Đăng ca & tìm ứng viên/i }).click();
 
-      await expect(page.locator('.ant-alert-error')).toContainText(
-        'Chọn thời gian trong tương lai và giờ kết thúc sau giờ bắt đầu.',
-      );
+      await expect(page.locator('.ant-alert-error')).toContainText('Giờ kết thúc phải khác giờ bắt đầu.');
       await expect(page).toHaveURL(/\/shifts\/new/);
 
       // 3) Negative wage: min=1000 constraint blocks submission
