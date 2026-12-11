@@ -12,12 +12,15 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
 from .database import Base
+
+SIMULATED_LABEL = '[Mô phỏng] '
 
 
 class User(Base):
@@ -76,12 +79,21 @@ class Employer(Base):
     __tablename__ = 'employers'
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     company_name = Column(String(200), nullable=False)
+    # Seen by the employer and admins only: for a household business it is a personal ID number.
+    tax_code = Column(String(14))
     address = Column(String(300))
     phone = Column(String(30))
     is_verified = Column(Boolean, default=False)
+    # Demo business: set by an admin at creation and never changed afterwards.
+    is_simulated = Column(Boolean, nullable=False, default=False, server_default=false())
     average_rating = Column(Float, nullable=True)
     user = relationship('User', back_populates='employer_profile')
     shifts = relationship('JobShift', back_populates='employer', cascade='all, delete-orphan')
+
+    @property
+    def display_name(self) -> str:
+        """Name for everyone but the owner. The label comes first so a cut-off name still shows it."""
+        return SIMULATED_LABEL + self.company_name if self.is_simulated else self.company_name
 
 
 class EmployerFollow(Base):

@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from ..core.tax_code import normalize_tax_code
+
 
 class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -12,6 +14,12 @@ class ProfileUpdate(BaseModel):
     major: str | None = Field(default=None, max_length=200)
     skills: str | None = Field(default=None, max_length=1000)
     address: str | None = Field(default=None, max_length=300)
+    tax_code: str | None = Field(default=None, max_length=30)
+
+    @field_validator('tax_code')
+    @classmethod
+    def check_tax_code(cls, value: str | None) -> str | None:
+        return normalize_tax_code(value)
 
 
 class AvatarUpdate(BaseModel):

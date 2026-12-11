@@ -160,7 +160,7 @@ def withdraw_invitations(db: Session, shift: models.JobShift) -> None:
                 user_id=application.student_id,
                 shift_id=shift.id,
                 title='Lời mời không còn hiệu lực',
-                body=f'{shift.employer.company_name} đã đóng tuyển ca {shift.title}.',
+                body=f'{shift.employer.display_name} đã đóng tuyển ca {shift.title}.',
                 kind='INVITATION',
             )
         )
@@ -215,7 +215,7 @@ def invite(
             user_id=student.user_id,
             shift_id=shift.id,
             title='Lời mời nhận ca làm',
-            body=f'{shift.employer.company_name} mời bạn nhận ca {shift.title}.',
+            body=f'{shift.employer.display_name} mời bạn nhận ca {shift.title}.',
             kind='INVITATION',
         )
     )

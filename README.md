@@ -104,7 +104,7 @@ Các API mới: `GET /api/public/shifts`, `GET /api/employer/plan`,
 Chi tiết payload và quyền truy cập có tại `/docs` của API.
 
 Trang `/pricing`, `/support`, `/terms` và `/privacy` mở công khai. Điều khoản và
-chính sách quyền riêng tư (theo Nghị định 13/2023/NĐ-CP) có hiệu lực từ 07/12/2026; email
+chính sách quyền riêng tư (theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP) có hiệu lực từ 11/12/2026; email
 hỗ trợ lấy từ `NEXT_PUBLIC_SUPPORT_EMAIL` lúc build image web (mặc định
 `support@edushift.site`; CI dùng biến repo `SUPPORT_EMAIL`). Người dùng có thể tự tải dữ liệu
 (`GET /api/me/export`) và xoá tài khoản (`DELETE /api/me`). Trước khi mở thanh

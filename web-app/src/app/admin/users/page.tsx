@@ -14,10 +14,12 @@ import {
   Switch,
   Table,
   Tag,
+  Typography,
   message,
 } from 'antd';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { isValidTaxCode, TAX_CODE_RULE_MESSAGE } from '@/lib/tax-code';
 import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 
 type User = {
@@ -28,6 +30,8 @@ type User = {
   role: string;
   created_at: string;
   is_verified: boolean | null;
+  tax_code: string | null;
+  is_simulated: boolean;
   is_active: boolean;
   deleted_at: string | null;
 };
@@ -41,6 +45,9 @@ export default function AdminUsers() {
   const [editing, setEditing] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
+  const formRole = Form.useWatch('role', form);
+  const formSimulated = Form.useWatch('is_simulated', form);
+  const simulated = editing ? editing.is_simulated : Boolean(formSimulated);
   const [msg, holder] = message.useMessage();
   useEffect(() => {
     api<User[]>('/api/admin/users')
@@ -151,12 +158,31 @@ export default function AdminUsers() {
             <Table
               rowKey="id"
               dataSource={rows}
-              scroll={{ x: 850 }}
+              scroll={{ x: 1100 }}
               locale={{ emptyText: <Empty description="Không có tài khoản phù hợp" /> }}
               columns={[
                 { title: 'Tên', dataIndex: 'name' },
                 { title: 'Username', dataIndex: 'username' },
                 { title: 'Email', dataIndex: 'email' },
+                {
+                  title: 'Mã số thuế',
+                  width: 170,
+                  render: (_: unknown, row: User) =>
+                    row.role !== 'EMPLOYER' ? null : row.is_simulated ? (
+                      <Tag color="purple">Mô phỏng</Tag>
+                    ) : row.tax_code ? (
+                      <Space orientation="vertical" size={0}>
+                        <Typography.Text copyable style={{ whiteSpace: 'nowrap' }}>
+                          {row.tax_code}
+                        </Typography.Text>
+                        <a href="https://tracuunnt.gdt.gov.vn" target="_blank" rel="noopener noreferrer">
+                          Tra cứu thuế
+                        </a>
+                      </Space>
+                    ) : (
+                      <Tag color="orange">Chưa có</Tag>
+                    ),
+                },
                 { title: 'Vai trò', dataIndex: 'role', render: (v: string) => <Tag>{v}</Tag> },
                 {
                   title: 'Trạng thái',
@@ -178,6 +204,12 @@ export default function AdminUsers() {
                           <Button
                             size="small"
                             loading={busy === row.id}
+                            disabled={!row.is_verified && !row.tax_code && !row.is_simulated}
+                            title={
+                              !row.is_verified && !row.tax_code && !row.is_simulated
+                                ? 'Cần mã số thuế trước khi duyệt'
+                                : undefined
+                            }
                             onClick={() => void action(row, 'verify')}
                           >
                             {row.is_verified ? 'Thu hồi duyệt' : 'Duyệt'}
@@ -255,6 +287,32 @@ export default function AdminUsers() {
                 ]}
               />
             </Form.Item>
+            {!editing && formRole === 'EMPLOYER' && (
+              <Form.Item
+                name="is_simulated"
+                label="Doanh nghiệp mô phỏng"
+                valuePropName="checked"
+                extra="Dùng để demo, đăng ca được ngay và không cần mã số thuế. Sinh viên luôn thấy nhãn “Mô phỏng”. Không đổi lại được sau khi tạo."
+              >
+                <Switch />
+              </Form.Item>
+            )}
+            {formRole === 'EMPLOYER' && !simulated && (
+              <Form.Item
+                name="tax_code"
+                label="Mã số thuế"
+                rules={[
+                  {
+                    validator: (_, value?: string | null) =>
+                      !value?.trim() || isValidTaxCode(value)
+                        ? Promise.resolve()
+                        : Promise.reject(new Error(TAX_CODE_RULE_MESSAGE)),
+                  },
+                ]}
+              >
+                <Input maxLength={20} />
+              </Form.Item>
+            )}
             {editing && (
               <Form.Item name="is_active" label="Hoạt động" valuePropName="checked">
                 <Switch />

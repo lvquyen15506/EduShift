@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Alert, Avatar, Button, Card, Empty, Skeleton, Tag } from 'antd';
 import { ArrowLeftOutlined, EnvironmentOutlined, StarFilled, TeamOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import SimulatedNotice from '@/components/student/SimulatedNotice';
 import { api } from '@/lib/api';
 import { formatDate, formatDateTime, formatShiftRange } from '@/lib/vn-time';
 type Review = { rating: number; comment?: string; created_at: string; shift_title?: string };
@@ -18,6 +19,7 @@ type Profile = {
   address?: string;
   phone?: string;
   verified?: boolean;
+  is_simulated?: boolean;
   open_shifts?: {
     id: string;
     title: string;
@@ -111,21 +113,24 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
                   </p>
                 </div>
               </div>
+              {data.is_simulated && <SimulatedNotice />}
               <div className="profile-grid">
                 <Card className="profile-avatar-card">
                   <div className="profile-avatar-banner" aria-hidden="true">
                     {isStudent ? <TeamOutlined /> : <EnvironmentOutlined />}
                   </div>
                   <Avatar size={112} className="profile-avatar">
-                    {data.name.slice(0, 1).toUpperCase()}
+                    {data.name.replace('[Mô phỏng] ', '').slice(0, 1).toUpperCase()}
                   </Avatar>
                   <h2>{data.name}</h2>
                   <p className="profile-role">
                     {isStudent
                       ? [data.university, data.major].filter(Boolean).join(' · ') || 'Sinh viên EduShift'
-                      : data.verified
-                        ? 'Doanh nghiệp đã xác minh'
-                        : 'Doanh nghiệp EduShift'}
+                      : data.is_simulated
+                        ? 'Doanh nghiệp mô phỏng'
+                        : data.verified
+                          ? 'Doanh nghiệp đã xác minh'
+                          : 'Doanh nghiệp EduShift'}
                   </p>
                   <div className="profile-rating">
                     <StarFilled />{' '}

@@ -1,4 +1,4 @@
-"""Self-service data export and account deletion (Nghị định 13/2023/NĐ-CP).
+"""Self-service data export and account deletion (Luật 91/2025/QH15, Nghị định 356/2025/NĐ-CP).
 
 Deletion decisions per table (the user row itself is kept as an anonymised tombstone because
 applications, reviews, payments and the admin audit log reference it):
@@ -135,7 +135,7 @@ def _student_export(db: Session, user: models.User) -> dict:
             {
                 **_row(a, frozenset({'student_id'})),
                 'shift_title': a.shift.title,
-                'employer_name': a.shift.employer.company_name,
+                'employer_name': a.shift.employer.display_name,
             }
             for a in applications
         ],
@@ -279,7 +279,7 @@ def _wind_down_employer(db: Session, user: models.User) -> None:
     db.query(models.EmployerFollow).filter_by(employer_id=user.id).delete(synchronize_session=False)
     profile = user.employer_profile
     profile.company_name = DELETED_NAME
-    profile.address = profile.phone = None
+    profile.address = profile.phone = profile.tax_code = None
     profile.is_verified = False
 
 

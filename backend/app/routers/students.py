@@ -64,7 +64,7 @@ def student_applications(user: models.User = Depends(require_role('STUDENT')), d
             'shift_id': str(a.shift_id),
             'title': a.shift.title,
             'company_id': str(a.shift.employer_id),
-            'company_name': a.shift.employer.company_name,
+            'company_name': a.shift.employer.display_name,
             'location': a.shift.location,
             'hourly_rate': a.shift.hourly_rate,
             'start_time': utc_aware(a.shift.start_time).isoformat(),
@@ -119,7 +119,7 @@ def student_public_profile(
                 'id': str(a.id),
                 'shift_id': str(a.shift_id),
                 'title': a.shift.title,
-                'company_name': a.shift.employer.company_name,
+                'company_name': a.shift.employer.display_name,
                 'status': a.status,
                 'start_time': utc_aware(a.shift.start_time).isoformat(),
             }
@@ -147,7 +147,7 @@ def followed_employers(user: models.User = Depends(require_role('STUDENT')), db:
         .all()
     )
     return [
-        {'id': str(employer.user_id), 'name': employer.company_name, 'rating': employer.average_rating}
+        {'id': str(employer.user_id), 'name': employer.display_name, 'rating': employer.average_rating}
         for _, employer in rows
     ]
 

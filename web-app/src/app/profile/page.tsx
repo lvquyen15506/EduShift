@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import ChangePasswordForm from '@/components/account/ChangePasswordForm';
+import { isValidTaxCode, TAX_CODE_RULE_MESSAGE } from '@/lib/tax-code';
 import { api, authHeaders, mediaUrl } from '@/lib/api';
 import { API_URL, clearSession, updateStoredUser } from '@/lib/auth';
 
@@ -30,6 +31,8 @@ type Account = {
     major?: string;
     skills?: string;
     address?: string;
+    tax_code?: string | null;
+    is_simulated?: boolean;
   } | null;
 };
 const roleFields: Record<Role, { key: string; label: string; max: number; required?: boolean }[]> = {
@@ -44,6 +47,7 @@ const roleFields: Record<Role, { key: string; label: string; max: number; requir
     { key: 'company_name', label: 'Tên doanh nghiệp', max: 200, required: true },
     { key: 'phone', label: 'Số điện thoại', max: 30 },
     { key: 'address', label: 'Địa chỉ', max: 300 },
+    { key: 'tax_code', label: 'Mã số thuế', max: 20 },
   ],
   ADMIN: [],
 };
@@ -94,7 +98,7 @@ export default function ProfilePage() {
         const values: Record<string, string> = { username: data.username || '', email: data.email || '' };
         for (const field of roleFields[data.role]) {
           const value = data.profile?.[field.key as keyof NonNullable<Account['profile']>];
-          values[field.key] = value || '';
+          values[field.key] = typeof value === 'string' ? value : '';
         }
         setFields(values);
       })
@@ -111,6 +115,11 @@ export default function ProfilePage() {
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!account) return;
+    if (fields.tax_code?.trim() && !isValidTaxCode(fields.tax_code)) {
+      setSuccess('');
+      setError(TAX_CODE_RULE_MESSAGE);
+      return;
+    }
     setSaving(true);
     setError('');
     setSuccess('');
@@ -314,17 +323,19 @@ export default function ProfilePage() {
                     <h2>{account.role === 'STUDENT' ? 'Thông tin sinh viên' : 'Thông tin doanh nghiệp'}</h2>
                   )}
                   <div className="profile-form-row">
-                    {roleFields[account.role].map((field) => (
-                      <label key={field.key}>
-                        {field.label}
-                        <input
-                          value={fields[field.key] || ''}
-                          maxLength={field.max}
-                          required={field.required}
-                          onChange={(event) => setFields({ ...fields, [field.key]: event.target.value })}
-                        />
-                      </label>
-                    ))}
+                    {roleFields[account.role]
+                      .filter((field) => field.key !== 'tax_code' || !account.profile?.is_simulated)
+                      .map((field) => (
+                        <label key={field.key}>
+                          {field.label}
+                          <input
+                            value={fields[field.key] || ''}
+                            maxLength={field.max}
+                            required={field.required}
+                            onChange={(event) => setFields({ ...fields, [field.key]: event.target.value })}
+                          />
+                        </label>
+                      ))}
                   </div>
                   <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>
                     Lưu thay đổi

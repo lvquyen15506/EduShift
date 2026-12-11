@@ -28,6 +28,7 @@ export async function adminLogin(): Promise<LoginResponse> {
 export async function createUnverifiedEmployerViaApi(
   prefix: string,
   password = 'EduShift123!',
+  taxCode: string | null = '0300588569',
 ): Promise<{
   id: string;
   username: string;
@@ -52,6 +53,7 @@ export async function createUnverifiedEmployerViaApi(
       password,
       role: 'EMPLOYER',
       name: companyName,
+      tax_code: taxCode,
     }),
   });
   if (!createRes.ok) {

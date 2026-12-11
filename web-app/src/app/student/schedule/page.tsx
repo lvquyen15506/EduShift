@@ -47,6 +47,7 @@ export default function StudentSchedule() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [schoolUser, setSchoolUser] = useState('');
   const [schoolPass, setSchoolPass] = useState('');
+  const [schoolConsent, setSchoolConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -127,10 +128,11 @@ export default function StudentSchedule() {
     setSyncOpen(false);
     setSchoolUser('');
     setSchoolPass('');
+    setSchoolConsent(false);
   }
   async function syncSchool(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !schoolUser.trim() || !schoolPass) return;
+    if (busy || !schoolUser.trim() || !schoolPass || !schoolConsent) return;
     setBusy(true);
     try {
       const result = await api<{ synced: number }>('/api/schedules/sync-school', {
@@ -323,7 +325,7 @@ export default function StudentSchedule() {
               </div>
             ) : (
               <div className="schedule-empty panel">
-                <Empty description="Chưa có lịch. Hãy thêm lịch hoặc đồng bộ từ cổng trường." />
+                <Empty description="Chưa có lịch. Hãy thêm lịch học để được xếp hạng đúng khi doanh nghiệp tìm người." />
               </div>
             ))}
         </section>
@@ -371,7 +373,13 @@ export default function StudentSchedule() {
         </Modal>
         <Modal title="Đồng bộ lịch trường" open={syncOpen} onCancel={closeSync} footer={null} destroyOnHidden>
           <form className="schedule-form" onSubmit={syncSchool}>
-            <p>Thông tin cổng trường chỉ dùng cho lần đồng bộ này. Lịch tự thêm vẫn được giữ lại.</p>
+            <Alert
+              type="warning"
+              showIcon
+              title="Mật khẩu được gửi cho bên thứ ba"
+              description="Để lấy lịch, EduShift chuyển tài khoản và mật khẩu cổng trường của bạn tới dịch vụ lichhocsv.com, không do EduShift quản lý. EduShift không lưu mật khẩu này. Nếu không muốn chia sẻ, hãy đóng cửa sổ và tự thêm lịch."
+            />
+            <p>Lịch bạn tự thêm vẫn được giữ lại sau khi đồng bộ.</p>
             <label>
               Tài khoản cổng trường
               <input
@@ -393,9 +401,18 @@ export default function StudentSchedule() {
                 placeholder="Mật khẩu"
               />
             </label>
+            <label className="schedule-consent">
+              <input
+                type="checkbox"
+                checked={schoolConsent}
+                onChange={(event) => setSchoolConsent(event.target.checked)}
+                required
+              />
+              <span>Tôi đồng ý gửi tài khoản và mật khẩu cổng trường tới lichhocsv.com để lấy lịch học.</span>
+            </label>
             <div className="schedule-form-footer">
               <Button onClick={closeSync}>Hủy</Button>
-              <Button type="primary" htmlType="submit" loading={busy}>
+              <Button type="primary" htmlType="submit" loading={busy} disabled={!schoolConsent}>
                 Đồng bộ ngay
               </Button>
             </div>

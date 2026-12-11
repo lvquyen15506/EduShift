@@ -255,6 +255,13 @@
   font-size: 12px;
   font-weight: 700;
 }
+.schedule-form .schedule-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-weight: 500;
+  line-height: 1.5;
+}
 .schedule-form input,
 .schedule-form select {
   width: 100%;
@@ -265,6 +272,13 @@
   background: #fff;
   color: var(--ink);
   font: inherit;
+}
+.schedule-form .schedule-consent input {
+  flex: none;
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--magenta);
 }
 .schedule-form-times {
   display: grid;

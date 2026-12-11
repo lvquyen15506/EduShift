@@ -130,10 +130,11 @@ def employer_public_profile(
     open_shifts = [s for s in shifts if s.status == 'OPEN' and s.start_time > datetime.utcnow()]
     return {
         'id': str(employer.user_id),
-        'name': employer.company_name,
+        'name': employer.display_name,
         'address': employer.address,
         'phone': employer.phone,
-        'verified': employer.is_verified,
+        'verified': bool(employer.is_verified and not employer.is_simulated),
+        'is_simulated': employer.is_simulated,
         'rating': employer.average_rating,
         'following': following,
         'open_shifts': [

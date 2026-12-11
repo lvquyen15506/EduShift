@@ -124,7 +124,7 @@ def _chat_sources(db: Session, message: str):
                 shift.description or '',
                 shift.location or '',
                 shift.required_skills or '',
-                shift.employer.company_name or '',
+                shift.employer.display_name or '',
             ]
         )
         score = len(tokens.intersection(_chat_tokens(text_value)))
@@ -136,7 +136,7 @@ def _chat_sources(db: Session, message: str):
                         'type': 'shift',
                         'id': str(shift.id),
                         'title': shift.title,
-                        'company_name': shift.employer.company_name,
+                        'company_name': shift.employer.display_name,
                         'location': shift.location,
                         'start_time': shift.start_time.isoformat(),
                         'hourly_rate': shift.hourly_rate,

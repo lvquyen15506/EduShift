@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Alert } from 'antd';
 import { api } from '@/lib/api';
 
@@ -37,7 +38,13 @@ export default function VerificationNotice() {
       type="warning"
       showIcon
       title="Tài khoản đang chờ duyệt"
-      description="Quản trị viên EduShift cần xác minh doanh nghiệp trước khi bạn đăng ca. Bạn sẽ nhận thông báo khi được duyệt."
+      description={
+        <>
+          Quản trị viên EduShift cần xác minh doanh nghiệp trước khi bạn đăng ca. Hãy kiểm tra{' '}
+          <Link href="/profile">mã số thuế trong hồ sơ</Link>; thiếu mã này thì chưa thể duyệt. Bạn sẽ nhận
+          thông báo khi được duyệt.
+        </>
+      }
       style={{ marginBottom: 20 }}
     />
   );

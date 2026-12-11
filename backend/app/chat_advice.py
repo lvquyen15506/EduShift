@@ -92,7 +92,7 @@ def schedule_advice_context(schedules, shifts, now: datetime) -> list[dict]:
                 'type': 'advised_shift',
                 'id': str(shift.id),
                 'title': shift.title,
-                'company_name': shift.employer.company_name,
+                'company_name': shift.employer.display_name,
                 'location': shift.location,
                 'start_time': local_time(shift.start_time),
                 'end_time': local_time(shift.end_time),

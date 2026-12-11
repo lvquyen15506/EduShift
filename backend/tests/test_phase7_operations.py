@@ -71,7 +71,17 @@ def test_verified_employer_invites_and_decides_applications(verified_register):
         assert post_shift(employer, 0).status_code == 403
         verify_path = '/api/admin/employers/' + employer_id + '/verify'
         assert client.patch(verify_path, headers=employer, json={'is_verified': True}).status_code == 403
+        # An admin cannot approve a business nobody can look up.
+        assert client.patch(verify_path, headers=admin, json={'is_verified': True}).status_code == 409
+        tax = {'tax_code': '0300588569'}
+        assert client.patch('/api/auth/profile', headers=employer, json=tax).status_code == 200
         assert client.patch(verify_path, headers=admin, json={'is_verified': True}).status_code == 200
+        other_tax = {'tax_code': '0101248141'}
+        assert client.patch('/api/auth/profile', headers=employer, json=other_tax).status_code == 409
+        assert client.patch('/api/auth/profile', headers=employer, json={'tax_code': ''}).status_code == 409
+        assert client.patch('/api/auth/profile', headers=student, json=tax).status_code == 422
+        public = client.get(f'/api/employers/{employer_id}/profile', headers=student)
+        assert public.status_code == 200 and '0300588569' not in public.text
         assert (
             next(
                 item

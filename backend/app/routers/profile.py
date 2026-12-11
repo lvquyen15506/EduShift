@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..core.deps import get_db, user_or_401
+from ..core.tax_code import SIMULATED_TAX_CODE
 from ..schemas.profile import AvatarUpdate, ProfileUpdate
 from ..services.avatars import decode_data_url, set_user_avatar
 from ..services.profile import account_dict
@@ -17,7 +18,7 @@ def update_profile(
     updates = req.model_dump(exclude_unset=True)
     role_fields = {
         'STUDENT': {'full_name', 'phone', 'university', 'major', 'skills'},
-        'EMPLOYER': {'company_name', 'phone', 'address'},
+        'EMPLOYER': {'company_name', 'phone', 'address', 'tax_code'},
         'ADMIN': set(),
     }
     allowed = {'username', 'email'} | role_fields.get(user.role, set())
@@ -45,6 +46,16 @@ def update_profile(
         raise HTTPException(422, 'Cần giữ ít nhất email hoặc tên đăng nhập')
     profile = user.student_profile or user.employer_profile
     if profile:
+        if user.role == 'EMPLOYER' and profile.is_simulated and updates.get('tax_code'):
+            raise HTTPException(409, SIMULATED_TAX_CODE)
+        if (
+            user.role == 'EMPLOYER'
+            and profile.is_verified
+            and profile.tax_code
+            and updates.get('tax_code', profile.tax_code) != profile.tax_code
+        ):
+            # The approval was given for this business, not for another one.
+            raise HTTPException(409, 'Doanh nghiệp đã được duyệt. Hãy liên hệ hỗ trợ để đổi mã số thuế.')
         for field in role_fields[user.role] & set(updates):
             value = updates[field]
             value = value.strip() if isinstance(value, str) else value

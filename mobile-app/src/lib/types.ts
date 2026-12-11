@@ -17,6 +17,8 @@ export type Shift = {
   title: string;
   description: string;
   company_name: string;
+  /** Demo employer; missing on older servers. */
+  is_simulated?: boolean;
   location: string;
   latitude?: number | null;
   longitude?: number | null;
@@ -38,6 +40,8 @@ export type EmployerProfile = {
   address?: string | null;
   phone?: string | null;
   verified: boolean;
+  /** Demo employer; missing on older servers. */
+  is_simulated?: boolean;
   rating: number | null;
   following: boolean;
   open_shifts?: {

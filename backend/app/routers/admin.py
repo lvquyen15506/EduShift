@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from .. import models
 from ..core.deps import get_db, require_role
 from ..core.security import pwd_context, revoke_user_sessions
+from ..core.tax_code import SIMULATED_TAX_CODE
 from ..schemas.admin import AdminUserCreate, AdminUserUpdate, SystemSettingUpdate, VerificationUpdate
 from ..schemas.notifications import NotificationPolicyUpdate
 from ..services.admin import (
@@ -50,7 +51,7 @@ def admin_dashboard(user: models.User = Depends(require_role('ADMIN')), db: Sess
                 'id': str(u.id),
                 'name': u.student_profile.full_name
                 if u.student_profile
-                else u.employer_profile.company_name
+                else u.employer_profile.display_name
                 if u.employer_profile
                 else u.username or u.email,
                 'email': u.email,
@@ -145,8 +146,17 @@ def admin_create_user(
         if req.role == 'STUDENT':
             db.add(models.Student(user_id=u.id, full_name=req.name))
         elif req.role == 'EMPLOYER':
-            db.add(models.Employer(user_id=u.id, company_name=req.name, is_verified=False))
-        audit_admin(db, actor.id, 'USER_CREATE', u.id, {'role': req.role})
+            db.add(
+                models.Employer(
+                    user_id=u.id,
+                    company_name=req.name,
+                    tax_code=req.tax_code,
+                    # Nothing to look up for a demo business: creating it is the approval.
+                    is_verified=req.is_simulated,
+                    is_simulated=req.is_simulated,
+                )
+            )
+        audit_admin(db, actor.id, 'USER_CREATE', u.id, {'role': req.role, 'is_simulated': req.is_simulated})
         db.commit()
         db.refresh(u)
     except IntegrityError as exc:
@@ -213,9 +223,19 @@ def admin_update_user(
             u.student_profile.full_name = changes['name']
         elif u.employer_profile:
             u.employer_profile.company_name = changes['name']
+    if changes.get('tax_code') and u.employer_profile:
+        if u.employer_profile.is_simulated:
+            raise HTTPException(409, SIMULATED_TAX_CODE)
+        u.employer_profile.tax_code = changes['tax_code']
     if role_changed or changes.get('is_active') is False:
         revoke_user_sessions(db, u)
-    audit_admin(db, actor.id, 'USER_UPDATE', u.id, {k: v for k, v in changes.items() if k != 'password'})
+    audit_admin(
+        db,
+        actor.id,
+        'USER_UPDATE',
+        u.id,
+        {k: '***' if k == 'tax_code' else v for k, v in changes.items() if k != 'password'},
+    )
     try:
         db.commit()
         db.refresh(u)
@@ -307,7 +327,7 @@ def admin_shifts(user: models.User = Depends(require_role('ADMIN')), db: Session
         .order_by(models.JobShift.created_at.desc())
         .all()
     )
-    return [{**shift_dict(s), 'company_name': s.employer.company_name} for s in shifts]
+    return [shift_dict(s) for s in shifts]
 
 
 @router.patch('/api/admin/employers/{employer_id}/verify')
@@ -320,6 +340,8 @@ def verify_employer(
     employer = db.query(models.Employer).filter(models.Employer.user_id == employer_id).first()
     if not employer:
         raise HTTPException(404, 'Không tìm thấy doanh nghiệp')
+    if req.is_verified and not employer.tax_code and not employer.is_simulated:
+        raise HTTPException(409, 'Doanh nghiệp chưa có mã số thuế nên chưa thể duyệt')
     employer.is_verified = req.is_verified
     db.add(
         build_notification(

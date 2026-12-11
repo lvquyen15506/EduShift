@@ -75,7 +75,11 @@ export default function EmployerProfileScreen() {
         <Text style={styles.eyebrow}>DOANH NGHIỆP EDUSHIFT</Text>
         <Text style={styles.title}>{profile.name}</Text>
         <Text style={styles.muted}>
-          {profile.verified ? '✓ Đã xác minh' : 'Chưa xác minh'}
+          {profile.is_simulated
+            ? 'Doanh nghiệp mô phỏng, ca làm không có thật'
+            : profile.verified
+              ? '✓ Đã xác minh'
+              : 'Chưa xác minh'}
           {profile.address ? ' · ' + profile.address : ''}
         </Text>
         <Text style={styles.rating}>

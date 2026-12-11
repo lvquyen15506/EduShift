@@ -45,6 +45,8 @@ def admin_user_dict(u: models.User):
         'role': u.role,
         'created_at': u.created_at.isoformat(),
         'is_verified': u.employer_profile.is_verified if u.employer_profile else None,
+        'tax_code': u.employer_profile.tax_code if u.employer_profile else None,
+        'is_simulated': bool(u.employer_profile and u.employer_profile.is_simulated),
         'is_active': u.is_active,
         'deleted_at': u.deleted_at,
     }

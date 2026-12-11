@@ -433,7 +433,9 @@ export default function Schedule() {
           <ScrollView contentContainerStyle={styles.modal}>
             <Text style={styles.modalTitle}>Đồng bộ lịch trường</Text>
             <Text style={styles.hint}>
-              Thông tin cổng trường chỉ dùng cho lần đồng bộ này và không được lưu trong ứng dụng.
+              Để lấy lịch, EduShift chuyển tài khoản và mật khẩu cổng trường của bạn tới dịch vụ bên thứ ba
+              lichhocsv.com, không do EduShift quản lý. EduShift không lưu mật khẩu này. Nếu không muốn chia
+              sẻ, hãy bấm Hủy và tự thêm lịch hoặc nhập từ tệp.
             </Text>
             <Text style={styles.label}>Tài khoản cổng trường</Text>
             <TextInput
@@ -455,7 +457,7 @@ export default function Schedule() {
             />
             {formError ? <Text style={styles.error}>{formError}</Text> : null}
             <ActionButton
-              title="Đồng bộ ngay"
+              title="Đồng ý gửi và đồng bộ"
               onPress={() => {
                 void syncSchool();
               }}

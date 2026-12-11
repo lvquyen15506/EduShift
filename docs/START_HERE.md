@@ -157,7 +157,7 @@ API và `push-worker` chạy `python -m app.db_bootstrap` trước khi khởi đ
 PostgreSQL advisory lock để tránh chạy trùng). Với database cũ chưa có
 `alembic_version`, bootstrap chạy tập câu lệnh legacy đóng băng một lần cuối,
 đánh dấu `0001_baseline` (`alembic stamp 0001_baseline`) rồi `alembic upgrade head`;
-với database mới hoặc đã được Alembic quản lý, bootstrap chạy `alembic upgrade head`. Revision hiện tại: `0001_baseline` → `0002_avatar_key` → `0003_payment_gateway_mock` (thêm cột cổng thanh toán, đổi trạng thái `SUCCESS` thành `SUCCEEDED`). Sau bản phát hành có `0002`, chạy một lần `python -m app.scripts.migrate_avatars` (xem `deploy/README.md`).
+với database mới hoặc đã được Alembic quản lý, bootstrap chạy `alembic upgrade head`. Revision hiện tại: `0001_baseline` → `0002_avatar_key` → `0003_payment_gateway_mock` (thêm cột cổng thanh toán, đổi trạng thái `SUCCESS` thành `SUCCEEDED`) → `0004_employer_tax_code` (mã số thuế doanh nghiệp) → `0005_simulated_employer` (doanh nghiệp mô phỏng). Sau bản phát hành có `0002`, chạy một lần `python -m app.scripts.migrate_avatars` (xem `deploy/README.md`).
 Luôn backup trước khi cập nhật và xem log sau khi API healthy. Dữ liệu cũ
 không bị seed hoặc ghi đè. Nếu triển khai qua GitHub Actions, merge vào `main`
 sẽ publish image và script `deploy/deploy.sh` health check rồi rollback image

@@ -28,7 +28,7 @@ def test_context_uses_only_supplied_student_schedule_and_future_shifts():
     free = SimpleNamespace(
         title='Rảnh', type='FREE', start_time=now + timedelta(hours=4), end_time=now + timedelta(hours=8)
     )
-    company = SimpleNamespace(company_name='Quán A')
+    company = SimpleNamespace(display_name='Quán A')
     shift = SimpleNamespace(
         id='shift-1',
         title='Phục vụ',

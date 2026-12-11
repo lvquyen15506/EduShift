@@ -62,7 +62,7 @@ def _public_shifts(db: Session, limit: int, offset: int) -> dict:
             {
                 'id': shift.id,
                 'title': shift.title,
-                'company_name': shift.employer.company_name,
+                'company_name': shift.employer.display_name,
                 'location': shift.location,
                 'start_time': shift.start_time.replace(tzinfo=UTC),
                 'end_time': shift.end_time.replace(tzinfo=UTC),

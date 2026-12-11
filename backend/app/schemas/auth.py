@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from ..core.security import validate_new_password
+from ..core.tax_code import normalize_tax_code
 
 
 class RegisterRequest(BaseModel):
@@ -12,10 +13,16 @@ class RegisterRequest(BaseModel):
     role: str
     full_name: str | None = None
     company_name: str | None = None
+    tax_code: str | None = None
     phone: str | None = None
     university: str | None = None
     major: str | None = None
     address: str | None = None
+
+    @field_validator('tax_code')
+    @classmethod
+    def check_tax_code(cls, value: str | None) -> str | None:
+        return normalize_tax_code(value)
 
     @field_validator('password')
     @classmethod

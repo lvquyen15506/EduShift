@@ -33,9 +33,10 @@ DNS, Nginx, SMTP và cập nhật VPS nằm trong [START_HERE.md](START_HERE.md)
 ## 3. Luồng dữ liệu chính
 
 1. Đăng ký tạo `users` và profile sau khi OTP hợp lệ.
-2. Admin xác minh employer.
+2. Admin tra mã số thuế rồi xác minh employer; thiếu mã thì chưa duyệt được.
+   Doanh nghiệp mô phỏng (chỉ admin tạo) không cần mã và luôn hiện nhãn `[Mô phỏng]`.
 3. Employer tạo `shifts`; quota được khóa và trừ trong transaction.
-4. Student tạo `applications`; matching so lịch học và kỹ năng.
+4. Student tạo `applications`; matching là luật tính điểm theo lịch, kỹ năng, đánh giá và khoảng cách (không dùng AI); AI chỉ dùng cho chat.
 5. Employer accept tạo schedule nguồn `SHIFT` và notification cho hai bên.
 6. Check-in/out và hoàn tất cập nhật application; review cập nhật điểm trung bình.
 7. Cancellation/leave lưu lý do, người yêu cầu và trạng thái duyệt.

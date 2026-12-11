@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BrandLogo } from '@/components/Branding';
 import OtpCodeInput from '@/components/OtpCodeInput';
 import { API_URL, setSession } from '@/lib/auth';
+import { isValidTaxCode, TAX_CODE_RULE_MESSAGE } from '@/lib/tax-code';
 import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 import styles from './register.module.css';
 
@@ -14,6 +15,7 @@ export default function RegisterPage() {
   const [role, setRole] = useState<Role>('STUDENT');
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
+  const [taxCode, setTaxCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [consent, setConsent] = useState(false);
@@ -27,6 +29,7 @@ export default function RegisterPage() {
   const changeRole = (nextRole: Role) => {
     setRole(nextRole);
     setIdentifier('');
+    setTaxCode('');
     setName('');
     setEmail('');
     setPassword('');
@@ -58,6 +61,10 @@ export default function RegisterPage() {
       setError(PASSWORD_RULE_MESSAGE);
       return;
     }
+    if (!isStudent && !isValidTaxCode(taxCode)) {
+      setError(TAX_CODE_RULE_MESSAGE);
+      return;
+    }
     setLoading(true);
     try {
       await post('/api/auth/register', {
@@ -67,6 +74,7 @@ export default function RegisterPage() {
         email: email.trim().toLowerCase(),
         full_name: isStudent ? name.trim() : null,
         company_name: isStudent ? null : name.trim(),
+        tax_code: isStudent ? null : taxCode.trim(),
       });
       setStage('verify');
       setCode('');
@@ -202,6 +210,25 @@ export default function RegisterPage() {
                     />
                   </div>
                 )}
+                {!isStudent && (
+                  <div className={styles.field}>
+                    <label htmlFor="register-tax-code">Mã số thuế</label>
+                    <input
+                      id="register-tax-code"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={20}
+                      aria-describedby="register-tax-code-hint"
+                      placeholder="10 số, hoặc 12 số với hộ kinh doanh"
+                      value={taxCode}
+                      onChange={(event) => setTaxCode(event.target.value)}
+                      required
+                    />
+                    <small id="register-tax-code-hint">
+                      Chỉ quản trị viên EduShift xem được, để xác minh trước khi duyệt đăng ca.
+                    </small>
+                  </div>
+                )}
                 <div className={styles.field}>
                   <label htmlFor="register-email">Email nhận mã OTP</label>
                   <input
@@ -237,7 +264,7 @@ export default function RegisterPage() {
                   <span>
                     Tôi đã đọc và đồng ý với <Link href="/terms">Điều khoản sử dụng</Link> và{' '}
                     <Link href="/privacy">Chính sách quyền riêng tư</Link>, bao gồm việc EduShift xử lý dữ
-                    liệu cá nhân của tôi theo Nghị định 13/2023/NĐ-CP.
+                    liệu cá nhân của tôi theo Luật Bảo vệ dữ liệu cá nhân 2025.
                   </span>
                 </label>
               </>
