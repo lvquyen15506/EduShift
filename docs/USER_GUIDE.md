@@ -39,7 +39,7 @@ bảng giá và chat tư vấn. Khách có thể xem ca công khai nhưng cần 
 1. Chọn **Đăng ký** và vai trò **Doanh nghiệp**.
 2. Nhập tên cửa hàng/công ty, email, số điện thoại, địa chỉ và mật khẩu.
 3. Xác nhận email bằng OTP.
-4. Chờ quản trị viên xác minh. Chỉ doanh nghiệp đã xác minh mới đăng được ca.
+4. Điền đúng mã số thuế và chờ quản trị viên xác minh. Chỉ doanh nghiệp đã xác minh mới đăng được ca.
 
 ### OTP và mật khẩu
 
@@ -58,7 +58,8 @@ kỹ năng và vị trí nếu ứng dụng yêu cầu. Hồ sơ đầy đủ gi
 ### Lịch học và giờ rảnh
 
 1. Mở **Lịch học** rồi thêm lịch thủ công hoặc nhập thời khóa biểu.
-2. Có thể đồng bộ lịch trường nếu nguồn lịch được cấu hình.
+2. Có thể đồng bộ lịch trường. Tài khoản và mật khẩu cổng trường sẽ được gửi tới
+   dịch vụ bên thứ ba lichhocsv.com; nếu không muốn chia sẻ, hãy tự thêm lịch.
 3. Ngày không có bản ghi được xem là thời gian rảnh; không cần tạo bản ghi
    “rảnh” riêng.
 4. Ca đã nhận được thêm vào lịch và được dùng để tránh trùng lịch.

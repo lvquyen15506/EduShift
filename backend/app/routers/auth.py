@@ -106,6 +106,7 @@ def verify_registration(req: RegisterVerifyRequest, request: Request, db: Sessio
                 models.Employer(
                     user_id=user.id,
                     company_name=payload['company_name'],
+                    tax_code=payload.get('tax_code'),
                     phone=payload.get('phone'),
                     address=payload.get('address'),
                 )

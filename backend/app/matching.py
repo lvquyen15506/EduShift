@@ -1,6 +1,6 @@
 """Pure matching rules shared by recommendations, candidates, and applications."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from math import asin, cos, radians, sin, sqrt
 
 
@@ -31,6 +31,21 @@ def schedule_available(start: datetime, end: datetime, schedules) -> bool:
     return True
 
 
+def schedule_declared(start: datetime, schedules) -> bool:
+    """Did the student say anything about their own time within a week of this shift?
+
+    WORK rows do not count: EduShift adds them itself when a shift is accepted.
+    """
+    start = utc_naive(start)
+    week = timedelta(days=7)
+    return any(
+        item.type in {'STUDY', 'BUSY', 'FREE'}
+        and item.start_time < start + week
+        and item.end_time > start - week
+        for item in schedules
+    )
+
+
 def match_student_shift(student, shift):
     if not schedule_available(shift.start_time, shift.end_time, student.schedules):
         return {'score': 0, 'reasons': ['Không phù hợp thời gian'], 'available': False}
@@ -48,8 +63,10 @@ def match_student_shift(student, shift):
             (shift, 'longitude'),
         )
     )
-    score = 60 + 25 * skill_fraction
-    reasons = ['Phù hợp thời gian']
+    # Nothing to compare with is not proof of a fit: such a student can still be picked, but ranks lower.
+    declared = schedule_declared(shift.start_time, student.schedules)
+    score = (60 if declared else 30) + 25 * skill_fraction
+    reasons = ['Phù hợp thời gian' if declared else 'Chưa khai báo lịch quanh ngày này']
     if required:
         reasons.append(f'Đáp ứng {len(required & skills)}/{len(required)} kỹ năng')
     if rating is not None:

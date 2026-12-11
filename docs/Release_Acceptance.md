@@ -1,6 +1,6 @@
 # EduShift — checklist nghiệm thu phát hành
 
-Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sau khi các mục bắt buộc bên dưới đạt trên môi trường phát hành. Alembic head hiện tại: `0003_payment_gateway_mock`.
+Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sau khi các mục bắt buộc bên dưới đạt trên môi trường phát hành. Alembic head hiện tại: `0004_employer_tax_code`.
 
 ## 1. Đã làm và cách kiểm chứng
 
@@ -17,7 +17,7 @@ Cập nhật: 2026-12-07. Nhánh triển khai: `dev`. Chỉ merge vào `main` sa
 | Vòng đời ca trên web và mobile | "Ca của tôi", nhận/từ chối lời mời, rút đơn, xin nghỉ và duyệt nghỉ, huỷ ca, check-in/out, đánh giá; tìm/lọc ca; sửa ca; lịch sử mua gói; đổi mật khẩu | `backend/tests/test_contract_shifts_applications.py`; E2E `student-applications`, `employer-manage`, `shift-lifecycle`. Mobile chưa thử trên máy thật |
 | Tuyển hàng loạt | Đăng một ca cho nhiều ngày (mỗi ngày 1 lượt), ca qua đêm, nhận/từ chối/mời nhiều người, chặn nhận ca trùng giờ | `backend/tests/test_bulk_hiring.py`; E2E `bulk-posting`, `bulk-hiring`, `overnight-display` |
 | Cổng thanh toán giả lập | `PAYMENTS_MODE=mock` (`sandbox` là bí danh, `disabled` tắt hẳn); adapter `backend/app/services/payments`; trang `/checkout/[id]` có banner "không trừ tiền" và đơn hết hạn sau 15 phút; trạng thái `PENDING`/`SUCCEEDED`/`FAILED`/`CANCELLED`/`EXPIRED`; callback ký HMAC, idempotent; giới hạn `PAYMENT_ORDERS_PER_HOUR` (mặc định 10); admin xem và thu hồi gói tại `/admin/payments`; migration `0003_payment_gateway_mock` (đổi `SUCCESS` cũ thành `SUCCEEDED`) | Test backend; E2E `flows/mock-payment.spec.ts`; `alembic check` |
-| Pháp lý và dữ liệu cá nhân | Trang `/terms`, `/privacy` (theo Nghị định 13/2023/NĐ-CP, hiệu lực 07/12/2026); ô đồng ý khi đăng ký; `GET /api/me/export` (giới hạn 3 lần/giờ); `DELETE /api/me` (ẩn danh hoá, giữ bản ghi đối soát); email hỗ trợ `NEXT_PUBLIC_SUPPORT_EMAIL` | `backend/tests/test_account_data.py`; mô tả trong `docs/API.md` |
+| Pháp lý và dữ liệu cá nhân | Trang `/terms`, `/privacy` (theo Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, hiệu lực 11/12/2026); ô đồng ý khi đăng ký; `GET /api/me/export` (giới hạn 3 lần/giờ); `DELETE /api/me` (ẩn danh hoá, giữ bản ghi đối soát); email hỗ trợ `NEXT_PUBLIC_SUPPORT_EMAIL` | `backend/tests/test_account_data.py`; mô tả trong `docs/API.md` |
 | Thương hiệu và SEO | favicon, ảnh OG/Twitter, `sitemap`, `robots`; hướng dẫn chuyển hướng www tại `deploy/nginx-www-redirect.md` | Build web; xem tài liệu |
 | Vận hành | Log JSON một dòng mỗi request kèm `X-Request-ID`; Sentry tùy chọn (`SENTRY_DSN`); workflow `uptime.yml` (15 phút, mở issue nhãn `uptime`); `deploy/backup.sh` + `deploy/restore.sh` (giữ 7 bản ngày, 4 bản tuần, `rclone` tùy chọn); checklist VPS trong `deploy/README.md` | Đọc script và workflow; chưa chạy trên VPS thật |
 | Hiệu năng | Bộ load test Locust trong `loadtest/`. Đã sửa deadlock kết nối DB khi chịu tải (`get_db` bất đồng bộ, dependency xác thực nhả transaction trước endpoint); pool cấu hình được (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`); production chạy `API_WORKERS=2`; cache công khai `PUBLIC_CACHE_SECONDS` (mặc định 10 giây) | Test backend; kết quả đo xem mục 3 |

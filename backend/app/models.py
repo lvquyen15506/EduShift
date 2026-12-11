@@ -76,6 +76,8 @@ class Employer(Base):
     __tablename__ = 'employers'
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
     company_name = Column(String(200), nullable=False)
+    # Seen by the employer and admins only: for a household business it is a personal ID number.
+    tax_code = Column(String(14))
     address = Column(String(300))
     phone = Column(String(30))
     is_verified = Column(Boolean, default=False)

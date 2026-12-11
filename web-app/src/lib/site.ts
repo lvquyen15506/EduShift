@@ -4,4 +4,4 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'http://loc
   /\/+$/,
   '',
 );
-export const LEGAL_EFFECTIVE_DATE = '07/12/2026';
+export const LEGAL_EFFECTIVE_DATE = '11/12/2026';

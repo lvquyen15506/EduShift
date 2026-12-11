@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import ChangePasswordForm from '@/components/account/ChangePasswordForm';
+import { isValidTaxCode, TAX_CODE_RULE_MESSAGE } from '@/lib/tax-code';
 import { api, authHeaders, mediaUrl } from '@/lib/api';
 import { API_URL, clearSession, updateStoredUser } from '@/lib/auth';
 
@@ -30,6 +31,7 @@ type Account = {
     major?: string;
     skills?: string;
     address?: string;
+    tax_code?: string | null;
   } | null;
 };
 const roleFields: Record<Role, { key: string; label: string; max: number; required?: boolean }[]> = {
@@ -44,6 +46,7 @@ const roleFields: Record<Role, { key: string; label: string; max: number; requir
     { key: 'company_name', label: 'Tên doanh nghiệp', max: 200, required: true },
     { key: 'phone', label: 'Số điện thoại', max: 30 },
     { key: 'address', label: 'Địa chỉ', max: 300 },
+    { key: 'tax_code', label: 'Mã số thuế', max: 20 },
   ],
   ADMIN: [],
 };
@@ -111,6 +114,11 @@ export default function ProfilePage() {
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!account) return;
+    if (fields.tax_code?.trim() && !isValidTaxCode(fields.tax_code)) {
+      setSuccess('');
+      setError(TAX_CODE_RULE_MESSAGE);
+      return;
+    }
     setSaving(true);
     setError('');
     setSuccess('');

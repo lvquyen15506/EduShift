@@ -52,6 +52,7 @@ export default function Terms() {
 
       <h2>4. Trách nhiệm của doanh nghiệp</h2>
       <ul>
+        <li>Cung cấp đúng mã số thuế của mình để quản trị viên xác minh trước khi được đăng ca.</li>
         <li>
           Thông tin ca (thời gian, địa điểm, số người, mức lương, yêu cầu) phải chính xác; công việc phải hợp
           pháp, an toàn và không mang tính lừa đảo, thu phí ứng viên hay đa cấp.

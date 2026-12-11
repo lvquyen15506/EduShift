@@ -139,7 +139,7 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 | GET | `/api/admin/users/{target_id}` | `ADMIN` | Chi tiết một tài khoản người dùng |
 | PATCH | `/api/admin/users/{target_id}` | `ADMIN` | Sửa hồ sơ, vai trò (khi chưa có lịch sử) hoặc khóa/mở khóa (`is_active`) |
 | DELETE | `/api/admin/users/{target_id}` | `ADMIN` | Xóa mềm tài khoản (`deleted_at`, khóa đăng nhập, giữ lịch sử) |
-| PATCH | `/api/admin/employers/{employer_id}/verify` | `ADMIN` | Xác minh hoặc thu hồi xác minh doanh nghiệp |
+| PATCH | `/api/admin/employers/{employer_id}/verify` | `ADMIN` | Xác minh hoặc thu hồi xác minh doanh nghiệp; trả `409` nếu doanh nghiệp chưa có `tax_code` |
 | GET | `/api/admin/shifts` | `ADMIN` | Danh sách toàn bộ ca làm trên hệ thống |
 | GET | `/api/admin/plans` | `ADMIN` | Danh sách toàn bộ gói đăng ca (kể cả gói ngừng bán) |
 | POST | `/api/admin/plans` | `ADMIN` | Tạo gói đăng ca trả phí mới |
@@ -153,6 +153,8 @@ Thông báo luôn được lưu trong database để xem tại `/api/notificatio
 ## Xác minh, gói đăng ca và vận hành tuyển dụng
 
 - Doanh nghiệp mới đăng ký cần được quản trị viên xác minh qua `PATCH /api/admin/employers/{employer_id}/verify` trước khi đăng ca.
+- `tax_code` (mã số thuế) nhận khi đăng ký, trong `PATCH /api/auth/profile` và trong API tài khoản của admin: 10 số (có số kiểm tra), 10 số kèm 3 số chi nhánh, hoặc 12 số của hộ kinh doanh. Chỉ chủ tài khoản và admin xem được. Doanh nghiệp đã duyệt không tự đổi mã được (`409`).
+- Match Score: phần thời gian được 60 điểm khi sinh viên có lịch `STUDY`, `BUSY` hoặc `FREE` trong vòng 7 ngày quanh ca, chỉ 30 điểm và lý do “Chưa khai báo lịch quanh ngày này” khi chưa có. Kỹ năng tối đa 25 điểm, đánh giá tối đa 15 điểm; nếu biết vị trí thì 10% điểm tính theo khoảng cách.
 - Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ có cổng giả lập** (`PAYMENTS_MODE=mock`, `sandbox` là bí danh, `disabled` để tắt; không trừ tiền thật). Trạng thái giao dịch: `PENDING` → `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED` (15 phút); trạng thái cuối không đổi và callback lặp là idempotent.
 - Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi đã bắt đầu. Đóng ca đủ người thì sinh viên đã nhận vẫn giữ ca; mở lại khi vẫn kín chỗ sẽ về `FULL`. Khi đóng, các lời mời chưa trả lời chuyển `CANCELLED` (bởi `EMPLOYER`), sinh viên được báo và có thể được mời lại.
 - Chủ ca dùng `POST /api/shifts/{shift_id}/invitations` với `student_id` để mời sinh viên phù hợp. Sinh viên trả lời qua `PATCH /api/applications/{application_id}/respond` với `accept` (`true`/`false`). Chủ ca có thể hủy ca đã nhận (`POST /api/applications/{application_id}/cancel`) trước check-in; sinh viên có thể gửi yêu cầu xin nghỉ (`POST /api/applications/{application_id}/leave-request`) và chủ ca duyệt/từ chối (`PATCH /api/applications/{application_id}/leave-request`).
@@ -196,4 +198,4 @@ Thời gian có múi giờ được đổi sang UTC trước khi lưu. `STUDY` v
 
 Khi doanh nghiệp chấp nhận đơn đang `PENDING`, API kiểm tra quyền sở hữu ca, số chỗ còn lại và lịch mới nhất của sinh viên. Đơn chuyển sang `ACCEPTED`; `GET /api/schedules` tự có thêm mục `type: "WORK"`, `source: "SHIFT"`, `application_id` và `shift_id` tương ứng ca đã nhận. Mục này chặn các ca trùng giờ khi matching. Khung `FREE` gốc được giữ để thấy ca được xếp trong giờ rảnh; mục `WORK` không thể xóa thủ công và không bị xóa khi nhập lịch với `replace=true` hoặc đồng bộ trường. Sinh viên nhận thông báo ca đã được duyệt.
 
-Đồng bộ cổng trường: `POST /api/schedules/sync-school` với body `{"username":"<mã sinh viên>","password":"<mật khẩu cổng trường>"}`. API đọc cấu trúc `date`/`timelearn`/`title`/`desc` của NoteClass, đổi giờ Việt Nam sang UTC, và thay riêng các mục có `source: "SCHOOL"`. Lịch nhập tay (`source: "MANUAL"`) được giữ lại. Thông tin đăng nhập cổng trường chỉ dùng trong lần gọi này, không lưu vào database; triển khai công khai cần HTTPS.
+Đồng bộ cổng trường: `POST /api/schedules/sync-school` với body `{"username":"<mã sinh viên>","password":"<mật khẩu cổng trường>"}`. API đọc cấu trúc `date`/`timelearn`/`title`/`desc` của NoteClass, đổi giờ Việt Nam sang UTC, và thay riêng các mục có `source: "SCHOOL"`. Lịch nhập tay (`source: "MANUAL"`) được giữ lại. API chuyển tài khoản và mật khẩu cổng trường tới dịch vụ bên thứ ba `api.lichhocsv.com`, không lưu vào database; client phải báo rõ điều này và lấy sự đồng ý của sinh viên trước khi gọi. Triển khai công khai cần HTTPS.

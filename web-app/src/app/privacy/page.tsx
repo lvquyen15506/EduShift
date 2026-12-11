@@ -1,21 +1,22 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LegalPage, { SupportMail } from '@/components/LegalPage';
+import { LEGAL_EFFECTIVE_DATE } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Chính sách quyền riêng tư',
   description:
-    'Cách EduShift thu thập, sử dụng, bảo vệ dữ liệu cá nhân và quyền của bạn theo Nghị định 13/2023/NĐ-CP.',
+    'Cách EduShift thu thập, sử dụng, bảo vệ dữ liệu cá nhân và quyền của bạn theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15.',
 };
 
 export default function Privacy() {
   return (
     <LegalPage title="Chính sách quyền riêng tư">
       <p>
-        Chính sách này giải thích EduShift xử lý dữ liệu cá nhân của bạn như thế nào, phù hợp với Nghị định
-        13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân và các quy định pháp luật liên quan của Việt Nam. Bằng việc
-        tạo tài khoản và đánh dấu đồng ý khi đăng ký, bạn xác nhận đã đọc và đồng ý với chính sách này và{' '}
-        <Link href="/terms">Điều khoản sử dụng</Link>.
+        Chính sách này giải thích EduShift xử lý dữ liệu cá nhân của bạn như thế nào, phù hợp với Luật Bảo vệ
+        dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP cùng các quy định pháp luật liên quan của
+        Việt Nam. Bằng việc tạo tài khoản và đánh dấu đồng ý khi đăng ký, bạn xác nhận đã đọc và đồng ý với
+        chính sách này và <Link href="/terms">Điều khoản sử dụng</Link>.
       </p>
 
       <h2>1. Bên kiểm soát và xử lý dữ liệu</h2>
@@ -50,7 +51,7 @@ export default function Privacy() {
           </tr>
           <tr>
             <td>Hồ sơ doanh nghiệp</td>
-            <td>Tên doanh nghiệp, địa chỉ, số điện thoại, trạng thái xác minh, điểm đánh giá</td>
+            <td>Tên doanh nghiệp, mã số thuế, địa chỉ, số điện thoại, trạng thái xác minh, điểm đánh giá</td>
             <td>Bạn cung cấp / quản trị viên</td>
           </tr>
           <tr>
@@ -60,7 +61,9 @@ export default function Privacy() {
           </tr>
           <tr>
             <td>Lịch học và ca làm</td>
-            <td>Lịch học/rảnh bạn nhập hoặc nhập từ tệp, ca đã nhận (tự thêm vào lịch)</td>
+            <td>
+              Lịch học/rảnh bạn nhập, nhập từ tệp hoặc đồng bộ từ cổng trường; ca đã nhận (tự thêm vào lịch)
+            </td>
             <td>Bạn cung cấp</td>
           </tr>
           <tr>
@@ -116,9 +119,14 @@ export default function Privacy() {
         </tbody>
       </table>
       <p>
-        Chúng tôi không thu thập dữ liệu cá nhân nhạy cảm theo định nghĩa của Nghị định 13/2023/NĐ-CP (ví dụ
-        sức khoẻ, tôn giáo, sinh trắc học) và không thu thập dữ liệu của trẻ em dưới 16 tuổi. Vị trí chỉ được
-        dùng khi bạn chủ động cung cấp.
+        Chúng tôi không thu thập dữ liệu về sức khoẻ, tôn giáo, sinh trắc học và không thu thập dữ liệu của
+        trẻ em dưới 16 tuổi. Vị trí chỉ được lưu khi bạn chủ động cung cấp và bạn có thể xoá bất cứ lúc nào.
+      </p>
+      <p>
+        <strong>Đồng bộ lịch từ cổng trường (không bắt buộc):</strong> khi bạn đồng ý dùng tính năng này, tài
+        khoản và mật khẩu cổng trường của bạn được chuyển tới dịch vụ bên thứ ba lichhocsv.com để lấy lịch
+        học. EduShift không lưu mật khẩu đó, nhưng không kiểm soát cách lichhocsv.com xử lý nó. Bạn luôn có
+        thể tự nhập lịch thay cho cách này.
       </p>
 
       <h2>3. Mục đích sử dụng</h2>
@@ -145,12 +153,13 @@ export default function Privacy() {
         <li>
           <strong>Doanh nghiệp:</strong> khi bạn ứng tuyển hoặc nhận lời mời, doanh nghiệp đăng ca được xem họ
           tên, ảnh đại diện, trường, điểm phù hợp, điểm đánh giá và trạng thái ca của bạn. Doanh nghiệp không
-          xem lịch học chi tiết, email hay số điện thoại của bạn trừ khi bạn tự cung cấp. Trang ca công khai
-          không hiển thị thông tin cá nhân của ứng viên.
+          xem lịch học chi tiết, email hay số điện thoại của bạn trừ khi bạn tự cung cấp, nhưng được biết bạn
+          đã khai báo lịch quanh ngày làm hay chưa. Trang ca công khai không hiển thị thông tin cá nhân của
+          ứng viên.
         </li>
         <li>
           <strong>Sinh viên:</strong> tên, địa chỉ, số điện thoại doanh nghiệp đã xác minh và điểm đánh giá
-          được hiển thị cho sinh viên.
+          được hiển thị cho sinh viên. Mã số thuế chỉ quản trị viên xem, để xác minh doanh nghiệp.
         </li>
         <li>
           <strong>Nhà cung cấp hạ tầng:</strong> máy chủ lưu trữ, dịch vụ gửi email OTP/thông báo, dịch vụ
@@ -211,7 +220,7 @@ export default function Privacy() {
       </p>
 
       <h2>8. Quyền của bạn và cách thực hiện</h2>
-      <p>Theo Nghị định 13/2023/NĐ-CP, bạn có quyền:</p>
+      <p>Theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định 356/2025/NĐ-CP, bạn có quyền:</p>
       <ul>
         <li>
           <strong>Được biết và truy cập:</strong> xem dữ liệu của mình trong ứng dụng; tải toàn bộ dữ liệu tại{' '}
@@ -229,7 +238,9 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Hạn chế, phản đối xử lý, khiếu nại:</strong> gửi yêu cầu tới <SupportMail />. Chúng tôi phản
-          hồi trong thời hạn luật định (tối đa 72 giờ cho yêu cầu xoá/rút đồng ý thủ công).
+          hồi trong 2 ngày làm việc và hoàn tất trong 10 ngày với yêu cầu xem, chỉnh sửa; 15 ngày với yêu cầu
+          rút đồng ý, hạn chế, phản đối; 20 ngày với yêu cầu xoá. Thời hạn có thể được gia hạn theo quy định,
+          khi đó chúng tôi sẽ báo cho bạn.
         </li>
       </ul>
       <p>
@@ -256,7 +267,8 @@ export default function Privacy() {
       <h2>11. Thay đổi chính sách</h2>
       <p>
         Chúng tôi có thể cập nhật chính sách này và sẽ thông báo thay đổi quan trọng trên website hoặc qua
-        email. Ngày có hiệu lực ghi ở đầu trang; phiên bản hiện hành có hiệu lực từ ngày 07/12/2026.
+        email. Ngày có hiệu lực ghi ở đầu trang; phiên bản hiện hành có hiệu lực từ ngày{' '}
+        {LEGAL_EFFECTIVE_DATE}.
       </p>
 
       <h2>12. Liên hệ</h2>

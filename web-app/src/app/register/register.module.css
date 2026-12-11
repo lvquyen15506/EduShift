@@ -153,6 +153,12 @@
   font-size: 12px;
 }
 
+.field small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .field input {
   display: block;
   width: 100%;

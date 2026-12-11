@@ -29,6 +29,8 @@ def test_attendance_reviews_and_private_location(verified_register):
         name = marker + suffix
         payload = {'username': name, 'password': 'TestPass123!', 'role': role}
         payload['full_name' if role == 'STUDENT' else 'company_name'] = name
+        if role == 'EMPLOYER':
+            payload['tax_code'] = '0300588569-001'
         result = verified_register(client, payload)
         assert result.status_code == 201, result.text
         names.append(name)
