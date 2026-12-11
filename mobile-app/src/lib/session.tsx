@@ -37,6 +37,7 @@ type AuthContextValue = {
   verifySignUp: (email: string, code: string, username: string) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -231,6 +232,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clearLocalSession],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const currentToken = latestTokenRef.current;
+      if (!currentToken) throw new Error('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.');
+      // A 403 here means the current password is wrong; api() does not sign the user out for it.
+      const data = await api<LoginResponse>('/api/auth/change-password', {
+        method: 'POST',
+        token: currentToken,
+        body: { current_password: currentPassword, new_password: newPassword, client: 'mobile' },
+      });
+      // The server revoked every session and issued new tokens for this device.
+      await persist(data, session?.username);
+    },
+    [persist, session?.username],
+  );
+
   useEffect(() => {
     if (!session) {
       registeredUserIdRef.current = null;
@@ -242,8 +259,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const value = useMemo(
-    () => ({ session, loading, signIn, signUp, verifySignUp, signOut, deleteAccount }),
-    [session, loading, signIn, signUp, verifySignUp, signOut, deleteAccount],
+    () => ({ session, loading, signIn, signUp, verifySignUp, signOut, deleteAccount, changePassword }),
+    [session, loading, signIn, signUp, verifySignUp, signOut, deleteAccount, changePassword],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
