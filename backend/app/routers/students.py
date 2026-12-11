@@ -8,7 +8,7 @@ from .. import models
 from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
 from ..schemas.profile import LocationUpdate
-from ..services.shifts import shift_dict, utc_aware
+from ..services.shifts import LOCKED_STATUSES, shift_dict, utc_aware
 
 router = APIRouter()
 
@@ -34,7 +34,9 @@ def student_dashboard(user: models.User = Depends(require_role('STUDENT')), db: 
         'stats': {
             'available_shifts': len(recommendations),
             'pending_applications': applications.filter(models.Application.status == 'PENDING').count(),
-            'accepted_applications': applications.filter(models.Application.status == 'ACCEPTED').count(),
+            'accepted_applications': applications.filter(
+                models.Application.status.in_(LOCKED_STATUSES)
+            ).count(),
         },
         'recommended_shifts': recommendations,
     }

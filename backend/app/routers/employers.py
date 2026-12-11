@@ -3,13 +3,14 @@ from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .. import models
 from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
 from ..services.account_data import active_students
-from ..services.shifts import shift_dict
+from ..services.shifts import LOCKED_STATUSES, shift_dict
 
 router = APIRouter()
 
@@ -54,9 +55,16 @@ def dashboard(user: models.User = Depends(require_role('EMPLOYER')), db: Session
         .filter(models.JobShift.employer_id == user.id, models.Application.status == 'ACCEPTED')
         .count()
     )
+    # A closed shift still takes place when somebody already holds it.
+    upcoming_shifts = all_shifts.filter(
+        models.JobShift.start_time > now,
+        or_(
+            models.JobShift.status.in_(('OPEN', 'FULL')),
+            models.JobShift.applications.any(models.Application.status.in_(LOCKED_STATUSES)),
+        ),
+    )
     upcoming = (
-        all_shifts.filter(models.JobShift.status != 'DRAFT', models.JobShift.start_time > now)
-        .options(joinedload(models.JobShift.applications))
+        upcoming_shifts.options(joinedload(models.JobShift.applications))
         .order_by(models.JobShift.start_time)
         .limit(5)
         .all()
@@ -80,9 +88,7 @@ def dashboard(user: models.User = Depends(require_role('EMPLOYER')), db: Session
             .join(models.JobShift)
             .filter(models.JobShift.employer_id == user.id, models.Application.status == 'PENDING')
             .count(),
-            'upcoming_shifts': all_shifts.filter(
-                models.JobShift.status != 'DRAFT', models.JobShift.start_time > now
-            ).count(),
+            'upcoming_shifts': upcoming_shifts.count(),
             'fill_rate': round(accepted / total_slots * 100) if total_slots else 0,
         },
         'recent_shifts': [shift_dict(shift) for shift in shifts],

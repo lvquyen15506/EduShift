@@ -68,10 +68,10 @@ export default function Shifts() {
   );
 
   async function toggleStatus(shift: Shift) {
-    if (saving || !['OPEN', 'CLOSED'].includes(shift.status)) return;
+    if (saving || !['OPEN', 'FULL', 'CLOSED'].includes(shift.status)) return;
     setSaving(shift.id);
     try {
-      const status = shift.status === 'OPEN' ? 'CLOSED' : 'OPEN';
+      const status = shift.status === 'CLOSED' ? 'OPEN' : 'CLOSED';
       const result = await api<{ status: string }>(
         '/api/shifts/' + encodeURIComponent(shift.id) + '/status',
         { method: 'PATCH', body: JSON.stringify({ status }) },
@@ -80,7 +80,15 @@ export default function Shifts() {
         (current) =>
           current?.map((item) => (item.id === shift.id ? { ...item, status: result.status } : item)) || [],
       );
-      messageApi.success(result.status === 'CLOSED' ? 'Đã đóng tuyển ca này' : 'Đã mở lại ca');
+      messageApi.success(
+        result.status === 'OPEN'
+          ? 'Đã mở lại ca'
+          : result.status === 'FULL'
+            ? 'Đã mở lại ca, hiện ca đã đủ người'
+            : shift.status === 'FULL'
+              ? 'Đã đóng tuyển ca này. Sinh viên đã nhận vẫn giữ ca.'
+              : 'Đã đóng tuyển ca này',
+      );
     } catch (cause) {
       messageApi.error(cause instanceof Error ? cause.message : 'Không cập nhật được ca');
     } finally {
@@ -184,14 +192,14 @@ export default function Shifts() {
                           Chỉnh sửa
                         </Link>
                       )}
-                      {['OPEN', 'CLOSED'].includes(shift.status) && (
+                      {['OPEN', 'FULL', 'CLOSED'].includes(shift.status) && (
                         <Button
                           size="small"
                           loading={saving === shift.id}
                           disabled={Boolean(saving)}
                           onClick={() => void toggleStatus(shift)}
                         >
-                          {shift.status === 'OPEN' ? 'Đóng tuyển' : 'Mở lại'}
+                          {shift.status === 'CLOSED' ? 'Mở lại' : 'Đóng tuyển'}
                         </Button>
                       )}
                     </div>

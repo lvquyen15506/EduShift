@@ -11,6 +11,7 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import VerificationNotice, { useAwaitingVerification } from '@/components/employer/VerificationNotice';
 import EmployerPlan from '../employer-plan';
 import { api } from '@/lib/api';
 import { formatVnDateTime } from '@/components/employer/vnTime';
@@ -33,11 +34,17 @@ type Data = {
   activity_7_days: { date: string; applications: number }[];
   upcoming_schedule: Shift[];
 };
-const statusLabel: Record<string, string> = { OPEN: 'Đang tuyển', FULL: 'Đã đủ người', DRAFT: 'Bản nháp' };
+const statusLabel: Record<string, string> = {
+  OPEN: 'Đang tuyển',
+  FULL: 'Đã đủ người',
+  CLOSED: 'Đã đóng tuyển',
+  DRAFT: 'Bản nháp',
+};
 export default function Dashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const awaitingVerification = useAwaitingVerification();
   useEffect(() => {
     api<Data>('/api/dashboard')
       .then(setData)
@@ -59,6 +66,7 @@ export default function Dashboard() {
             <PlusOutlined /> Đăng ca mới
           </Link>
         </div>
+        {awaitingVerification && <VerificationNotice />}
         <EmployerPlan />
         {error && <Alert type="error" title={error} />}
         {!data ? (

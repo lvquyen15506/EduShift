@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -37,7 +37,9 @@ router = APIRouter()
 
 
 @router.post('/api/auth/register', status_code=202)
-def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(
+    req: RegisterRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)
+):
     role = req.role.upper()
     email = str(req.email).strip().lower()
     client_ip = get_client_ip(request)
@@ -57,10 +59,9 @@ def register(req: RegisterRequest, request: Request, db: Session = Depends(get_d
         payload['role'] = role
         payload['email'] = email
         payload['password_hash'] = pwd_context.hash(req.password)
-        issue_email_otp(db, email, 'REGISTER', payload)
-    except HTTPException as exc:
-        if exc.status_code != 503:
-            record_auth_attempt(db, email, client_ip, success=False, action='register')
+        issue_email_otp(db, background, email, 'REGISTER', payload)
+    except HTTPException:
+        record_auth_attempt(db, email, client_ip, success=False, action='register')
         raise
     record_auth_attempt(db, email, client_ip, success=True, action='register')
     return {'message': 'Đã gửi mã OTP đến email. Mã có hiệu lực trong 10 phút.'}
@@ -137,7 +138,9 @@ def verify_registration(req: RegisterVerifyRequest, request: Request, db: Sessio
 
 
 @router.post('/api/auth/password-reset/request', status_code=202)
-def request_password_reset(req: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
+def request_password_reset(
+    req: PasswordResetRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)
+):
     email = str(req.email).strip().lower()
     client_ip = get_client_ip(request)
     check_auth_rate_limit(db, email, client_ip, action='password_reset_request')
@@ -148,7 +151,7 @@ def request_password_reset(req: PasswordResetRequest, request: Request, db: Sess
     recent = db.query(models.EmailOtp).filter_by(email=email, purpose='RESET').first()
     if recent and recent.requested_at > datetime.utcnow() - timedelta(seconds=60):
         return message
-    issue_email_otp(db, email, 'RESET')
+    issue_email_otp(db, background, email, 'RESET')
     return message
 
 

@@ -49,6 +49,17 @@ export const APPLICATION_STATUS: Record<ApplicationStatus, { label: string; colo
   WITHDRAWN: { label: 'Đã rút đơn', color: 'default' },
 };
 
+/** The employer may invite again after a withdrawal, or after cancelling the student or the invitation. */
+export function canInviteAgain(item: {
+  status: string;
+  cancellation_requested_by: 'STUDENT' | 'EMPLOYER' | null;
+}): boolean {
+  return (
+    item.status === 'WITHDRAWN' ||
+    (item.status === 'CANCELLED' && item.cancellation_requested_by === 'EMPLOYER')
+  );
+}
+
 export function applicationStatus(status: string): { label: string; color: string } {
   return APPLICATION_STATUS[status as ApplicationStatus] ?? { label: status, color: 'default' };
 }
