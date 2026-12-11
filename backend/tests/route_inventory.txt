@@ -53,6 +53,7 @@ PATCH /api/auth/avatar
 PATCH /api/auth/profile
 PATCH /api/notifications/read-all
 PATCH /api/notifications/{notification_id}/read
+PATCH /api/shifts/{shift_id}
 PATCH /api/shifts/{shift_id}/status
 POST /api/admin/payments/{payment_id}/revoke
 POST /api/admin/plans
@@ -61,6 +62,8 @@ POST /api/applications
 POST /api/applications/{application_id}/cancel
 POST /api/applications/{application_id}/leave-request
 POST /api/applications/{application_id}/reviews
+POST /api/applications/{application_id}/withdraw
+POST /api/auth/change-password
 POST /api/auth/login
 POST /api/auth/logout
 POST /api/auth/logout-all
