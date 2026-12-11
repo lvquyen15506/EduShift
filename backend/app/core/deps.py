@@ -1,3 +1,4 @@
+import ipaddress
 import os
 import uuid
 
@@ -74,13 +75,17 @@ def require_role(*roles):
 
 
 def get_client_ip(request: Request) -> str:
-    """Resolve client IP, using the first X-Forwarded-For entry only when trusted."""
+    """Resolve the client IP used for rate limiting.
+
+    Behind the reverse proxy (TRUST_PROXY_HEADERS=true) use X-Real-IP, which nginx overwrites
+    with the peer address. X-Forwarded-For is not used: nginx appends to whatever the client
+    sent, so its first entry can be forged to dodge the limits.
+    """
     if os.getenv('TRUST_PROXY_HEADERS', 'false').strip().lower() == 'true':
-        forwarded = request.headers.get('x-forwarded-for', '')
-        if forwarded:
-            first_ip = forwarded.split(',')[0].strip()
-            if first_ip:
-                return first_ip[:64]
+        try:
+            return str(ipaddress.ip_address(request.headers.get('x-real-ip', '').strip()))
+        except ValueError:
+            pass
     if request.client and request.client.host:
         return request.client.host[:64]
     return 'unknown'

@@ -4,6 +4,11 @@ Mục tiêu: mọi truy cập `http(s)://www.edushift.site/...` được chuyể
 `https://edushift.site/...`, giữ nguyên đường dẫn và query. Việc này giúp SEO không bị chia đôi
 và khớp `NEXT_PUBLIC_SITE_URL=https://edushift.site` (canonical, sitemap, robots).
 
+> **Đã áp dụng ngày 2026-12-11** trên VPS: `www` đi qua Cloudflare (proxied) nên Cloudflare lo chứng chỉ cho
+> khách; origin dùng lại chứng chỉ của tên miền chính trong file riêng
+> `/www/server/panel/vhost/nginx/www.edushift.site.conf`. Phần dưới chỉ cần khi tắt proxy Cloudflare hoặc
+> chuyển chế độ SSL sang Full (strict).
+
 ## 1. DNS
 
 Bảo đảm có bản ghi cho `www` (A trỏ cùng IP VPS với `edushift.site`, hoặc CNAME `www` -> `edushift.site`).

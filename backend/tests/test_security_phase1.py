@@ -155,30 +155,46 @@ def test_login_ip_limit_proxy_headers_and_purge(clear_login_attempts, monkeypatc
     )
     assert blocked.status_code == 429
 
-    # Without TRUST_PROXY_HEADERS=true, X-Forwarded-For is ignored so client still maps to testclient (blocked).
-    ignored_xff = client.post(
+    # Without TRUST_PROXY_HEADERS=true, proxy headers are ignored so client still maps to testclient (blocked).
+    ignored_headers = client.post(
         '/api/auth/login',
         json={'identifier': f'xff_{marker}@example.com', 'password': 'bad'},
-        headers={'X-Forwarded-For': '203.0.113.50, 10.0.0.1'},
+        headers={'X-Real-IP': '203.0.113.50', 'X-Forwarded-For': '203.0.113.50, 10.0.0.1'},
     )
-    assert ignored_xff.status_code == 429
+    assert ignored_headers.status_code == 429
 
-    # With TRUST_PROXY_HEADERS=true, the first X-Forwarded-For IP is tracked independently.
+    # With TRUST_PROXY_HEADERS=true, X-Real-IP is tracked; a forged X-Forwarded-For changes nothing.
     monkeypatch.setenv('TRUST_PROXY_HEADERS', 'true')
     monkeypatch.setenv('LOGIN_MAX_FAILS_PER_IP', '2')
     for i in range(2):
         res = client.post(
             '/api/auth/login',
             json={'identifier': f'proxied_{marker}_{i}@example.com', 'password': 'bad'},
-            headers={'X-Forwarded-For': '203.0.113.77, 10.0.0.2'},
+            headers={'X-Real-IP': '203.0.113.77', 'X-Forwarded-For': f'198.51.100.{i}, 203.0.113.77'},
         )
         assert res.status_code == 401
     proxied_blocked = client.post(
         '/api/auth/login',
         json={'identifier': f'proxied_{marker}_extra@example.com', 'password': 'bad'},
-        headers={'X-Forwarded-For': '203.0.113.77'},
+        headers={'X-Real-IP': '203.0.113.77', 'X-Forwarded-For': '198.51.100.99'},
     )
     assert proxied_blocked.status_code == 429
+
+    # One visitor hitting the limit must not lock out everybody else behind the same proxy.
+    other_visitor = client.post(
+        '/api/auth/login',
+        json={'identifier': f'proxied_{marker}_other@example.com', 'password': 'bad'},
+        headers={'X-Real-IP': '203.0.113.78'},
+    )
+    assert other_visitor.status_code == 401
+
+    # A malformed header falls back to the socket peer.
+    malformed = client.post(
+        '/api/auth/login',
+        json={'identifier': f'proxied_{marker}_bad@example.com', 'password': 'bad'},
+        headers={'X-Real-IP': 'not-an-ip'},
+    )
+    assert malformed.status_code == 429
 
 
 def test_password_reset_request_and_otp_verify_rate_limits(clear_login_attempts, monkeypatch):

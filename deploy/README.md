@@ -175,8 +175,8 @@ off-site.
 ~~~bash
 # Chạy tay một lần để kiểm tra
 cd /opt/edushift && bash backup.sh
-# Cron hằng ngày lúc 02:30 (crontab -e của user deploy)
-30 2 * * * /bin/bash /opt/edushift/backup.sh >> /var/log/edushift-backup.log 2>&1
+# Cron hằng ngày lúc 02:30 giờ VN = 19:30 UTC, máy chạy UTC (crontab -e của user deploy)
+30 19 * * * /opt/edushift/backup.sh >> /var/log/edushift-backup.log 2>&1
 ~~~
 
 Khôi phục (xóa dữ liệu hiện tại, nên script hỏi xác nhận; thêm `--yes` để bỏ qua):
@@ -195,11 +195,11 @@ cấu hình log rotation cho `/var/log/edushift-backup.log` và dọn image cũ 
 
 ### Việc chủ dự án cần làm trên VPS
 
-- [ ] Cài cron backup bằng dòng ở mục trên (`crontab -e`), chạy thử `bash /opt/edushift/backup.sh`
+- [x] (2026-12-11, crontab của user `deploy`, 19:30 UTC = 2:30 giờ VN) Cài cron backup bằng dòng ở mục trên (`crontab -e`), chạy thử `bash /opt/edushift/backup.sh`
       một lần sau deploy đầu tiên có script này, và kiểm tra có file trong `backups/daily`.
 - [ ] (Tùy chọn) Cài và cấu hình `rclone`, rồi thêm `BACKUP_RCLONE_REMOTE=<remote>:<thư-mục>` vào
       `/opt/edushift/.env` để có bản sao off-site.
-- [ ] Chạy một lần để chuyển ảnh đại diện cũ ra file (an toàn khi chạy lại):
+- [x] (2026-12-11, 4 ảnh) Chạy một lần để chuyển ảnh đại diện cũ ra file (an toàn khi chạy lại):
       `cd /opt/edushift && docker compose --env-file .env -f compose.prod.yml run --rm api python -m app.scripts.migrate_avatars`
 - [ ] (Tùy chọn) Tạo project Sentry và đặt `SENTRY_DSN` trong `.env`, rồi
       `docker compose --env-file .env -f compose.prod.yml up -d api`.

@@ -46,6 +46,8 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-json}
       SENTRY_DSN: ${SENTRY_DSN:-}
       API_WORKERS: ${API_WORKERS:-2}
+      # nginx sets X-Real-IP and port 8000 is bound to 127.0.0.1, so the header is trustworthy.
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-15}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
     volumes:
