@@ -6,7 +6,13 @@ import Link from 'next/link';
 import { Alert, Button, Skeleton } from 'antd';
 import AppShell from '@/components/AppShell';
 import ShiftForm from '@/components/employer/ShiftForm';
-import type { EmployerApplication, EmployerShift, ShiftValues } from '@/components/employer/types';
+import type {
+  EmployerApplication,
+  EmployerShift,
+  ShiftDetails,
+  ShiftSlot,
+  ShiftValues,
+} from '@/components/employer/types';
 import { parseApiDate } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
 
@@ -60,9 +66,9 @@ export default function EditShift() {
     void load();
   }, [load, reloadKey]);
 
-  async function save(values: ShiftValues) {
+  async function save(details: ShiftDetails, [slot]: ShiftSlot[]) {
     if (!loaded) return;
-    const changes = changedFields(loaded.shift, values);
+    const changes = changedFields(loaded.shift, { ...details, ...slot });
     if (!Object.keys(changes).length) throw new Error('Bạn chưa thay đổi thông tin nào.');
     await api('/api/shifts/' + id, { method: 'PATCH', body: JSON.stringify(changes) });
     router.push('/shifts');

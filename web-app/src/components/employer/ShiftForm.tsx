@@ -1,11 +1,16 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Alert } from 'antd';
 import LocationPicker from '@/components/LocationPicker';
-import type { EmployerShift, ShiftValues } from './types';
-import { fromVnInputs, toVnInputs } from './vnTime';
+import { ApiError } from '@/lib/api';
+import PostQuotaNote from './PostQuotaNote';
+import ShiftPreview from './ShiftPreview';
+import ShiftScheduleFields from './ShiftScheduleFields';
+import { missingPosts, usePostQuota } from './postQuota';
+import type { EmployerShift, ShiftDetails, ShiftSlot } from './types';
+import { useShiftSchedule } from './useShiftSchedule';
 
 type Props = {
   /** Existing shift when editing; omit when creating. */
@@ -14,8 +19,8 @@ type Props = {
   locked?: boolean;
   submitLabel: string;
   savingLabel: string;
-  /** Throw an Error to show its message above the form. */
-  onSubmit: (values: ShiftValues) => Promise<void>;
+  /** One slot per chosen day, in order. Throw an Error to show its message above the form. */
+  onSubmit: (details: ShiftDetails, slots: ShiftSlot[]) => Promise<void>;
   onCancel: () => void;
 };
 
@@ -31,6 +36,40 @@ function parseCoordinates(
   return { ok: valid, lat, lng };
 }
 
+function text(form: FormData, name: string): string {
+  return String(form.get(name) || '').trim();
+}
+
+/** Location as typed, or the stored one while it is frozen. Throws when the coordinates are wrong. */
+function readPlace(form: FormData, frozen?: EmployerShift) {
+  if (frozen) return { location: frozen.location, latitude: frozen.latitude, longitude: frozen.longitude };
+  const coordinates = parseCoordinates(text(form, 'latitude'), text(form, 'longitude'));
+  if (!coordinates.ok) throw new Error('Nhập đủ vĩ độ và kinh độ hợp lệ hoặc để trống cả hai.');
+  return { location: text(form, 'location'), latitude: coordinates.lat, longitude: coordinates.lng };
+}
+
+/** Read and check everything but the schedule; throws an Error with the message to show. */
+function readDetails(form: FormData, frozen?: EmployerShift): ShiftDetails {
+  const place = readPlace(form, frozen);
+  const rate = Number(form.get('hourly_rate'));
+  const workers = Number(form.get('required_workers'));
+  if (!Number.isFinite(rate) || rate <= 0 || !Number.isInteger(workers) || workers < 1)
+    throw new Error('Nhập mức lương lớn hơn 0 và số lượng cần tuyển hợp lệ.');
+  if (frozen?.hourly_rate != null && rate < frozen.hourly_rate)
+    throw new Error('Không thể giảm mức lương khi đã có sinh viên nhận ca.');
+  return {
+    ...place,
+    title: text(form, 'title'),
+    description: text(form, 'description'),
+    hourly_rate: rate,
+    required_workers: workers,
+    required_skills: text(form, 'required_skills')
+      .split(',')
+      .map((skill) => skill.trim())
+      .filter(Boolean),
+  };
+}
+
 export default function ShiftForm({
   initial,
   locked = false,
@@ -40,93 +79,50 @@ export default function ShiftForm({
   onCancel,
 }: Props) {
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const start = initial ? toVnInputs(initial.start_time) : null;
-  const end = initial ? toVnInputs(initial.end_time) : null;
+  const [error, setError] = useState<Error | null>(null);
+  const errorBox = useRef<HTMLDivElement>(null);
+  const schedule = useShiftSchedule(initial);
+  const { quota, reload: reloadQuota } = usePostQuota(!initial);
+  const multiple = schedule.mode === 'multiple';
+  const postCount = multiple ? schedule.days.length : 1;
+  // A batch is refused as a whole, so stop it here. A single shift is left to the server.
+  const blocked = multiple && missingPosts(quota, postCount) > 0;
+
+  const outOfPosts = error instanceof ApiError && error.status === 402;
+
+  // The submit button is far below the message on a phone.
+  useEffect(() => {
+    if (error) errorBox.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || blocked) return;
     const form = new FormData(event.currentTarget);
-    const rate = Number(form.get('hourly_rate'));
-    const workers = Number(form.get('required_workers'));
-    let startTime = initial?.start_time ?? '';
-    let endTime = initial?.end_time ?? '';
-    let location = initial?.location ?? '';
-    let latitude = initial?.latitude ?? null;
-    let longitude = initial?.longitude ?? null;
-
-    if (!locked || !initial) {
-      const date = String(form.get('date') || '');
-      const startAt = fromVnInputs(date, String(form.get('start') || ''));
-      const endAt = fromVnInputs(date, String(form.get('end') || ''));
-      if (
-        !date ||
-        Number.isNaN(startAt.getTime()) ||
-        Number.isNaN(endAt.getTime()) ||
-        startAt <= new Date() ||
-        endAt <= startAt
-      ) {
-        setError('Chọn thời gian trong tương lai và giờ kết thúc sau giờ bắt đầu.');
-        return;
-      }
-      startTime = startAt.toISOString();
-      endTime = endAt.toISOString();
-      location = String(form.get('location')).trim();
-      const coordinates = parseCoordinates(
-        String(form.get('latitude') || '').trim(),
-        String(form.get('longitude') || '').trim(),
-      );
-      if (!coordinates.ok) {
-        setError('Nhập đủ vĩ độ và kinh độ hợp lệ hoặc để trống cả hai.');
-        return;
-      }
-      latitude = coordinates.lat;
-      longitude = coordinates.lng;
-    }
-    if (!Number.isFinite(rate) || rate <= 0 || !Number.isInteger(workers) || workers < 1) {
-      setError('Nhập mức lương lớn hơn 0 và số lượng cần tuyển hợp lệ.');
-      return;
-    }
-    if (locked && initial?.hourly_rate != null && rate < initial.hourly_rate) {
-      setError('Không thể giảm mức lương khi đã có sinh viên nhận ca.');
-      return;
-    }
-    setError('');
-    setSaving(true);
+    setError(null);
     try {
-      await onSubmit({
-        title: String(form.get('title')).trim(),
-        description: String(form.get('description')).trim(),
-        location,
-        latitude,
-        longitude,
-        start_time: startTime,
-        end_time: endTime,
-        hourly_rate: rate,
-        required_workers: workers,
-        required_skills: String(form.get('required_skills') || '')
-          .split(',')
-          .map((skill) => skill.trim())
-          .filter(Boolean),
-      });
+      if (!locked && schedule.error) throw new Error(schedule.error);
+      const details = readDetails(form, locked ? initial : undefined);
+      setSaving(true);
+      await onSubmit(details, schedule.slots);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Không thể lưu ca làm việc.');
+      setError(cause instanceof Error ? cause : new Error('Không thể lưu ca làm việc.'));
       setSaving(false);
+      reloadQuota();
     }
   }
 
   return (
     <form className="panel form-panel" onSubmit={submit}>
       {error && (
-        <Alert
-          type="error"
-          title={error}
-          description={
-            /lượt đăng ca/i.test(error) ? <Link href="/pricing">Xem gói đăng ca →</Link> : undefined
-          }
-          style={{ marginBottom: 20 }}
-        />
+        <div ref={errorBox}>
+          <Alert
+            type="error"
+            title={error.message}
+            description={outOfPosts ? <Link href="/pricing">Xem gói đăng ca →</Link> : undefined}
+            style={{ marginBottom: 20 }}
+          />
+        </div>
       )}
       {locked && (
         <Alert
@@ -196,11 +192,7 @@ export default function ShiftForm({
       <div className="form-section">
         <h2>Thời gian &amp; thu nhập</h2>
         <p>Giờ theo múi giờ Việt Nam (UTC+7).</p>
-        <div className="form-two">
-          <label>
-            Ngày làm việc
-            <input name="date" required type="date" defaultValue={start?.date} disabled={locked} />
-          </label>
+        <ShiftScheduleFields schedule={schedule} allowMultiple={!initial} disabled={locked}>
           <label>
             Mức lương / giờ (VNĐ)
             <input
@@ -213,24 +205,21 @@ export default function ShiftForm({
               defaultValue={initial?.hourly_rate ?? undefined}
             />
           </label>
-        </div>
-        <div className="form-two">
-          <label>
-            Bắt đầu
-            <input name="start" required type="time" defaultValue={start?.time} disabled={locked} />
-          </label>
-          <label>
-            Kết thúc
-            <input name="end" required type="time" defaultValue={end?.time} disabled={locked} />
-          </label>
-        </div>
+        </ShiftScheduleFields>
+        {multiple && <ShiftPreview slots={schedule.slots} error={schedule.error} />}
+        {!initial && <PostQuotaNote id="post-quota" quota={quota} count={postCount} />}
       </div>
       <div className="form-actions">
         <button type="button" className="secondary" onClick={onCancel}>
           Hủy
         </button>
-        <button className="primary" type="submit" disabled={saving}>
-          {saving ? savingLabel : submitLabel}
+        <button
+          className="primary"
+          type="submit"
+          disabled={saving || blocked}
+          aria-describedby={initial ? undefined : 'post-quota'}
+        >
+          {saving ? savingLabel : postCount > 1 ? `Đăng ${postCount} ca` : submitLabel}
         </button>
       </div>
     </form>
