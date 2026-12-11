@@ -13,9 +13,16 @@ export function formatMoney(value: number | null | undefined): string {
   return Number(value || 0).toLocaleString('vi-VN') + ' đ/giờ';
 }
 
-/** True for a real calendar date written as YYYY-MM-DD. */
-export function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value + 'T00:00:00Z');
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+/** Turns a typed dd/mm/yyyy date into YYYY-MM-DD; null when it is not a real calendar date. */
+export function parseVnDate(value: string): string | null {
+  const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  const date = new Date(iso + 'T00:00:00Z');
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
+}
+
+/** YYYY-MM-DD back to dd/mm/yyyy for an input; empty stays empty. */
+export function toVnDateInput(iso: string): string {
+  return iso ? iso.split('-').reverse().join('/') : '';
 }

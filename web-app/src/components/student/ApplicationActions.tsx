@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Rate, message } from 'antd';
+import { Button, Input, Modal, Rate } from 'antd';
+import type { MessageInstance } from 'antd/es/message/interface';
 import {
   LEAVE_REASON_MAX,
   LEAVE_REASON_MIN,
@@ -27,12 +28,13 @@ type Props = {
   app: ApplicationTarget;
   /** Called after every action (also after a failure) so the parent reloads the state from the server. */
   onChanged: () => void | Promise<void>;
+  /** Owned by the page: a card can leave its tab after an action, and the toast must survive that. */
+  messageApi: MessageInstance;
 };
 
 /** All student actions for one application. Used by the list cards and the shift detail page. */
-export default function ApplicationActions({ app, onChanged }: Props) {
+export default function ApplicationActions({ app, onChanged, messageApi }: Props) {
   const now = useNow();
-  const [messageApi, contextHolder] = message.useMessage();
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -219,8 +221,7 @@ export default function ApplicationActions({ app, onChanged }: Props) {
 
   const reasonLength = leaveReason.trim().length;
   return (
-    <div className="application-actions">
-      {contextHolder}
+    <div className="student-application-actions">
       {renderButtons()}
       <Modal
         title="Rút đơn ứng tuyển?"

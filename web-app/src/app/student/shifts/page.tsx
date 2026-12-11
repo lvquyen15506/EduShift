@@ -102,7 +102,11 @@ function ShiftSearch() {
     },
     [router, pathname],
   );
-  const update = (patch: Partial<Filters>) => push({ ...filters, page: 1, ...patch });
+  // Includes the draft, so text typed just before picking a date or a sort order is not lost.
+  const update = (patch: Partial<Filters>) => {
+    window.clearTimeout(timer.current);
+    push({ ...filters, ...draft, page: 1, ...patch });
+  };
   const updateDraft = (patch: Partial<typeof draft>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
@@ -136,6 +140,7 @@ function ShiftSearch() {
     filters.q || filters.date_from || filters.date_to || filters.min_rate || filters.skill,
   );
   const clearFilters = () => {
+    window.clearTimeout(timer.current);
     setDraft({ q: '', skill: '', min_rate: '' });
     push({ q: '', date_from: '', date_to: '', min_rate: '', skill: '', sort: filters.sort, page: 1 });
   };

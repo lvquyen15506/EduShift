@@ -1,5 +1,4 @@
 from datetime import UTC, date, datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import func, or_
@@ -10,7 +9,9 @@ from ..matching import utc_naive
 from .notifications import build_notification
 
 WITHDRAWN = 'WITHDRAWN'
-VN_TZ = ZoneInfo('Asia/Ho_Chi_Minh')
+VN_UTC_OFFSET = timedelta(hours=7)  # Vietnam has no daylight saving
+# Keeps the day arithmetic below inside what datetime can represent.
+MIN_DAY, MAX_DAY = date(1970, 1, 1), date(9000, 1, 1)
 
 
 def utc_aware(value: datetime | None) -> datetime | None:
@@ -58,7 +59,7 @@ def shift_dict(shift: models.JobShift):
 
 def vn_day_start_utc(day: date) -> datetime:
     """Start of a Vietnam calendar day as naive UTC (how shift times are stored)."""
-    return datetime.combine(day, time.min, tzinfo=VN_TZ).astimezone(UTC).replace(tzinfo=None)
+    return datetime.combine(day, time.min) - VN_UTC_OFFSET
 
 
 def escape_like(value: str) -> str:
@@ -92,9 +93,11 @@ def student_shift_query(
             )
         )
     if date_from:
-        query = query.filter(models.JobShift.start_time >= vn_day_start_utc(date_from))
+        day = min(max(date_from, MIN_DAY), MAX_DAY)
+        query = query.filter(models.JobShift.start_time >= vn_day_start_utc(day))
     if date_to:
-        query = query.filter(models.JobShift.start_time < vn_day_start_utc(date_to + timedelta(days=1)))
+        next_day = min(max(date_to, MIN_DAY), MAX_DAY) + timedelta(days=1)
+        query = query.filter(models.JobShift.start_time < vn_day_start_utc(next_day))
     if min_rate is not None:
         query = query.filter(models.JobShift.hourly_rate >= min_rate)
     if skill and skill.strip():
@@ -181,8 +184,9 @@ def apply_shift_update(db: Session, shift: models.JobShift, changes: dict) -> No
     changed = _changed_fields(shift, changes)
     _validate_merged(shift, changed)
     statuses = [row.status for row in db.query(models.Application.status).filter_by(shift_id=shift.id)]
-    accepted = statuses.count('ACCEPTED')
-    _check_locks(shift, changed, accepted, any(s in LOCKED_STATUSES for s in statuses))
+    # A pending leave request may still be refused, so it keeps its seat.
+    accepted = sum(s in LOCKED_STATUSES for s in statuses)
+    _check_locks(shift, changed, accepted, accepted > 0)
     for key, value in changed.items():
         setattr(shift, key, value)
     if 'required_workers' in changed:

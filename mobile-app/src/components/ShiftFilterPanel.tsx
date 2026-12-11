@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { isIsoDate } from '../lib/format';
+import { parseVnDate, toVnDateInput } from '../lib/format';
 import { EMPTY_FILTERS, type ShiftFilters } from '../lib/open-shifts';
 import { colors } from '../theme';
 import { ActionButton, Chip } from './Ui';
@@ -9,16 +9,21 @@ type Props = { applied: ShiftFilters; onApply: (next: ShiftFilters) => void };
 
 /** Advanced filters; the draft is only sent to the server when the student taps "Áp dụng". */
 export function ShiftFilterPanel({ applied, onApply }: Props) {
-  const [draft, setDraft] = useState(applied);
+  // Dates are typed as dd/mm/yyyy here and converted to YYYY-MM-DD when applied.
+  const [draft, setDraft] = useState({
+    ...applied,
+    dateFrom: toVnDateInput(applied.dateFrom),
+    dateTo: toVnDateInput(applied.dateTo),
+  });
   const [error, setError] = useState('');
   const set = <K extends keyof ShiftFilters>(key: K, value: ShiftFilters[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
   function apply() {
-    const from = draft.dateFrom.trim();
-    const to = draft.dateTo.trim();
-    if ((from && !isIsoDate(from)) || (to && !isIsoDate(to))) {
-      setError('Ngày cần có dạng năm-tháng-ngày, ví dụ 2026-12-31.');
+    const from = draft.dateFrom.trim() ? parseVnDate(draft.dateFrom) : '';
+    const to = draft.dateTo.trim() ? parseVnDate(draft.dateTo) : '';
+    if (from === null || to === null) {
+      setError('Ngày cần có dạng ngày/tháng/năm, ví dụ 31/12/2026.');
       return;
     }
     if (from && to && from > to) {
@@ -31,7 +36,7 @@ export function ShiftFilterPanel({ applied, onApply }: Props) {
       return;
     }
     setError('');
-    onApply({ ...draft, q: applied.q });
+    onApply({ ...draft, dateFrom: from, dateTo: to, q: applied.q });
   }
 
   function clear() {
@@ -50,8 +55,8 @@ export function ShiftFilterPanel({ applied, onApply }: Props) {
             style={styles.input}
             value={draft.dateFrom}
             onChangeText={(value) => set('dateFrom', value)}
-            placeholder="2026-12-01"
-            accessibilityLabel="Lọc từ ngày, dạng năm-tháng-ngày"
+            placeholder="01/12/2026"
+            accessibilityLabel="Lọc từ ngày, dạng ngày/tháng/năm"
             keyboardType="numbers-and-punctuation"
             maxLength={10}
           />
@@ -62,8 +67,8 @@ export function ShiftFilterPanel({ applied, onApply }: Props) {
             style={styles.input}
             value={draft.dateTo}
             onChangeText={(value) => set('dateTo', value)}
-            placeholder="2026-12-31"
-            accessibilityLabel="Lọc đến ngày, dạng năm-tháng-ngày"
+            placeholder="31/12/2026"
+            accessibilityLabel="Lọc đến ngày, dạng ngày/tháng/năm"
             keyboardType="numbers-and-punctuation"
             maxLength={10}
           />

@@ -258,6 +258,13 @@ def test_list_rejects_bad_parameters(world):
         assert response.status_code == 422, params
 
 
+def test_extreme_dates_return_an_empty_list_not_an_error(world):
+    w = world
+    for params in ({'date_from': '9999-12-31'}, {'date_to': '0001-01-01'}, {'date_to': '9999-12-31'}):
+        response = w.client.get('/api/shifts', params=params, headers=w.student.headers)
+        assert response.status_code == 200, params
+
+
 def test_list_date_filter_uses_vietnam_calendar_days(world):
     w = world
     # 2030-01-01 23:59:59 in Ho Chi Minh City is 16:59:59 UTC; 00:00:00 on the 2nd is 17:00:00 UTC.
@@ -665,6 +672,15 @@ def test_edit_free_changes_before_anyone_is_accepted_notify_applicants(world):
             )
         }
     assert notified == {w.student.id}
+
+
+def test_a_pending_leave_request_keeps_its_seat_when_capacity_shrinks(world):
+    w = world
+    shift = w.make_shift(required_workers=3)
+    w.make_application(shift, w.student, 'ACCEPTED')
+    w.make_application(shift, w.student2, 'LEAVE_REQUESTED')
+    assert _patch(w, shift, {'required_workers': 1}).status_code == 409
+    assert _patch(w, shift, {'required_workers': 2}).json()['status'] == 'FULL'
 
 
 def test_edit_required_workers_flips_status_and_checks_accepted_count(world):

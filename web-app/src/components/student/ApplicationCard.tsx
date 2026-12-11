@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Alert, Card, Tag } from 'antd';
+import type { MessageInstance } from 'antd/es/message/interface';
 import { CalendarOutlined, DollarOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import ApplicationActions from '@/components/student/ApplicationActions';
 import { applicationStatus, type StudentApplication } from '@/lib/applications';
@@ -31,9 +32,11 @@ export function CancellationNote({
 export default function ApplicationCard({
   application,
   onChanged,
+  messageApi,
 }: {
   application: StudentApplication;
   onChanged: () => void | Promise<void>;
+  messageApi: MessageInstance;
 }) {
   const status = applicationStatus(application.status);
   return (
@@ -75,6 +78,7 @@ export default function ApplicationCard({
           reviewed: application.reviewed,
         }}
         onChanged={onChanged}
+        messageApi={messageApi}
       />
       <Link
         href={'/student/shifts/' + encodeURIComponent(application.shift_id)}

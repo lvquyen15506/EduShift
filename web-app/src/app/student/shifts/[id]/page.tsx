@@ -212,7 +212,7 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                           status={status}
                         />
                       )}
-                      {target && <ApplicationActions app={target} onChanged={load} />}
+                      {target && <ApplicationActions app={target} onChanged={load} messageApi={messageApi} />}
                     </>
                   ) : (
                     <>

@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Alert, Button, Empty, Skeleton, Tabs } from 'antd';
+import { Alert, Button, Empty, Skeleton, Tabs, message } from 'antd';
 import AppShell from '@/components/AppShell';
 import ApplicationCard from '@/components/student/ApplicationCard';
 import { api } from '@/lib/api';
@@ -30,6 +30,7 @@ function MyApplications() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const [messageApi, contextHolder] = message.useMessage();
   const requested = params.get('tab');
   const activeTab: ApplicationTab = APPLICATION_TABS.some((tab) => tab.key === requested)
     ? (requested as ApplicationTab)
@@ -77,7 +78,7 @@ function MyApplications() {
     return (
       <div className="application-grid">
         {items.map((item) => (
-          <ApplicationCard key={item.id} application={item} onChanged={load} />
+          <ApplicationCard key={item.id} application={item} onChanged={load} messageApi={messageApi} />
         ))}
       </div>
     );
@@ -85,6 +86,7 @@ function MyApplications() {
 
   return (
     <div className="role-page student-page">
+      {contextHolder}
       <div className="role-heading">
         <div>
           <span className="eyebrow">SINH VIÊN / CA CỦA TÔI</span>
