@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { message } from 'antd';
+import type { MessageInstance } from 'antd/es/message/interface';
 import { api } from '@/lib/api';
 
 const base = (id: string) => '/api/applications/' + encodeURIComponent(id);
@@ -24,9 +24,11 @@ export type ApplicationActions = {
 };
 
 /** Employer actions on applications. Each one runs alone, then reloads the list. */
-export function useApplicationActions(reload: () => Promise<void>) {
+export function useApplicationActions(
+  reload: () => Promise<void>,
+  messageApi: MessageInstance,
+): ApplicationActions {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [messageApi, contextHolder] = message.useMessage();
 
   async function run(id: string, request: () => Promise<unknown>, success: string, fallback: string) {
     if (busyId) return;
@@ -54,7 +56,7 @@ export function useApplicationActions(reload: () => Promise<void>) {
     }
   }
 
-  const actions: ApplicationActions = {
+  return {
     busyId,
     accept: (id) =>
       run(
@@ -83,5 +85,4 @@ export function useApplicationActions(reload: () => Promise<void>) {
       ),
     cancel: (id, reason) => runThrowing(id, () => post(id, 'cancel', { reason }), 'Đã huỷ ca của sinh viên'),
   };
-  return { actions, contextHolder };
 }

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
-  adminLogin,
   apiLogin,
   closeShiftViaApi,
+  createStudentViaApi,
   createVerifiedEmployerViaApi,
   softDeleteUserViaApi,
 } from '../helpers/api';
@@ -11,24 +11,6 @@ import { E2E_API_URL, uniquePrefix } from '../helpers/env';
 import { createShiftViaUi, stubExternalGeocoding } from '../helpers/shifts';
 
 const PASSWORD = 'EduShift123!';
-
-async function createStudentViaApi(prefix: string): Promise<{ id: string; email: string }> {
-  const admin = await adminLogin();
-  const email = `${prefix}@example.com`.toLowerCase();
-  const res = await fetch(`${E2E_API_URL}/api/admin/users`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.access_token}` },
-    body: JSON.stringify({
-      username: prefix.slice(0, 80),
-      email,
-      password: PASSWORD,
-      role: 'STUDENT',
-      name: `Sinh viên ${prefix}`.slice(0, 150),
-    }),
-  });
-  if (!res.ok) throw new Error(`Failed to create student: ${res.status} ${await res.text()}`);
-  return { id: ((await res.json()) as { id: string }).id, email };
-}
 
 async function authedJson(token: string, method: string, path: string, body?: unknown): Promise<Response> {
   const res = await fetch(`${E2E_API_URL}${path}`, {

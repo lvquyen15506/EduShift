@@ -179,3 +179,25 @@ export async function deactivatePlanViaAdminApi(planId: string): Promise<void> {
     // Best-effort cleanup
   }
 }
+
+/** A verified student with an empty schedule, so tests never clash with the demo student's shifts. */
+export async function createStudentViaApi(
+  prefix: string,
+  password = 'EduShift123!',
+): Promise<{ id: string; email: string }> {
+  const admin = await adminLogin();
+  const email = `${prefix}@example.com`.toLowerCase();
+  const res = await fetch(`${E2E_API_URL}/api/admin/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.access_token}` },
+    body: JSON.stringify({
+      username: prefix.slice(0, 80),
+      email,
+      password,
+      role: 'STUDENT',
+      name: `Sinh viên ${prefix}`.slice(0, 150),
+    }),
+  });
+  if (!res.ok) throw new Error(`Failed to create student: ${res.status} ${await res.text()}`);
+  return { id: ((await res.json()) as { id: string }).id, email };
+}

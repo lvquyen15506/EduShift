@@ -39,7 +39,7 @@ type Tone = { label: string; color: string; background: string };
 
 const NEUTRAL = { color: colors.muted, background: '#f3eef0' };
 const TONES: Record<ApplicationStatus, Tone> = {
-  PENDING: { label: 'Chờ doanh nghiệp duyệt', color: '#9a5b00', background: '#fff1d6' },
+  PENDING: { label: 'Chờ duyệt', color: '#9a5b00', background: '#fff1d6' },
   INVITED: { label: 'Được mời nhận ca', color: '#6b2fa0', background: '#f1e6fb' },
   ACCEPTED: { label: 'Đã nhận ca', color: colors.green, background: colors.mint },
   LEAVE_REQUESTED: { label: 'Đang xin nghỉ', color: '#8a6d00', background: '#fff6cc' },

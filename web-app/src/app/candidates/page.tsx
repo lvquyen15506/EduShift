@@ -37,7 +37,7 @@ export default function Candidates() {
   const reloadApplications = useCallback(async () => {
     if (selected) setApplications(await api<EmployerApplication[]>(applicationsUrl(selected)));
   }, [selected]);
-  const { actions, contextHolder: actionsHolder } = useApplicationActions(reloadApplications);
+  const actions = useApplicationActions(reloadApplications, messageApi);
   useEffect(() => {
     api<Shift[]>('/api/shifts')
       .then((items) => {
@@ -121,7 +121,6 @@ export default function Candidates() {
   return (
     <AppShell>
       {contextHolder}
-      {actionsHolder}
       <div className="role-page employer-page">
         <div className="role-heading">
           <div>

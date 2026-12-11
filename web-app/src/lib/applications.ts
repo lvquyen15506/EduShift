@@ -38,7 +38,7 @@ export type StudentApplication = {
 };
 
 export const APPLICATION_STATUS: Record<ApplicationStatus, { label: string; color: string }> = {
-  PENDING: { label: 'Chờ doanh nghiệp duyệt', color: 'orange' },
+  PENDING: { label: 'Chờ duyệt', color: 'orange' },
   INVITED: { label: 'Được mời nhận ca', color: 'purple' },
   ACCEPTED: { label: 'Đã nhận ca', color: 'green' },
   LEAVE_REQUESTED: { label: 'Đang xin nghỉ', color: 'gold' },
