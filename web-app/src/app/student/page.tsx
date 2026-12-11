@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { formatDateTime, overnightEnd } from '@/lib/vn-time';
 type Shift = {
   id: string;
   title: string;
@@ -106,11 +107,8 @@ export default function StudentHome() {
                     <p>{shift.location}</p>
                     <div className="job-meta">
                       <span>
-                        <CalendarOutlined />{' '}
-                        {new Date(shift.start_time).toLocaleString('vi-VN', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
+                        <CalendarOutlined /> {formatDateTime(shift.start_time)}
+                        {overnightEnd(shift.start_time, shift.end_time)}
                       </span>
                       <span>{Number(shift.hourly_rate || 0).toLocaleString('vi-VN')} ₫/giờ</span>
                     </div>

@@ -3,7 +3,7 @@ import { router, Stack } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { shiftIdFromPush } from '../lib/notification-route';
+import { pushHref } from '../lib/notification-route';
 import { AuthProvider } from '../lib/session';
 import { colors } from '../theme';
 
@@ -17,8 +17,8 @@ export default function RootLayout() {
     const key = lastResponse.notification.request.identifier + ':' + lastResponse.notification.date;
     if (handledRef.current === key) return;
     handledRef.current = key;
-    const shiftId = shiftIdFromPush(lastResponse.notification.request.content.data);
-    if (shiftId) router.push({ pathname: '/jobs/[id]', params: { id: shiftId } });
+    const href = pushHref(lastResponse.notification.request.content.data);
+    if (href) router.push(href);
   }, [lastResponse]);
   return (
     <SafeAreaProvider>

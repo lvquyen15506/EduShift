@@ -13,6 +13,8 @@ import {
 import AppShell from '@/components/AppShell';
 import EmployerPlan from '../employer-plan';
 import { api } from '@/lib/api';
+import { formatVnDateTime } from '@/components/employer/vnTime';
+import { overnightEnd } from '@/lib/vn-time';
 type Shift = {
   id: string;
   title: string;
@@ -126,10 +128,8 @@ export default function Dashboard() {
                           <b>{shift.title}</b>
                           <small>{shift.location}</small>
                           <small>
-                            {new Date(shift.start_time).toLocaleString('vi-VN', {
-                              dateStyle: 'short',
-                              timeStyle: 'short',
-                            })}
+                            {formatVnDateTime(shift.start_time)}
+                            {overnightEnd(shift.start_time, shift.end_time)}
                           </small>
                         </div>
                         <Tag color={shift.status === 'OPEN' ? 'green' : 'default'}>
@@ -245,10 +245,8 @@ export default function Dashboard() {
                         <div className="row-copy">
                           <b>{shift.title}</b>
                           <small>
-                            {new Date(shift.start_time).toLocaleString('vi-VN', {
-                              dateStyle: 'short',
-                              timeStyle: 'short',
-                            })}
+                            {formatVnDateTime(shift.start_time)}
+                            {overnightEnd(shift.start_time, shift.end_time)}
                           </small>
                           <small>
                             {shift.applicants} đơn / {shift.required_workers} vị trí

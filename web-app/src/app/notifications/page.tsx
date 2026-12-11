@@ -2,7 +2,13 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Empty, Skeleton, Tag } from 'antd';
-import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined, TeamOutlined } from '@ant-design/icons';
+import {
+  BellOutlined,
+  CalendarOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import { formatDateTime } from '@/lib/vn-time';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
@@ -22,6 +28,8 @@ const kindMeta: Record<string, { color: string; icon: React.ReactNode }> = {
   SUCCESS: { color: 'green', icon: <CheckCircleOutlined /> },
   SHIFT: { color: 'gold', icon: <ClockCircleOutlined /> },
   INVITATION: { color: 'purple', icon: <CheckCircleOutlined /> },
+  MATCH: { color: 'magenta', icon: <CalendarOutlined /> },
+  FOLLOWED_EMPLOYER: { color: 'magenta', icon: <CalendarOutlined /> },
   ATTENDANCE: { color: 'blue', icon: <ClockCircleOutlined /> },
 };
 export default function Notifications() {
@@ -95,6 +103,7 @@ export default function Notifications() {
           <section className="panel notification-list">
             {rows.length ? (
               rows.map((row) => {
+                const href = notificationHref(getStoredUser()?.role, row);
                 const meta = kindMeta[row.kind] || { color: 'default', icon: <BellOutlined /> };
                 return (
                   <button
@@ -112,6 +121,11 @@ export default function Notifications() {
                       <b>{row.title}</b>
                       <p>{row.body}</p>
                       <small>{formatDateTime(row.created_at)}</small>
+                      {href !== '/notifications' && (
+                        <span className="notification-row-link">
+                          {href === '/student/shifts' ? 'Xem các ca đang tuyển' : 'Xem chi tiết'} →
+                        </span>
+                      )}
                     </span>
                     {!row.is_read && <span className="unread-dot" />}
                   </button>

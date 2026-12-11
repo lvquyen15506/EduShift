@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Rate } from 'antd';
+import { Alert, Button, Input, Modal, Rate } from 'antd';
 import type { MessageInstance } from 'antd/es/message/interface';
 import {
   LEAVE_REASON_MAX,
@@ -10,9 +10,11 @@ import {
   canApplyAgain,
   checkInState,
   checkOutState,
+  type ApplicationStatus,
   type ApplicationTarget,
 } from '@/lib/applications';
 import { formatTime } from '@/lib/vn-time';
+import ShiftConflictAlert, { SHIFT_CONFLICT_ID } from './ShiftConflictAlert';
 
 /** Current time that re-renders every `intervalMs`, so time-gated buttons unlock without a reload. */
 export function useNow(intervalMs = 30_000): number {
@@ -23,6 +25,9 @@ export function useNow(intervalMs = 30_000): number {
   }, [intervalMs]);
   return now;
 }
+
+/** Statuses where an overlap with an accepted shift still decides what the student can do. */
+const CONFLICT_STATUSES: ApplicationStatus[] = ['INVITED', 'PENDING', 'WITHDRAWN'];
 
 type Props = {
   app: ApplicationTarget;
@@ -43,18 +48,23 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
   const [leaveReason, setLeaveReason] = useState('');
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [acceptError, setAcceptError] = useState('');
 
   const run = async (key: string, call: () => Promise<unknown>, success: string): Promise<boolean> => {
     if (busyRef.current) return false;
     busyRef.current = true;
     setBusy(key);
+    setAcceptError('');
     let ok = false;
     try {
       await call();
       messageApi.success(success);
       ok = true;
     } catch (cause) {
-      messageApi.error(cause instanceof Error ? cause.message : 'Không thể thực hiện thao tác');
+      const text = cause instanceof Error ? cause.message : 'Không thể thực hiện thao tác';
+      messageApi.error(text);
+      // The toast disappears; why an invitation could not be accepted has to stay readable.
+      if (key === 'accept') setAcceptError(text);
     }
     try {
       await onChanged();
@@ -65,6 +75,8 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
     return ok;
   };
   const disabled = busy !== null;
+  const started = new Date(app.start_time).getTime() <= now;
+  const conflict = Boolean(app.shift_conflict) && !started && CONFLICT_STATUSES.includes(app.status);
   const hint = (text?: string) => (text ? <p className="action-hint">{text}</p> : null);
 
   const submitLeave = async () => {
@@ -99,15 +111,15 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
 
   const renderButtons = () => {
     switch (app.status) {
-      case 'INVITED': {
-        const started = new Date(app.start_time).getTime() <= now;
+      case 'INVITED':
         return (
           <>
             <div className="action-row">
               <Button
                 type="primary"
                 loading={busy === 'accept'}
-                disabled={disabled || started}
+                disabled={disabled || started || app.shift_conflict}
+                aria-describedby={conflict ? SHIFT_CONFLICT_ID : undefined}
                 onClick={() => void run('accept', () => applicationApi.respond(app.id, true), 'Đã nhận ca')}
               >
                 Nhận ca
@@ -123,9 +135,9 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
               </Button>
             </div>
             {started && hint('Ca đã bắt đầu, không thể nhận lời mời nữa')}
+            {acceptError && !conflict && <Alert type="error" showIcon title={acceptError} />}
           </>
         );
-      }
       case 'PENDING':
         return (
           <div className="action-row">
@@ -142,7 +154,8 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
               <Button
                 type="primary"
                 loading={busy === 'apply'}
-                disabled={disabled || !state.enabled}
+                disabled={disabled || !state.enabled || app.shift_conflict}
+                aria-describedby={conflict ? SHIFT_CONFLICT_ID : undefined}
                 onClick={() =>
                   void run('apply', () => applicationApi.apply(app.shift_id), 'Đã gửi lại đơn ứng tuyển')
                 }
@@ -210,7 +223,7 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
           >
             Check-in
           </Button>
-          {new Date(app.start_time).getTime() > now && (
+          {!started && (
             <Button disabled={disabled} onClick={() => setLeaveOpen(true)}>
               Xin nghỉ
             </Button>
@@ -224,6 +237,7 @@ export default function ApplicationActions({ app, onChanged, messageApi }: Props
   const reasonLength = leaveReason.trim().length;
   return (
     <div className="student-application-actions">
+      {conflict && <ShiftConflictAlert />}
       {renderButtons()}
       <Modal
         title="Rút đơn ứng tuyển?"

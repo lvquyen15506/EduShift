@@ -9,7 +9,7 @@ import {
   type ApplicationGroup,
   type StudentApplication,
 } from '../lib/applications';
-import { formatDateTime, formatMoney } from '../lib/format';
+import { formatDateTime, formatMoney, overnightEnd } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors } from '../theme';
 
@@ -36,7 +36,10 @@ function ApplicationCard({ item }: { item: StudentApplication }) {
     >
       <Text style={styles.company}>{item.company_name}</Text>
       <Text style={styles.title}>{item.title}</Text>
-      <Text style={styles.meta}>◷ {formatDateTime(item.start_time)}</Text>
+      <Text style={styles.meta}>
+        ◷ {formatDateTime(item.start_time)}
+        {overnightEnd(item.start_time, item.end_time)}
+      </Text>
       <Text style={styles.meta}>⌖ {item.location}</Text>
       <Text style={styles.meta}>{formatMoney(item.hourly_rate)}</Text>
       <StatusBadge status={item.status} />

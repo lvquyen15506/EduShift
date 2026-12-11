@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime, formatMoney, nextDayNote } from '../../lib/format';
 import type { ShiftDetail } from '../../lib/types';
 import { colors } from '../../theme';
 import { OsmLocationMap } from '../OsmLocationMap';
@@ -27,7 +27,10 @@ export function ShiftInfo({ shift }: { shift: ShiftDetail }) {
       <View style={card.card}>
         <Text style={card.section}>Thông tin ca làm</Text>
         <Text style={card.line}>◷ {formatDateTime(shift.start_time, 'full')}</Text>
-        <Text style={card.line}>Kết thúc: {formatDateTime(shift.end_time)}</Text>
+        <Text style={card.line}>
+          Kết thúc: {formatDateTime(shift.end_time)}
+          {nextDayNote(shift.start_time, shift.end_time)}
+        </Text>
         <Text style={card.line}>Thu nhập: {formatMoney(shift.hourly_rate)}</Text>
         <Text style={card.line}>Cần tuyển: {shift.required_workers} người</Text>
         <Text style={styles.zone}>Giờ Việt Nam (GMT+7)</Text>

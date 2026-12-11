@@ -11,7 +11,9 @@ import {
   SyncOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import { fromVnInputs } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
+import { addDays, formatShiftRange, slotOnDay, vnDayKey, weekMonday } from '@/lib/vn-time';
 
 type ScheduleType = 'STUDY' | 'BUSY' | 'FREE' | 'WORK';
 type ScheduleItem = {
@@ -26,35 +28,21 @@ type ScheduleItem = {
 const labels: Record<ScheduleType, string> = { STUDY: 'Lịch học', BUSY: 'Bận', FREE: 'Rảnh', WORK: 'Ca làm' };
 const tones: Record<ScheduleType, string> = { STUDY: 'study', BUSY: 'busy', FREE: 'free', WORK: 'work' };
 const weekday = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
-const dateKey = (date: Date) =>
-  [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-function weekMonday(date: Date) {
-  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
-  return result;
-}
-function localDateTime(day: string, time: string) {
+/** A typed Vietnam date and time, or null when either is not real. */
+function vnDateTime(day: string, time: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
-  const parsed = new Date(day + 'T' + time + ':00');
-  const [year, month, date] = day.split('-').map(Number);
-  return parsed.getFullYear() === year && parsed.getMonth() + 1 === month && parsed.getDate() === date
-    ? parsed
-    : null;
+  const parsed = fromVnInputs(day, time);
+  return !Number.isNaN(parsed.getTime()) && vnDayKey(parsed) === day ? parsed : null;
 }
-const timeLabel = (value: string) =>
-  new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const dayMonth = (day: string) => day.split('-').reverse().slice(0, 2).join('/');
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Không thể hoàn tất thao tác.';
 
 export default function StudentSchedule() {
   const [items, setItems] = useState<ScheduleItem[] | null>(null);
   const [error, setError] = useState('');
-  const [week, setWeek] = useState(() => weekMonday(new Date()));
-  const [today] = useState(() => dateKey(new Date()));
+  const [week, setWeek] = useState(() => weekMonday(vnDayKey(new Date())));
+  const [today] = useState(() => vnDayKey(new Date()));
   const [manualOpen, setManualOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [schoolUser, setSchoolUser] = useState('');
@@ -78,24 +66,17 @@ export default function StudentSchedule() {
     void load();
   }, [load]);
 
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(week);
-    date.setDate(date.getDate() + index);
-    return date;
-  });
+  const days = Array.from({ length: 7 }, (_, index) => addDays(week, index));
   const weekEnd = days[6];
-  const weekLabel =
-    week.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) +
-    ' – ' +
-    weekEnd.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const weekLabel = `${dayMonth(week)} – ${dayMonth(weekEnd)}/${weekEnd.slice(0, 4)}`;
 
   async function addManual(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const form = new FormData(event.currentTarget);
     const day = String(form.get('day') || '');
-    const start = localDateTime(day, String(form.get('start') || ''));
-    const end = localDateTime(day, String(form.get('end') || ''));
+    const start = vnDateTime(day, String(form.get('start') || ''));
+    const end = vnDateTime(day, String(form.get('end') || ''));
     const type = String(form.get('type') || 'STUDY') as ScheduleType;
     const title = String(form.get('title') || '').trim();
     if (!start || !end || end <= start) {
@@ -118,7 +99,7 @@ export default function StudentSchedule() {
         }),
       });
       setManualOpen(false);
-      setWeek(weekMonday(start));
+      setWeek(weekMonday(day));
       await load();
       messageApi.success('Đã thêm vào lịch');
     } catch (cause) {
@@ -200,32 +181,20 @@ export default function StudentSchedule() {
               <strong>Tuần {weekLabel}</strong>
             </div>
             <div>
-              <Button size="small" onClick={() => setWeek(weekMonday(new Date()))}>
+              <Button size="small" onClick={() => setWeek(weekMonday(vnDayKey(new Date())))}>
                 Hôm nay
               </Button>
               <Button
                 size="small"
                 aria-label="Tuần trước"
                 icon={<LeftOutlined />}
-                onClick={() =>
-                  setWeek((current) => {
-                    const next = new Date(current);
-                    next.setDate(next.getDate() - 7);
-                    return next;
-                  })
-                }
+                onClick={() => setWeek((current) => addDays(current, -7))}
               />
               <Button
                 size="small"
                 aria-label="Tuần sau"
                 icon={<RightOutlined />}
-                onClick={() =>
-                  setWeek((current) => {
-                    const next = new Date(current);
-                    next.setDate(next.getDate() + 7);
-                    return next;
-                  })
-                }
+                onClick={() => setWeek((current) => addDays(current, 7))}
               />
             </div>
           </div>
@@ -243,24 +212,25 @@ export default function StudentSchedule() {
             <div className="schedule-week-scroll">
               <div className="schedule-week">
                 {days.map((day, index) => {
-                  const events = items.filter((item) => dateKey(new Date(item.start_time)) === dateKey(day));
+                  const events = items.flatMap((item) => {
+                    const slot = slotOnDay(item, day);
+                    return slot ? [{ item, slot }] : [];
+                  });
                   return (
-                    <div
-                      className={'schedule-day' + (dateKey(day) === today ? ' is-today' : '')}
-                      key={dateKey(day)}
-                    >
+                    <div className={'schedule-day' + (day === today ? ' is-today' : '')} key={day}>
                       <div className="schedule-day-head">
                         <span>{weekday[index]}</span>
-                        <b>{day.getDate()}</b>
+                        <b>{Number(day.slice(8))}</b>
                       </div>
                       <div className="schedule-day-events">
                         {events.length ? (
-                          events.map((item) => (
+                          events.map(({ item, slot }) => (
                             <div className={'schedule-event ' + tones[item.type]} key={item.id}>
-                              <small>
-                                {timeLabel(item.start_time)} – {timeLabel(item.end_time)}
-                              </small>
+                              <small>{slot.label}</small>
                               <b>{item.title || labels[item.type]}</b>
+                              {slot.continued && (
+                                <small className="schedule-event-continued">tiếp từ hôm trước</small>
+                              )}
                             </div>
                           ))
                         ) : (
@@ -310,13 +280,7 @@ export default function StudentSchedule() {
                     </span>
                     <div>
                       <b>{item.title || labels[item.type]}</b>
-                      <small>
-                        {new Date(item.start_time).toLocaleString('vi-VN', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}{' '}
-                        – {timeLabel(item.end_time)}
-                      </small>
+                      <small>{formatShiftRange(item.start_time, item.end_time)}</small>
                       <small>
                         {item.source === 'SCHOOL'
                           ? 'Từ cổng trường'

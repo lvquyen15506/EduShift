@@ -3,11 +3,11 @@ import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApplicationPanel } from '../../components/shift/ApplicationPanel';
 import { cardStyles as card } from '../../components/shift/card-styles';
-import { ShiftActions, canApplyTo } from '../../components/shift/ShiftActions';
+import { ShiftActions, canApplyTo, hasShiftConflict } from '../../components/shift/ShiftActions';
 import { ShiftInfo } from '../../components/shift/ShiftInfo';
 import { KeyboardView, LoadingView, Notice } from '../../components/Ui';
 import * as actions from '../../lib/application-actions';
-import { api, errorMessage } from '../../lib/api';
+import { api, ApiError, errorMessage } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import type { ShiftDetail } from '../../lib/types';
 import { colors } from '../../theme';
@@ -79,6 +79,8 @@ export default function JobDetail() {
       if (success) Alert.alert(success.title, success.message);
       return true;
     } catch (cause) {
+      // The state changed on the server (shift taken, overlap...): show it, then the reason.
+      if (cause instanceof ApiError && cause.status === 409) await load();
       setError(errorMessage(cause));
       return false;
     } finally {
@@ -141,7 +143,12 @@ export default function JobDetail() {
             />
           </View>
         ) : null}
-        {shift.available === false && canApplyTo(shift) ? (
+        {hasShiftConflict(shift) ? (
+          <Text style={styles.warning} accessibilityRole="alert">
+            Ca này trùng giờ với ca bạn đã nhận. Doanh nghiệp không thể nhận bạn khi bạn còn giữ ca kia. Nếu
+            muốn làm ca này, hãy xin nghỉ ca kia trong “Ca của tôi” và chờ doanh nghiệp duyệt.
+          </Text>
+        ) : shift.available === false && !shift.shift_conflict && canApplyTo(shift) ? (
           <Text style={styles.warning}>
             Ca này trùng lịch đã khai báo. Bạn vẫn có thể gửi đơn; hãy cân nhắc lịch học, nghỉ ngơi và di
             chuyển.

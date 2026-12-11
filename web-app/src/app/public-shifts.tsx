@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { VN_TIME_ZONE, formatShiftEnd, formatTime } from '@/lib/vn-time';
 
 type PublicShift = {
   id: string;
@@ -14,8 +15,12 @@ type PublicShift = {
   remaining_workers: number;
 };
 
-const dateFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' });
-const timeFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+const dateFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: VN_TIME_ZONE,
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+});
 
 export default function PublicShifts() {
   const [items, setItems] = useState<PublicShift[]>([]);
@@ -83,8 +88,8 @@ export default function PublicShifts() {
               <p className="landing-shift-company">{item.company_name}</p>
               <div className="landing-shift-meta">
                 <span>
-                  ◷ {dateFormat.format(new Date(item.start_time))} ·{' '}
-                  {timeFormat.format(new Date(item.start_time))}–{timeFormat.format(new Date(item.end_time))}
+                  ◷ {dateFormat.format(new Date(item.start_time))} · {formatTime(item.start_time)}–
+                  {formatShiftEnd(item.start_time, item.end_time)}
                 </span>
                 <span>⌖ {item.location}</span>
               </div>

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatDateTime, formatMoney } from '../lib/format';
+import { formatDateTime, formatMoney, overnightEnd } from '../lib/format';
 import type { Shift } from '../lib/types';
 import { colors } from '../theme';
 import { StatusBadge } from './Ui';
@@ -24,7 +24,10 @@ export function ShiftCard({ shift }: { shift: Shift }) {
       </View>
       <Text style={styles.title}>{shift.title}</Text>
       <Text style={styles.meta}>⌖ {shift.location}</Text>
-      <Text style={styles.meta}>◷ {formatDateTime(shift.start_time)}</Text>
+      <Text style={styles.meta}>
+        ◷ {formatDateTime(shift.start_time)}
+        {overnightEnd(shift.start_time, shift.end_time)}
+      </Text>
       {shift.application_status ? <StatusBadge status={shift.application_status} /> : null}
       <View style={styles.bottom}>
         <Text style={styles.rate}>{rate}</Text>
