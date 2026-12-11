@@ -84,11 +84,13 @@ function CandidateCard({ candidate, active, status, selection }: CardProps) {
           </span>
         ))}
       </div>
-      <div className="job-tags">
-        {candidate.skills.map((skill) => (
-          <Tag key={skill}>{skill}</Tag>
-        ))}
-      </div>
+      {candidate.skills.length > 0 && (
+        <div className="job-tags">
+          {candidate.skills.map((skill) => (
+            <Tag key={skill}>{skill}</Tag>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

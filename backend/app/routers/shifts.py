@@ -11,7 +11,7 @@ from ..core.deps import get_db, require_role, user_or_401
 from ..matching import match_student_shift
 from ..schemas.shifts import ShiftBulkCreate, ShiftCreate, ShiftStatusUpdate, ShiftUpdate
 from ..services.account_data import active_students
-from ..services.hiring import has_shift_conflict, seats_taken
+from ..services.hiring import has_shift_conflict, seats_taken, taken_shift_hours
 from ..services.shift_posting import (
     add_shifts,
     notify_new_shifts,
@@ -59,7 +59,8 @@ def list_shifts(
         query = query.offset(offset)
         if limit is not None:
             query = query.limit(limit)
-        return [_student_shift_item(shift, user.id) for shift in query.all()]
+        taken = taken_shift_hours(db, user.id)
+        return [_student_shift_item(shift, user.id, taken) for shift in query.all()]
     query = (
         db.query(models.JobShift)
         .options(selectinload(models.JobShift.applications), joinedload(models.JobShift.employer))
@@ -76,12 +77,17 @@ def list_shifts(
     return [shift_dict(s) for s in shifts]
 
 
-def _student_shift_item(shift: models.JobShift, student_id: uuid.UUID) -> dict:
+def _student_shift_item(shift: models.JobShift, student_id: uuid.UUID, taken: list) -> dict:
     application = own_application(shift, student_id)
     return {
         **shift_dict(shift),
         'application_id': str(application.id) if application else None,
         'application_status': application.status if application else None,
+        'shift_conflict': any(
+            start < shift.end_time and end > shift.start_time
+            for application_id, start, end in taken
+            if not application or application_id != application.id
+        ),
     }
 
 

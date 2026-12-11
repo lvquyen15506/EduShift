@@ -54,10 +54,12 @@ function canCancel(item: EmployerApplication): boolean {
 function RowActions({
   item,
   actions,
+  closed,
   onReason,
 }: {
   item: EmployerApplication;
   actions: ApplicationActions;
+  closed: boolean;
   onReason: (target: ReasonTarget) => void;
 }) {
   const disabled = Boolean(actions.busyId);
@@ -66,14 +68,16 @@ function RowActions({
     <div className="application-actions">
       {item.status === 'PENDING' && (
         <>
-          <Button
-            type="primary"
-            loading={loading}
-            disabled={disabled}
-            onClick={() => void actions.accept(item.id)}
-          >
-            Chấp nhận
-          </Button>
+          {!closed && (
+            <Button
+              type="primary"
+              loading={loading}
+              disabled={disabled}
+              onClick={() => void actions.accept(item.id)}
+            >
+              Chấp nhận
+            </Button>
+          )}
           <Button loading={loading} disabled={disabled} onClick={() => void actions.reject(item.id)}>
             Từ chối
           </Button>
@@ -210,7 +214,7 @@ export default function ApplicationsPanel({ applications, actions, shift, closed
                   </div>
                 </div>
                 <Tag color={status.color}>{status.label}</Tag>
-                <RowActions item={item} actions={actions} onReason={setTarget} />
+                <RowActions item={item} actions={actions} closed={closed !== null} onReason={setTarget} />
               </div>
             );
           })

@@ -291,3 +291,7 @@
     flex: 1 1 auto;
   }
 }
+
+.shift-conflict-alert {
+  margin-bottom: 12px;
+}

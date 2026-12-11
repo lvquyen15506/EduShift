@@ -1,21 +1,34 @@
 import { expect, test } from '@playwright/test';
-import { closeShiftViaApi, createVerifiedEmployerViaApi, softDeleteUserViaApi } from '../helpers/api';
-import { loginViaUi, newRoleContext } from '../helpers/auth';
+import {
+  closeShiftViaApi,
+  createStudentViaApi,
+  createVerifiedEmployerViaApi,
+  softDeleteUserViaApi,
+} from '../helpers/api';
+import { loginViaUi } from '../helpers/auth';
 import { E2E_API_URL, uniquePrefix } from '../helpers/env';
 import { attachErrorListeners } from '../helpers/guards';
 import { createShiftViaUi, futureDateString, stubExternalGeocoding } from '../helpers/shifts';
 
 test.describe('Flow: Shift lifecycle & validation', () => {
   let employer: Awaited<ReturnType<typeof createVerifiedEmployerViaApi>>;
+  // Its own student: the demo one may already hold a shift at the same time.
+  let student: Awaited<ReturnType<typeof createStudentViaApi>>;
+  let studentPrefix: string;
   const createdShiftIds: string[] = [];
 
   test.beforeAll(async () => {
     employer = await createVerifiedEmployerViaApi(uniquePrefix('emp'));
+    studentPrefix = uniquePrefix('sv');
+    student = await createStudentViaApi(studentPrefix);
   });
 
   test.afterAll(async () => {
     for (const shiftId of createdShiftIds) {
       await closeShiftViaApi(employer.token, shiftId);
+    }
+    if (student?.id) {
+      await softDeleteUserViaApi(student.id);
     }
     if (employer?.id) {
       await softDeleteUserViaApi(employer.id);
@@ -58,10 +71,11 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     }
 
     // Student finds that shift and applies
-    const studentContext = await newRoleContext(browser, 'STUDENT');
+    const studentContext = await browser.newContext();
     const studentPage = await studentContext.newPage();
     const studentErrors = attachErrorListeners(studentPage);
     try {
+      await loginViaUi(studentPage, student.email, 'EduShift123!');
       await studentPage.goto(`/student/shifts?q=${encodeURIComponent(shiftTitle)}`, {
         waitUntil: 'domcontentloaded',
       });
@@ -91,7 +105,7 @@ test.describe('Flow: Shift lifecycle & validation', () => {
       });
       await expect(empAcceptPage.getByRole('heading', { name: 'Ứng viên phù hợp', level: 1 })).toBeVisible();
 
-      const appRow = empAcceptPage.locator('.application-row', { hasText: 'Mai Anh' }).first();
+      const appRow = empAcceptPage.locator('.application-row', { hasText: studentPrefix });
       await expect(appRow).toBeVisible();
       await expect(appRow).toContainText('Chờ duyệt');
       await appRow.getByRole('button', { name: 'Chấp nhận' }).click();
@@ -103,10 +117,11 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     }
 
     // Student sees the accepted shift in /student/schedule
-    const studentSchedContext = await newRoleContext(browser, 'STUDENT');
+    const studentSchedContext = await browser.newContext();
     const studentSchedPage = await studentSchedContext.newPage();
     const studentSchedErrors = attachErrorListeners(studentSchedPage);
     try {
+      await loginViaUi(studentSchedPage, student.email, 'EduShift123!');
       await studentSchedPage.goto('/student/schedule', { waitUntil: 'domcontentloaded' });
       await expect(
         studentSchedPage.getByRole('heading', { name: 'Lịch học & lịch rảnh', level: 1 }),

@@ -156,6 +156,8 @@ def test_a_student_cannot_be_accepted_into_overlapping_shifts(world):  # noqa: F
     assert refused.status_code == 409 and 'trùng giờ' in refused.json()['detail']
     assert w.marker not in refused.json()['detail'], "the other employer's shift must not leak"
     assert _status(w, b) == 'PENDING' and _shift_status(w, overlapping) == 'OPEN'
+    listed = w.client.get('/api/shifts', params={'q': w.marker}, headers=w.student.headers).json()
+    assert {s['id']: s['shift_conflict'] for s in listed} == {overlapping: True, back_to_back: False}
     for shift, conflict in ((first, False), (overlapping, True), (back_to_back, False)):
         seen = w.client.get(f'/api/shifts/{shift}', headers=w.student.headers).json()
         assert seen['shift_conflict'] is conflict

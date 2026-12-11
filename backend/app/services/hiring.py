@@ -3,6 +3,7 @@
 Lock order everywhere: application rows (by id), then the shift, then the student rows (by id).
 """
 
+import uuid
 from collections.abc import Iterable
 from datetime import datetime
 
@@ -44,6 +45,15 @@ def has_shift_conflict(db: Session, student_id, shift: models.JobShift) -> bool:
         models.Schedule.end_time > shift.start_time,
     )
     return overlap.first() is not None
+
+
+def taken_shift_hours(db: Session, student_id) -> list[tuple[uuid.UUID, datetime, datetime]]:
+    """Application id and hours of the shifts a student holds that have not ended yet."""
+    item = models.Schedule
+    query = db.query(item.application_id, item.start_time, item.end_time)
+    return query.filter(
+        item.student_id == student_id, item.source == 'SHIFT', item.end_time > datetime.utcnow()
+    ).all()
 
 
 def assign_seat(db: Session, application: models.Application, shift: models.JobShift, conflict: str) -> None:

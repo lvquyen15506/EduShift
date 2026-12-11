@@ -8,6 +8,7 @@ export default function ShiftConflictAlert() {
   return (
     <Alert
       id={SHIFT_CONFLICT_ID}
+      className="shift-conflict-alert"
       type="warning"
       showIcon
       title="Ca này trùng giờ với ca bạn đã nhận"

@@ -23,6 +23,8 @@ type Shift = {
   longitude?: number | null;
   start_time: string;
   end_time: string;
+  /** Overlaps a shift this student already holds. */
+  shift_conflict?: boolean;
   hourly_rate: number;
   required_skills: string[];
   applicants: number;
@@ -166,6 +168,13 @@ function ShiftSearch() {
         <Link href={detail} className="action-button secondary block-link">
           {state === 'INVITED' ? 'Xem lời mời' : 'Xem đơn của bạn'}
         </Link>
+      );
+    }
+    if (shift.shift_conflict) {
+      return (
+        <Button block disabled>
+          Trùng giờ ca đã nhận
+        </Button>
       );
     }
     return (

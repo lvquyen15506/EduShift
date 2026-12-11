@@ -163,7 +163,7 @@ Thông báo luôn được lưu trong database để xem tại `/api/notificatio
 
 `applications/decide` và `invitations/bulk` trả `200` với `{succeeded, results: [{id, ok, status, error}]}`. Một mục lỗi không ảnh hưởng mục khác; chỗ trống được cấp theo thứ tự gửi lên. Số lời mời đang chờ của một ca tối đa là 3 lần số người cần và không thấp hơn 10, áp dụng cả khi mời từng người.
 
-Sinh viên không thể được nhận vào hai ca trùng giờ (`409`), kể cả khi hai doanh nghiệp nhận cùng lúc. Trùng lịch học hoặc lịch bận tự khai thì không chặn. Chi tiết ca của sinh viên có `shift_conflict: true` khi ca trùng giờ với ca đã nhận.
+Sinh viên không thể được nhận vào hai ca trùng giờ (`409`), kể cả khi hai doanh nghiệp nhận cùng lúc. Trùng lịch học hoặc lịch bận tự khai thì không chặn. Danh sách và chi tiết ca của sinh viên có `shift_conflict: true` khi ca trùng giờ với ca đã nhận.
 
 ## Chấm công và đánh giá
 
