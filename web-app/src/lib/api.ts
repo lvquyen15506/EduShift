@@ -11,6 +11,16 @@ import {
 
 export { API_URL };
 
+/** Error thrown by `api` for a non-2xx response; `status` is the HTTP status code. */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 /** Avatar and other media paths come back relative (/api/media/...); point them at the API host. */
 export function mediaUrl(path: string | null | undefined): string | undefined {
   if (!path) return undefined;
@@ -90,6 +100,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Không thể tải dữ liệu');
+  if (!response.ok) {
+    throw new ApiError(
+      typeof data.detail === 'string' ? data.detail : 'Không thể tải dữ liệu',
+      response.status,
+    );
+  }
   return data as T;
 }

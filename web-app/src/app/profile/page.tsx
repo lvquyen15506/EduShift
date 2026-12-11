@@ -11,6 +11,7 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import ChangePasswordForm from '@/components/account/ChangePasswordForm';
 import { api, authHeaders, mediaUrl } from '@/lib/api';
 import { API_URL, clearSession, updateStoredUser } from '@/lib/auth';
 
@@ -329,6 +330,7 @@ export default function ProfilePage() {
                     Lưu thay đổi
                   </Button>
                 </form>
+                <ChangePasswordForm />
                 <div
                   className="profile-security-section"
                   style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line)' }}

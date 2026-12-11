@@ -1,9 +1,13 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Empty, message, Select, Skeleton, Tag } from 'antd';
 import { CheckCircleOutlined, UserOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import ApplicationsPanel, { AttendancePanel } from '@/components/employer/ApplicationsPanel';
+import type { EmployerApplication } from '@/components/employer/types';
+import { useApplicationActions } from '@/components/employer/useApplicationActions';
+import { formatVnDate } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
 
 type Shift = { id: string; title: string; start_time: string; status: string };
@@ -17,32 +21,23 @@ type Candidate = {
   match_score: number;
   match_reasons: string[];
 };
-type Application = {
-  id: string;
-  student_id: string;
-  name: string;
-  university?: string;
-  status: 'PENDING' | 'ACCEPTED' | 'COMPLETED' | 'REJECTED' | 'INVITED' | 'DECLINED';
-  match_score: number;
-  applied_at: string;
-  checked_in_at?: string | null;
-  checked_out_at?: string | null;
-  completed_at?: string | null;
-  reviewed?: boolean;
-};
+const applicationsUrl = (shiftId: string) => '/api/shifts/' + encodeURIComponent(shiftId) + '/applications';
 export default function Candidates() {
   const router = useRouter();
   const [shifts, setShifts] = useState<Shift[] | null>(null);
   const [selected, setSelected] = useState('');
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [candidateId, setCandidateId] = useState('');
-  const [applications, setApplications] = useState<Application[] | null>(null);
-  const [accepting, setAccepting] = useState<string | null>(null);
+  const [applications, setApplications] = useState<EmployerApplication[] | null>(null);
   const [inviting, setInviting] = useState(false);
-  const [ratings, setRatings] = useState<Record<string, number>>({});
-  const [messageApi, contextHolder] = message.useMessage();
   const [filter, setFilter] = useState<'all' | 'high'>('all');
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [messageApi, contextHolder] = message.useMessage();
+  const reloadApplications = useCallback(async () => {
+    if (selected) setApplications(await api<EmployerApplication[]>(applicationsUrl(selected)));
+  }, [selected]);
+  const { actions, contextHolder: actionsHolder } = useApplicationActions(reloadApplications);
   useEffect(() => {
     api<Shift[]>('/api/shifts')
       .then((items) => {
@@ -56,7 +51,7 @@ export default function Candidates() {
         );
       })
       .catch((cause) => setError(cause.message));
-  }, []);
+  }, [attempt]);
   useEffect(() => {
     if (!selected) return;
     let cancelled = false;
@@ -74,7 +69,7 @@ export default function Candidates() {
           setRows([]);
         }
       });
-    api<Application[]>('/api/shifts/' + encodeURIComponent(selected) + '/applications')
+    api<EmployerApplication[]>(applicationsUrl(selected))
       .then((items) => {
         if (!cancelled) setApplications(items);
       })
@@ -87,44 +82,19 @@ export default function Candidates() {
     return () => {
       cancelled = true;
     };
-  }, [selected]);
-  const accept = async (application: Application) => {
-    if (accepting) return;
-    setAccepting(application.id);
-    try {
-      await api('/api/applications/' + encodeURIComponent(application.id) + '/accept', { method: 'PATCH' });
-      setApplications(
-        (items) =>
-          items?.map((item) => (item.id === application.id ? { ...item, status: 'ACCEPTED' } : item)) || [],
-      );
-      messageApi.success('Đã nhận ứng viên và xếp ca vào lịch của sinh viên');
-    } catch (cause) {
-      messageApi.error(cause instanceof Error ? cause.message : 'Không thể nhận ứng viên');
-    } finally {
-      setAccepting(null);
-    }
+  }, [selected, attempt]);
+  const retry = () => {
+    setError('');
+    setShifts(null);
+    setRows(null);
+    setApplications(null);
+    setAttempt((value) => value + 1);
   };
   const visible = useMemo(
     () => (rows || []).filter((row) => filter === 'all' || row.match_score >= 90),
     [rows, filter],
   );
   const active = visible.find((row) => row.id === candidateId) || visible[0];
-  const reject = async (application: Application) => {
-    if (accepting) return;
-    setAccepting(application.id);
-    try {
-      await api('/api/applications/' + encodeURIComponent(application.id) + '/reject', { method: 'PATCH' });
-      setApplications(
-        (items) =>
-          items?.map((item) => (item.id === application.id ? { ...item, status: 'REJECTED' } : item)) || [],
-      );
-      messageApi.success('Đã từ chối đơn ứng tuyển');
-    } catch (cause) {
-      messageApi.error(cause instanceof Error ? cause.message : 'Không thể từ chối đơn');
-    } finally {
-      setAccepting(null);
-    }
-  };
   const invite = async () => {
     if (!active || !selected || inviting) return;
     setInviting(true);
@@ -133,47 +103,12 @@ export default function Candidates() {
         method: 'POST',
         body: JSON.stringify({ student_id: active.id }),
       });
-      setApplications(
-        await api<Application[]>('/api/shifts/' + encodeURIComponent(selected) + '/applications'),
-      );
+      await reloadApplications();
       messageApi.success('Đã gửi lời mời cho sinh viên');
     } catch (cause) {
       messageApi.error(cause instanceof Error ? cause.message : 'Không thể gửi lời mời');
     } finally {
       setInviting(false);
-    }
-  };
-  const complete = async (application: Application) => {
-    if (accepting) return;
-    setAccepting(application.id);
-    try {
-      await api('/api/applications/' + encodeURIComponent(application.id) + '/complete', { method: 'PATCH' });
-      setApplications(
-        await api<Application[]>('/api/shifts/' + encodeURIComponent(selected) + '/applications'),
-      );
-      messageApi.success('Đã xác nhận hoàn thành ca');
-    } catch (cause) {
-      messageApi.error(cause instanceof Error ? cause.message : 'Không thể xác nhận chấm công');
-    } finally {
-      setAccepting(null);
-    }
-  };
-  const review = async (application: Application) => {
-    if (accepting) return;
-    setAccepting(application.id);
-    try {
-      await api('/api/applications/' + encodeURIComponent(application.id) + '/reviews', {
-        method: 'POST',
-        body: JSON.stringify({ rating: ratings[application.id] || 5 }),
-      });
-      setApplications(
-        await api<Application[]>('/api/shifts/' + encodeURIComponent(selected) + '/applications'),
-      );
-      messageApi.success('Đã đánh giá sinh viên');
-    } catch (cause) {
-      messageApi.error(cause instanceof Error ? cause.message : 'Không thể gửi đánh giá');
-    } finally {
-      setAccepting(null);
     }
   };
   const chooseShift = (id: string) => {
@@ -186,6 +121,7 @@ export default function Candidates() {
   return (
     <AppShell>
       {contextHolder}
+      {actionsHolder}
       <div className="role-page employer-page">
         <div className="role-heading">
           <div>
@@ -194,7 +130,18 @@ export default function Candidates() {
             <p>EduShift tìm sinh viên có lịch rảnh và kỹ năng phù hợp với ca của bạn.</p>
           </div>
         </div>
-        {error && <Alert type="error" title={error} style={{ marginBottom: 20 }} />}
+        {error && (
+          <Alert
+            type="error"
+            title={error}
+            style={{ marginBottom: 20 }}
+            action={
+              <Button size="small" onClick={retry}>
+                Thử lại
+              </Button>
+            }
+          />
+        )}
         {!shifts ? (
           error ? null : (
             <Skeleton active />
@@ -213,7 +160,7 @@ export default function Candidates() {
                     onChange={chooseShift}
                     options={shifts.map((shift) => ({
                       value: shift.id,
-                      label: shift.title + ' · ' + new Date(shift.start_time).toLocaleDateString('vi-VN'),
+                      label: shift.title + ' · ' + formatVnDate(shift.start_time),
                     }))}
                   />
                 </label>
@@ -229,145 +176,8 @@ export default function Candidates() {
                 </div>
               </div>
             </div>
-            <section className="panel applications-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Đơn và lời mời</h2>
-                  <p>Chấp nhận để ca làm tự xuất hiện trong lịch của sinh viên.</p>
-                </div>
-              </div>
-              <div className="application-rows">
-                {applications === null ? (
-                  <Skeleton active paragraph={{ rows: 2 }} />
-                ) : applications.length ? (
-                  applications.map((item) => (
-                    <div className="application-row" key={item.id}>
-                      <div>
-                        <b>
-                          <a
-                            className="profile-inline-link"
-                            href={'/profiles/student/' + encodeURIComponent(item.student_id)}
-                          >
-                            {item.name}
-                          </a>
-                        </b>
-                        <small>
-                          {item.university || 'Sinh viên EduShift'} · Match {item.match_score}%
-                        </small>
-                      </div>
-                      <Tag
-                        color={
-                          item.status === 'ACCEPTED'
-                            ? 'green'
-                            : item.status === 'PENDING'
-                              ? 'orange'
-                              : item.status === 'INVITED'
-                                ? 'blue'
-                                : 'default'
-                        }
-                      >
-                        {
-                          (
-                            {
-                              ACCEPTED: 'Đã nhận',
-                              COMPLETED: 'Hoàn thành',
-                              PENDING: 'Chờ duyệt',
-                              INVITED: 'Đã mời',
-                              REJECTED: 'Từ chối',
-                              DECLINED: 'Không nhận lời',
-                            } as Record<Application['status'], string>
-                          )[item.status]
-                        }
-                      </Tag>
-                      {item.status === 'PENDING' && (
-                        <>
-                          <Button
-                            type="primary"
-                            loading={accepting === item.id}
-                            disabled={Boolean(accepting)}
-                            onClick={() => void accept(item)}
-                          >
-                            Chấp nhận
-                          </Button>
-                          <Button
-                            loading={accepting === item.id}
-                            disabled={Boolean(accepting)}
-                            onClick={() => void reject(item)}
-                          >
-                            Từ chối
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <Empty description="Chưa có đơn hoặc lời mời cho ca này" />
-                )}
-              </div>
-            </section>
-            {applications?.some((item) => item.status === 'ACCEPTED' || item.status === 'COMPLETED') && (
-              <section className="panel applications-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Chấm công và đánh giá</h2>
-                    <p>Chỉ xác nhận hoàn thành sau khi sinh viên check-out.</p>
-                  </div>
-                </div>
-                <div className="application-rows">
-                  {applications
-                    .filter((item) => item.status === 'ACCEPTED' || item.status === 'COMPLETED')
-                    .map((item) => (
-                      <div className="application-row" key={item.id}>
-                        <div>
-                          <b>{item.name}</b>
-                          <small>
-                            {item.completed_at
-                              ? 'Đã xác nhận hoàn thành'
-                              : item.checked_out_at
-                                ? 'Đã check-out · chờ xác nhận'
-                                : item.checked_in_at
-                                  ? 'Đã check-in'
-                                  : 'Chưa check-in'}
-                          </small>
-                        </div>
-                        {item.status === 'ACCEPTED' && item.checked_out_at && (
-                          <Button
-                            type="primary"
-                            loading={accepting === item.id}
-                            disabled={Boolean(accepting)}
-                            onClick={() => void complete(item)}
-                          >
-                            Xác nhận hoàn thành
-                          </Button>
-                        )}
-                        {item.status === 'COMPLETED' &&
-                          (item.reviewed ? (
-                            <Tag color="green">Đã đánh giá</Tag>
-                          ) : (
-                            <>
-                              <Select
-                                aria-label={'Số sao cho ' + item.name}
-                                value={ratings[item.id] || 5}
-                                onChange={(value) =>
-                                  setRatings((current) => ({ ...current, [item.id]: value }))
-                                }
-                                options={[1, 2, 3, 4, 5].map((value) => ({ value, label: value + ' sao' }))}
-                                style={{ width: 95 }}
-                              />
-                              <Button
-                                loading={accepting === item.id}
-                                disabled={Boolean(accepting)}
-                                onClick={() => void review(item)}
-                              >
-                                Đánh giá
-                              </Button>
-                            </>
-                          ))}
-                      </div>
-                    ))}
-                </div>
-              </section>
-            )}
+            <ApplicationsPanel applications={applications} actions={actions} />
+            <AttendancePanel applications={applications} actions={actions} />
             {!rows ? (
               <Skeleton active />
             ) : (
