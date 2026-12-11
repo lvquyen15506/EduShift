@@ -56,6 +56,8 @@ export type ShiftDetail = Shift & {
   match_score: number;
   match_reasons: string[];
   available: boolean;
+  /** Overlaps a shift the student was already accepted for; missing on older servers. */
+  shift_conflict?: boolean;
   applied: boolean;
   invitation_id?: string | null;
   application_id?: string | null;

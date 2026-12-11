@@ -3,7 +3,7 @@ import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-rou
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton, LoadingView, Notice } from '../../components/Ui';
 import { api, errorMessage } from '../../lib/api';
-import { formatDateTime, VN_TIME_ZONE } from '../../lib/format';
+import { formatDateTime, formatShiftRange, VN_TIME_ZONE } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import type { EmployerProfile } from '../../lib/types';
 import { colors } from '../../theme';
@@ -109,12 +109,7 @@ export default function EmployerProfileScreen() {
             >
               <Text style={styles.rowTitle}>{item.title}</Text>
               <Text style={styles.muted}>
-                {item.location} · {formatDateTime(item.start_time)} –{' '}
-                {new Date(item.end_time).toLocaleTimeString('vi-VN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  timeZone: VN_TIME_ZONE,
-                })}
+                {item.location} · {formatShiftRange(item.start_time, item.end_time)}
               </Text>
               <Text style={styles.link}>
                 {Number(item.hourly_rate || 0).toLocaleString('vi-VN')} ₫/giờ · Xem chi tiết →

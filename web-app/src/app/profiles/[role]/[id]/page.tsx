@@ -5,6 +5,7 @@ import { Alert, Avatar, Button, Card, Empty, Skeleton, Tag } from 'antd';
 import { ArrowLeftOutlined, EnvironmentOutlined, StarFilled, TeamOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { formatDate, formatDateTime, formatShiftRange } from '@/lib/vn-time';
 type Review = { rating: number; comment?: string; created_at: string; shift_title?: string };
 type Profile = {
   id: string;
@@ -172,12 +173,8 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
                                   <b>{item.title}</b>
                                 </Link>
                                 <small>
-                                  {item.location} · {new Date(item.start_time).toLocaleString('vi-VN')} –{' '}
-                                  {new Date(item.end_time).toLocaleTimeString('vi-VN', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}{' '}
-                                  · {Number(item.hourly_rate || 0).toLocaleString('vi-VN')} ₫/giờ
+                                  {item.location} · {formatShiftRange(item.start_time, item.end_time)} ·{' '}
+                                  {Number(item.hourly_rate || 0).toLocaleString('vi-VN')} ₫/giờ
                                 </small>
                               </div>
                               <Tag color="green">Đang tuyển</Tag>
@@ -204,8 +201,7 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
                                 <b>{item.title}</b>
                               )}
                               <small>
-                                {item.company_name || item.location || ''} ·{' '}
-                                {new Date(item.start_time).toLocaleString('vi-VN')}
+                                {item.company_name || item.location || ''} · {formatDateTime(item.start_time)}
                               </small>
                             </div>
                             <Tag
@@ -237,7 +233,7 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
                             </b>
                             {review.shift_title && <small> · {review.shift_title}</small>}
                             <p>{review.comment || 'Không có nhận xét.'}</p>
-                            <small>{new Date(review.created_at).toLocaleDateString('vi-VN')}</small>
+                            <small>{formatDate(review.created_at)}</small>
                           </div>
                         ))}
                       </div>

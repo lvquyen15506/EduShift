@@ -7,6 +7,7 @@ import AppShell from '@/components/AppShell';
 import LocationMap from '@/components/LocationMap';
 import ApplicationActions from '@/components/student/ApplicationActions';
 import { CancellationNote } from '@/components/student/ApplicationCard';
+import ShiftConflictAlert, { SHIFT_CONFLICT_ID } from '@/components/student/ShiftConflictAlert';
 import { api } from '@/lib/api';
 import {
   APPLICATION_STATUS_NOTE,
@@ -15,7 +16,7 @@ import {
   type ApplicationStatus,
   type ApplicationTarget,
 } from '@/lib/applications';
-import { formatDateTime, formatLongDate, formatTime } from '@/lib/vn-time';
+import { formatDateTime, formatLongDate, formatShiftTimes, overnightEnd } from '@/lib/vn-time';
 
 type Shift = {
   id: string;
@@ -33,6 +34,7 @@ type Shift = {
   required_skills: string[];
   status: string;
   available?: boolean;
+  shift_conflict?: boolean;
   application_id?: string | null;
   application_status?: ApplicationStatus | null;
   checked_in_at?: string | null;
@@ -55,6 +57,7 @@ function toTarget(shift: Shift): ApplicationTarget | null {
     checked_in_at: shift.checked_in_at ?? null,
     checked_out_at: shift.checked_out_at ?? null,
     reviewed: Boolean(shift.reviewed),
+    shift_conflict: Boolean(shift.shift_conflict),
   };
 }
 
@@ -148,9 +151,7 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                       <CalendarOutlined />
                       <small>Thời gian</small>
                       <b>{formatLongDate(shift.start_time)}</b>
-                      <span>
-                        {formatTime(shift.start_time)} – {formatTime(shift.end_time)} (giờ Việt Nam)
-                      </span>
+                      <span>{formatShiftTimes(shift.start_time, shift.end_time)} (giờ Việt Nam)</span>
                     </div>
                     <div>
                       <DollarOutlined />
@@ -200,7 +201,7 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                           type="info"
                           showIcon
                           title="Bạn được mời nhận ca này"
-                          description={`${shift.company_name || 'Doanh nghiệp'} mời bạn làm ca ${formatDateTime(shift.start_time)}. Nhận ca sẽ thêm ca vào lịch của bạn.`}
+                          description={`${shift.company_name || 'Doanh nghiệp'} mời bạn làm ca ${formatDateTime(shift.start_time)}${overnightEnd(shift.start_time, shift.end_time)}. Nhận ca sẽ thêm ca vào lịch của bạn.`}
                         />
                       )}
                       {status && <p>{APPLICATION_STATUS_NOTE[status]}</p>}
@@ -217,19 +218,26 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                   ) : (
                     <>
                       <p>Kiểm tra kỹ thời gian và địa điểm trước khi ứng tuyển.</p>
-                      {shift.available === false && (
+                      {shift.shift_conflict ? (
+                        <ShiftConflictAlert />
+                      ) : shift.available === false ? (
                         <Alert
                           type="warning"
                           showIcon
                           title="Ca này trùng lịch đã khai báo. Bạn vẫn có thể gửi đơn; hãy cân nhắc lịch học, nghỉ ngơi và di chuyển."
                         />
-                      )}
+                      ) : null}
                       <Button
                         type="primary"
                         size="large"
                         block
                         loading={busy}
-                        disabled={shift.status !== 'OPEN' || new Date(shift.start_time) <= new Date()}
+                        disabled={
+                          shift.status !== 'OPEN' ||
+                          new Date(shift.start_time) <= new Date() ||
+                          shift.shift_conflict
+                        }
+                        aria-describedby={shift.shift_conflict ? SHIFT_CONFLICT_ID : undefined}
                         onClick={() => void apply()}
                       >
                         {shift.status !== 'OPEN' ? 'Ca này chưa thể ứng tuyển' : 'Ứng tuyển ca này'}

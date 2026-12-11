@@ -11,7 +11,8 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
-import { formatVnDateTime, formatVnTime, parseApiDate } from '@/components/employer/vnTime';
+import { formatVnDateTime, parseApiDate } from '@/components/employer/vnTime';
+import { formatShiftEnd } from '@/lib/vn-time';
 import { api } from '@/lib/api';
 
 type Shift = {
@@ -166,7 +167,7 @@ export default function Shifts() {
                       <b>
                         <CalendarOutlined /> {formatVnDateTime(shift.start_time)}
                       </b>
-                      <small>Đến {formatVnTime(shift.end_time)}</small>
+                      <small>Đến {formatShiftEnd(shift.start_time, shift.end_time)}</small>
                     </div>
                     <b>
                       <TeamOutlined /> {shift.applicants}

@@ -66,6 +66,8 @@ export type ApplicationTarget = {
   checked_in_at: string | null;
   checked_out_at: string | null;
   reviewed: boolean;
+  /** Overlaps a shift the student was already accepted for. Only the shift detail knows this. */
+  shift_conflict?: boolean;
 };
 
 export type ApplicationTab = 'upcoming' | 'pending' | 'done';
@@ -120,17 +122,23 @@ export function checkInState(app: ApplicationTarget, now: number): ActionState {
   const end = new Date(app.end_time).getTime();
   const opens = start - CHECK_IN_LEAD_MINUTES * 60_000;
   if (now < opens) {
-    const day = formatDate(opens) === formatDate(now) ? '' : ` ngày ${formatDate(opens)}`;
-    return { enabled: false, hint: `Có thể check-in từ ${formatTime(opens)}${day}` };
+    return { enabled: false, hint: `Có thể check-in từ ${formatTime(opens)}${dayNote(opens, now)}` };
   }
   if (now > end) return { enabled: false, hint: 'Ca đã kết thúc mà bạn chưa check-in' };
   return { enabled: true };
 }
 
+/** " ngày dd/mm/yyyy" when the moment is not today, so "from 02:00" is never ambiguous. */
+function dayNote(moment: number, now: number): string {
+  return formatDate(moment) === formatDate(now) ? '' : ` ngày ${formatDate(moment)}`;
+}
+
 /** Check-out is only accepted once the shift has ended. */
 export function checkOutState(app: ApplicationTarget, now: number): ActionState {
   const end = new Date(app.end_time).getTime();
-  if (now < end) return { enabled: false, hint: `Có thể check-out từ ${formatTime(end)}` };
+  if (now < end) {
+    return { enabled: false, hint: `Có thể check-out từ ${formatTime(end)}${dayNote(end, now)}` };
+  }
   return { enabled: true };
 }
 

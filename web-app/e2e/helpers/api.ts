@@ -96,8 +96,14 @@ export async function verifyEmployerViaAdminApi(employerId: string): Promise<voi
   }
 }
 
-export async function createShiftViaApi(employerToken: string, title: string): Promise<string> {
-  const start = new Date(Date.now() + 5 * 24 * 3600 * 1000);
+/** Without `times`, the shift starts in 5 days and lasts 3 hours. */
+export async function createShiftViaApi(
+  employerToken: string,
+  title: string,
+  times?: { start: Date; end: Date },
+): Promise<string> {
+  const start = times?.start ?? new Date(Date.now() + 5 * 24 * 3600 * 1000);
+  const end = times?.end ?? new Date(start.getTime() + 3 * 3600 * 1000);
   const res = await fetch(`${E2E_API_URL}/api/shifts`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${employerToken}` },
@@ -105,7 +111,7 @@ export async function createShiftViaApi(employerToken: string, title: string): P
       title,
       location: 'Cầu Giấy, Hà Nội',
       start_time: start.toISOString(),
-      end_time: new Date(start.getTime() + 3 * 3600 * 1000).toISOString(),
+      end_time: end.toISOString(),
       required_workers: 1,
     }),
   });
@@ -113,6 +119,19 @@ export async function createShiftViaApi(employerToken: string, title: string): P
     throw new Error(`Failed to create shift via API: ${res.status} ${await res.text()}`);
   }
   return ((await res.json()) as { id: string }).id;
+}
+
+export async function inviteStudentViaApi(
+  employerToken: string,
+  shiftId: string,
+  studentId: string,
+): Promise<void> {
+  const res = await fetch(`${E2E_API_URL}/api/shifts/${encodeURIComponent(shiftId)}/invitations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${employerToken}` },
+    body: JSON.stringify({ student_id: studentId }),
+  });
+  if (!res.ok) throw new Error(`Failed to invite student: ${res.status} ${await res.text()}`);
 }
 
 export async function closeShiftViaApi(employerToken: string, shiftId: string): Promise<void> {

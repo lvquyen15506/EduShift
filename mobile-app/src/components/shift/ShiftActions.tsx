@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { hasStarted } from '../../lib/applications';
 import type { ShiftDetail } from '../../lib/types';
 import { ActionButton } from '../Ui';
 
@@ -16,6 +17,12 @@ export function canApplyTo(shift: ShiftDetail): boolean {
   return shift.status === 'OPEN' && !shift.invitation_id && (!status || status === 'WITHDRAWN');
 }
 
+/** Overlaps a shift the student already holds, and that still matters for this application. */
+export function hasShiftConflict(shift: ShiftDetail): boolean {
+  const open = Boolean(shift.invitation_id) || shift.application_status === 'PENDING' || canApplyTo(shift);
+  return Boolean(shift.shift_conflict) && open && !hasStarted(shift);
+}
+
 export function confirmWithdraw(onConfirm: () => void) {
   Alert.alert('Rút đơn ứng tuyển?', 'Doanh nghiệp sẽ được báo là bạn không còn muốn làm ca này.', [
     { text: 'Giữ đơn', style: 'cancel' },
@@ -28,7 +35,12 @@ export function ShiftActions({ shift, busy, onApply, onRespond, onWithdraw }: Pr
   if (shift.invitation_id) {
     return (
       <>
-        <ActionButton title="Nhận lời mời" onPress={() => onRespond(true)} busy={busy} />
+        <ActionButton
+          title="Nhận lời mời"
+          onPress={() => onRespond(true)}
+          busy={busy}
+          disabled={shift.shift_conflict}
+        />
         <ActionButton title="Từ chối lời mời" secondary onPress={() => onRespond(false)} disabled={busy} />
       </>
     );
@@ -38,7 +50,14 @@ export function ShiftActions({ shift, busy, onApply, onRespond, onWithdraw }: Pr
   }
   if (canApplyTo(shift)) {
     const again = shift.application_status === 'WITHDRAWN';
-    return <ActionButton title={again ? 'Ứng tuyển lại' : 'Ứng tuyển ngay'} onPress={onApply} busy={busy} />;
+    return (
+      <ActionButton
+        title={again ? 'Ứng tuyển lại' : 'Ứng tuyển ngay'}
+        onPress={onApply}
+        busy={busy}
+        disabled={shift.shift_conflict}
+      />
+    );
   }
   if (shift.application_status) return null;
   return <ActionButton title="Ca này chưa thể ứng tuyển" onPress={onApply} disabled />;
