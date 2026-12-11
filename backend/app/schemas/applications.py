@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -9,6 +10,15 @@ class ApplicationCreate(BaseModel):
 
 class InvitationCreate(BaseModel):
     student_id: uuid.UUID
+
+
+class BulkInvitationCreate(BaseModel):
+    student_ids: list[uuid.UUID] = Field(min_length=1, max_length=20)
+
+
+class BulkDecision(BaseModel):
+    action: Literal['ACCEPT', 'REJECT']
+    application_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
 
 
 class InvitationResponse(BaseModel):

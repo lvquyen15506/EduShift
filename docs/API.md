@@ -96,11 +96,14 @@ Tài khoản seed local: `admin@edushift.vn / EduShift123!`, `employer@edushift.
 |---|---|---|---|
 | GET | `/api/shifts` | `STUDENT` / `EMPLOYER` / `ADMIN` | Danh sách ca theo vai trò; lọc `?status=`. Sinh viên chỉ thấy ca mở chưa bắt đầu và có thêm `q`, `date_from`, `date_to` (ngày Việt Nam), `min_rate`, `skill`, `sort=start_time\|rate_desc`, `limit`, `offset`; tổng số nằm ở header `X-Total-Count` |
 | POST | `/api/shifts` | `EMPLOYER` (đã xác minh) | Tạo ca mới (kiểm tra và trừ lượt Free/gói trong transaction) |
+| POST | `/api/shifts/bulk` | `EMPLOYER` (đã xác minh) | Đăng cùng một ca cho nhiều ngày (`slots`, tối đa 31); mỗi ca tốn 1 lượt, sai một ngày hoặc thiếu lượt thì không tạo ca nào |
 | GET | `/api/shifts/{shift_id}` | `STUDENT` / `EMPLOYER` / `ADMIN` | Chi tiết ca; sinh viên nhận thêm Match Score và trạng thái đơn/chấm công |
 | PATCH | `/api/shifts/{shift_id}` | `EMPLOYER` (chủ ca) | Sửa ca chưa bắt đầu (chỉ gửi trường cần đổi). Đã có sinh viên nhận ca thì không đổi được giờ/địa điểm và không giảm được lương (`409`) |
 | PATCH | `/api/shifts/{shift_id}/status` | `EMPLOYER` (chủ ca) | Mở (`OPEN`) hoặc đóng (`CLOSED`) tuyển cho ca |
 | POST | `/api/shifts/{shift_id}/invitations` | `EMPLOYER` (chủ ca) | Mời sinh viên phù hợp lịch nhận ca (`INVITED`) |
+| POST | `/api/shifts/{shift_id}/invitations/bulk` | `EMPLOYER` (chủ ca) | Mời tối đa 20 sinh viên (`{student_ids}`), trả kết quả từng người |
 | GET | `/api/shifts/{shift_id}/applications` | `EMPLOYER` (chủ ca) | Danh sách đơn ứng tuyển của ca |
+| POST | `/api/shifts/{shift_id}/applications/decide` | `EMPLOYER` (chủ ca) | Nhận hoặc từ chối nhiều đơn (`{action: ACCEPT\|REJECT, application_ids}`), trả kết quả từng đơn |
 | POST | `/api/applications` | `STUDENT` | Ứng tuyển vào ca mở (`{shift_id}`); dùng lại được sau khi rút đơn |
 | POST | `/api/applications/{application_id}/withdraw` | `STUDENT` | Rút đơn `PENDING` (`WITHDRAWN`), doanh nghiệp được báo |
 | PATCH | `/api/applications/{application_id}/accept` | `EMPLOYER` (chủ ca) | Chấp nhận đơn `PENDING` và tự xếp ca vào lịch sinh viên |
@@ -153,6 +156,14 @@ Thông báo luôn được lưu trong database để xem tại `/api/notificatio
 - Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ có cổng giả lập** (`PAYMENTS_MODE=mock`, `sandbox` là bí danh, `disabled` để tắt; không trừ tiền thật). Trạng thái giao dịch: `PENDING` → `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED` (15 phút); trạng thái cuối không đổi và callback lặp là idempotent.
 - Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi hết chỗ hoặc đã bắt đầu.
 - Chủ ca dùng `POST /api/shifts/{shift_id}/invitations` với `student_id` để mời sinh viên phù hợp. Sinh viên trả lời qua `PATCH /api/applications/{application_id}/respond` với `accept` (`true`/`false`). Chủ ca có thể hủy ca đã nhận (`POST /api/applications/{application_id}/cancel`) trước check-in; sinh viên có thể gửi yêu cầu xin nghỉ (`POST /api/applications/{application_id}/leave-request`) và chủ ca duyệt/từ chối (`PATCH /api/applications/{application_id}/leave-request`).
+
+### Tuyển hàng loạt
+
+`POST /api/shifts/bulk` nhận các trường của `POST /api/shifts` nhưng thay `start_time`/`end_time` bằng `slots: [{start_time, end_time}]`, trả `{shifts, matched_students}`. Ca qua đêm là ca có `end_time` ở ngày hôm sau. Mỗi sinh viên chỉ nhận một thông báo cho cả đợt đăng; thông báo về nhiều ca có `shift_id` là `null`.
+
+`applications/decide` và `invitations/bulk` trả `200` với `{succeeded, results: [{id, ok, status, error}]}`. Một mục lỗi không ảnh hưởng mục khác; chỗ trống được cấp theo thứ tự gửi lên. Số lời mời đang chờ của một ca tối đa là 3 lần số người cần và không thấp hơn 10, áp dụng cả khi mời từng người.
+
+Sinh viên không thể được nhận vào hai ca trùng giờ (`409`), kể cả khi hai doanh nghiệp nhận cùng lúc. Trùng lịch học hoặc lịch bận tự khai thì không chặn. Chi tiết ca của sinh viên có `shift_conflict: true` khi ca trùng giờ với ca đã nhận.
 
 ## Chấm công và đánh giá
 

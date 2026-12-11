@@ -81,7 +81,10 @@ POST /api/schedules
 POST /api/schedules/import
 POST /api/schedules/sync-school
 POST /api/shifts
+POST /api/shifts/bulk
+POST /api/shifts/{shift_id}/applications/decide
 POST /api/shifts/{shift_id}/invitations
+POST /api/shifts/{shift_id}/invitations/bulk
 PUT /api/admin/settings/{key}
 PUT /api/employers/{employer_id}/follow
 PUT /api/student/location

@@ -4,12 +4,12 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-class ShiftCreate(BaseModel):
-    title: str
+class ShiftDetails(BaseModel):
+    """Everything about a posted shift except when it happens."""
+
+    title: str = Field(max_length=200)
     description: str = ''
-    location: str
-    start_time: datetime
-    end_time: datetime
+    location: str = Field(max_length=300)
     # Optional for older clients, but a negative wage is never valid.
     hourly_rate: float = Field(default=0, ge=0)
     required_workers: int = Field(default=1, ge=1)
@@ -31,6 +31,21 @@ class ShiftCreate(BaseModel):
         if (value is None) != (info.data.get('latitude') is None):
             raise ValueError('Cần nhập đủ vĩ độ và kinh độ')
         return value
+
+
+class ShiftSlot(BaseModel):
+    start_time: datetime
+    end_time: datetime
+
+
+class ShiftCreate(ShiftDetails, ShiftSlot):
+    pass
+
+
+class ShiftBulkCreate(ShiftDetails):
+    """The same shift on several days; every slot becomes its own shift and uses one post."""
+
+    slots: list[ShiftSlot] = Field(min_length=1, max_length=31)
 
 
 class ShiftOut(BaseModel):

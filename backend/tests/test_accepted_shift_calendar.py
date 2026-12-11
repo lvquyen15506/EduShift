@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 
-def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verified_register):
+def test_accepted_shift_appears_in_calendar_and_blocks_an_overlapping_shift(verified_register):
     try:
         from app.database import SessionLocal, engine
         from app.models import Employer, User
@@ -129,8 +129,7 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
             '/api/applications/' + conflicting_application.json()['application_id'] + '/accept',
             '_employer',
         )
-        assert conflicting_accepted.status_code == 200, conflicting_accepted.text
-        assert conflicting_accepted.json()['status'] == 'ACCEPTED'
+        assert conflicting_accepted.status_code == 409, conflicting_accepted.text
         assert (
             len(
                 [
@@ -139,7 +138,7 @@ def test_accepted_shift_appears_in_calendar_and_student_can_choose_overlap(verif
                     if item['type'] == 'WORK'
                 ]
             )
-            == 2
+            == 1
         )
     finally:
         session = SessionLocal()

@@ -8,12 +8,18 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .. import models
 from ..core.deps import get_db, require_role, user_or_401
-from ..matching import match_student_shift, utc_naive
-from ..schemas.shifts import ShiftCreate, ShiftStatusUpdate, ShiftUpdate
+from ..matching import match_student_shift
+from ..schemas.shifts import ShiftBulkCreate, ShiftCreate, ShiftStatusUpdate, ShiftUpdate
 from ..services.account_data import active_students
-from ..services.notifications import build_notification
-from ..services.plans_payments import ensure_subscription
+from ..services.hiring import has_shift_conflict, seats_taken
+from ..services.shift_posting import (
+    add_shifts,
+    notify_new_shifts,
+    require_posting_employer,
+    reserve_posts,
+)
 from ..services.shifts import (
+    LOCKED_STATUSES,
     apply_shift_update,
     lock_shift_for_edit,
     own_application,
@@ -81,85 +87,25 @@ def _student_shift_item(shift: models.JobShift, student_id: uuid.UUID) -> dict:
 
 @router.post('/api/shifts', status_code=201)
 def create_shift(req: ShiftCreate, user: models.User = Depends(user_or_401), db: Session = Depends(get_db)):
-    if user.role != 'EMPLOYER' or not user.employer_profile:
-        raise HTTPException(403, 'Chỉ doanh nghiệp mới được tạo ca')
-    if not user.employer_profile.is_verified:
-        raise HTTPException(403, 'Doanh nghiệp cần được xác minh trước khi đăng ca')
-    # Lock the employer even when its subscription row does not exist yet.
-    db.query(models.Employer).filter(models.Employer.user_id == user.id).with_for_update().one()
-    subscription = ensure_subscription(db, user.id, lock=True)
-    plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.id == subscription.plan_id).first()
-    if not plan:
-        raise HTTPException(403, 'Gói đăng ca hiện không khả dụng')
-    if subscription.expires_at is not None and subscription.expires_at <= datetime.utcnow():
-        free_plan = db.query(models.EmployerPlan).filter_by(code='FREE').one()
-        subscription.plan_id = free_plan.id
-        subscription.posts_used = subscription.free_posts_used
-        subscription.purchased_post_limit = None
-        subscription.purchased_name = None
-        subscription.purchased_price = None
-        subscription.expires_at = None
-        plan = free_plan
-    limit = subscription.purchased_post_limit if plan.code != 'FREE' else plan.post_limit
-    if limit is not None and subscription.posts_used >= limit:
-        raise HTTPException(402, 'Bạn đã dùng hết lượt đăng ca của gói hiện tại. Vui lòng mua gói mới.')
-    start, end = utc_naive(req.start_time), utc_naive(req.end_time)
-    if end <= start:
-        raise HTTPException(422, 'Giờ kết thúc phải sau giờ bắt đầu')
-    if start <= datetime.utcnow():
-        raise HTTPException(422, 'Thời gian bắt đầu phải ở tương lai')
-    shift = models.JobShift(
-        employer_id=user.id,
-        title=req.title,
-        description=req.description,
-        location=req.location,
-        start_time=start,
-        end_time=end,
-        hourly_rate=req.hourly_rate,
-        required_workers=req.required_workers,
-        required_skills=','.join(req.required_skills),
-        latitude=req.latitude,
-        longitude=req.longitude,
-    )
-    db.add(shift)
-    db.flush()
-    subscription.posts_used += 1
-    if plan.code == 'FREE':
-        subscription.free_posts_used += 1
-    students = active_students(db).options(selectinload(models.Student.schedules)).all()
-    follower_ids = {
-        follow.student_id for follow in db.query(models.EmployerFollow).filter_by(employer_id=user.id).all()
-    }
-    matched = 0
-    for student in students:
-        result = match_student_shift(student, shift)
-        if result['score'] >= 80:
-            matched += 1
-            if student.user_id not in follower_ids:
-                db.add(
-                    build_notification(
-                        db,
-                        user_id=student.user_id,
-                        shift_id=shift.id,
-                        title='Có ca làm phù hợp',
-                        body=f'{shift.title} phù hợp {result["score"]}% với hồ sơ và lịch của bạn.',
-                        kind='MATCH',
-                    )
-                )
-    for student_id in follower_ids:
-        db.add(
-            build_notification(
-                db,
-                user_id=student_id,
-                shift_id=shift.id,
-                title=f'{user.employer_profile.company_name} vừa đăng ca mới',
-                body=f'{shift.title} tại {shift.location}. Xem thời gian và điều kiện trước khi ứng tuyển.',
-                kind='FOLLOWED_EMPLOYER',
-            )
-        )
+    require_posting_employer(user)
+    reserve_posts(db, user.id, 1)
+    shifts = add_shifts(db, user.id, req, [req])
+    matched = notify_new_shifts(db, user.employer_profile, shifts)
     db.commit()
-    db.refresh(shift)
-    return {**shift_dict(shift), 'matched_students': matched}
+    return {**shift_dict(shifts[0]), 'matched_students': matched}
+
+
+@router.post('/api/shifts/bulk', status_code=201)
+def create_shifts(
+    req: ShiftBulkCreate, user: models.User = Depends(user_or_401), db: Session = Depends(get_db)
+):
+    """Post the same shift on several days: all of them or, when anything is wrong, none."""
+    require_posting_employer(user)
+    reserve_posts(db, user.id, len(req.slots))
+    shifts = add_shifts(db, user.id, req, req.slots)
+    matched = notify_new_shifts(db, user.employer_profile, shifts)
+    db.commit()
+    return {'shifts': [shift_dict(shift) for shift in shifts], 'matched_students': matched}
 
 
 @router.patch('/api/shifts/{shift_id}/status')
@@ -182,8 +128,7 @@ def update_shift_status(
     if req.status == 'OPEN':
         if shift.start_time <= datetime.utcnow():
             raise HTTPException(409, 'Không thể mở lại ca đã bắt đầu')
-        accepted = db.query(models.Application).filter_by(shift_id=shift.id, status='ACCEPTED').count()
-        if accepted >= shift.required_workers:
+        if seats_taken(db, shift.id) >= shift.required_workers:
             raise HTTPException(409, 'Ca đã đủ người')
     shift.status = req.status
     db.commit()
@@ -240,7 +185,11 @@ def _student_view(
         'cancellation_reason': None,
         'cancellation_requested_by': None,
         'invitation_id': None,
+        'shift_conflict': False,
     }
+    if application is None or application.status not in {*LOCKED_STATUSES, 'COMPLETED'}:
+        # The employer cannot accept a student who already holds another shift at this time.
+        own['shift_conflict'] = has_shift_conflict(db, user.id, shift)
     if application is None:
         match = match_student_shift(user.student_profile, shift)
         return {**own, **match_fields(match), 'applied': False}
