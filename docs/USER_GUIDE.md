@@ -69,7 +69,8 @@ kỹ năng và vị trí nếu ứng dụng yêu cầu. Hồ sơ đầy đủ gi
 1. Mở **Tìm ca** hoặc chọn một ca công khai trên landing.
 2. Mở chi tiết để xem mô tả, doanh nghiệp, thời gian, địa điểm, lương, kỹ năng,
    số chỗ và bản đồ.
-3. Kiểm tra ca không trùng lịch học hoặc ca đã nhận.
+3. Kiểm tra ca không trùng lịch học. Không thể ứng tuyển ca trùng giờ với ca đã nhận;
+   muốn đổi thì xin nghỉ ca đã nhận trước.
 4. Chọn **Ứng tuyển** và theo dõi trạng thái trong thông báo/lịch.
 5. Khi doanh nghiệp chấp nhận, ca xuất hiện trong lịch cá nhân.
 6. Nếu doanh nghiệp mời, mở thông báo để xem chi tiết rồi nhận hoặc từ chối.
@@ -108,6 +109,10 @@ hoàn thiện hồ sơ nhưng chưa đăng ca công khai.
 4. Gửi ca. Ca thành công sẽ trừ một lượt theo gói.
 5. Mở danh sách ca để xem ứng viên, trạng thái và số chỗ.
 
+Đăng cho nhiều ngày: chọn **Nhiều ngày**, bấm từng ngày hoặc thêm theo khoảng ngày và
+thứ (tối đa 31 ngày). Mỗi ngày là một ca riêng và dùng một lượt. Nếu giờ kết thúc sớm
+hơn giờ bắt đầu, ca được hiểu là kết thúc vào hôm sau.
+
 Gói Free có tổng cộng 5 lượt đăng ca. Đóng hoặc xóa ca không hoàn lại lượt đã
 dùng. Gói mua giữ mức giá, hạn mức và thời hạn tại lúc tạo đơn.
 
@@ -118,6 +123,10 @@ dùng. Gói mua giữ mức giá, hạn mức và thời hạn tại lúc tạo 
 3. Chấp nhận, từ chối hoặc mời ứng viên.
 4. Kiểm tra số người tối đa trước khi chấp nhận.
 5. Khi cần hủy người đã nhận, chọn lý do rõ ràng; lịch hai bên sẽ được cập nhật.
+6. Tick nhiều đơn để nhận hoặc từ chối cùng lúc, tick nhiều ứng viên gợi ý để mời (tối đa
+   20 người mỗi lần). Kết quả ghi rõ ai không xử lý được và vì sao.
+
+Không thể nhận sinh viên đang giữ một ca khác trùng giờ.
 
 ### Gói và thanh toán
 

@@ -1,5 +1,60 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { applicationStatus } from '../lib/applications';
 import { colors } from '../theme';
+
+/** Keeps focused inputs above the keyboard. Wrap a ScrollView or FlatList with it. */
+export function KeyboardView({ children }: { children: ReactNode }) {
+  return (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      {children}
+    </KeyboardAvoidingView>
+  );
+}
+
+export function StatusBadge({ status }: { status: string }) {
+  const tone = applicationStatus(status);
+  return (
+    <View style={[styles.badge, { backgroundColor: tone.background }]}>
+      <Text style={[styles.badgeText, { color: tone.color }]}>{tone.label}</Text>
+    </View>
+  );
+}
+
+/** Selectable pill used by filters. */
+export function Chip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.chip, selected && styles.chipOn]}
+    >
+      <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export function ActionButton({
   title,
@@ -52,6 +107,21 @@ export function Notice({ title, detail, onRetry }: { title: string; detail?: str
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  badgeText: { fontSize: 11, fontWeight: '800' },
+  chip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { backgroundColor: colors.magenta, borderColor: colors.magenta },
+  chipText: { color: colors.muted, fontSize: 13, fontWeight: '700' },
+  chipTextOn: { color: '#fff' },
   button: {
     minHeight: 48,
     borderRadius: 12,

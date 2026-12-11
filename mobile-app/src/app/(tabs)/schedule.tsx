@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import {
   Alert,
@@ -16,7 +16,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { ActionButton, LoadingView, Notice } from '../../components/Ui';
 import { api, errorMessage } from '../../lib/api';
+import { vnDayKey } from '../../lib/format';
 import { useSession } from '../../lib/session';
+import { scheduleRows } from '../../lib/schedule-days';
 import { parseScheduleCsv, type ImportedSchedule } from '../../lib/schedule-file';
 import type { ScheduleItem } from '../../lib/types';
 import { colors } from '../../theme';
@@ -28,22 +30,11 @@ const typeLabels: Record<ScheduleType, string> = {
   FREE: 'Rảnh',
   WORK: 'Ca làm',
 };
-const today = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
-function localDateTime(date: string, time: string) {
+/** A typed Vietnam date and time, or null when either is not real. */
+function vnDateTime(date: string, time: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
-  const parsed = new Date(date + 'T' + time + ':00');
-  const [year, month, day] = date.split('-').map(Number);
-  if (
-    Number.isNaN(parsed.getTime()) ||
-    parsed.getFullYear() !== year ||
-    parsed.getMonth() + 1 !== month ||
-    parsed.getDate() !== day
-  )
-    return null;
-  return parsed;
+  const parsed = new Date(`${date}T${time}:00+07:00`);
+  return !Number.isNaN(parsed.getTime()) && vnDayKey(parsed.getTime()) === date ? parsed : null;
 }
 
 export default function Schedule() {
@@ -56,13 +47,15 @@ export default function Schedule() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [type, setType] = useState<ScheduleType>('STUDY');
   const [title, setTitle] = useState('');
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(() => vnDayKey(Date.now()));
   const [start, setStart] = useState('08:00');
   const [end, setEnd] = useState('10:00');
   const [schoolUser, setSchoolUser] = useState('');
   const [schoolPass, setSchoolPass] = useState('');
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const rows = useMemo(() => scheduleRows(items || []), [items]);
 
   const load = useCallback(
     async (refresh = false) => {
@@ -94,8 +87,8 @@ export default function Schedule() {
 
   async function addManual() {
     if (!session || busy) return;
-    const from = localDateTime(date, start);
-    const until = localDateTime(date, end);
+    const from = vnDateTime(date, start);
+    const until = vnDateTime(date, end);
     if (!from || !until || until <= from) {
       setFormError('Nhập ngày YYYY-MM-DD và giờ HH:mm; giờ kết thúc phải sau giờ bắt đầu.');
       return;
@@ -264,8 +257,8 @@ export default function Schedule() {
   return (
     <View style={styles.screen}>
       <FlatList
-        data={items || []}
-        keyExtractor={(item) => item.id}
+        data={rows}
+        keyExtractor={(row) => row.key}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -320,7 +313,7 @@ export default function Schedule() {
             detail="Đồng bộ lịch trường hoặc thêm khoảng bận, rảnh để nhận gợi ý chính xác hơn."
           />
         }
-        renderItem={({ item }) => (
+        renderItem={({ item: { item, time, continued } }) => (
           <View style={styles.card}>
             <View style={styles.row}>
               <Text style={styles.cardTitle}>{item.title || typeLabels[item.type]}</Text>
@@ -335,8 +328,8 @@ export default function Schedule() {
               </Text>
             </View>
             <Text style={styles.time}>
-              {new Date(item.start_time).toLocaleString('vi-VN', { dateStyle: 'medium', timeStyle: 'short' })}{' '}
-              – {new Date(item.end_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+              {time}
+              {continued ? ' (tiếp từ hôm trước)' : ''}
             </Text>
             <View style={styles.row}>
               <Text style={styles.source}>
@@ -346,7 +339,7 @@ export default function Schedule() {
                     ? 'Đã nhận ca'
                     : 'Tự thêm'}
               </Text>
-              {item.source !== 'SHIFT' && (
+              {item.source !== 'SHIFT' && !continued && (
                 <Pressable accessibilityRole="button" disabled={busy} onPress={() => remove(item)}>
                   <Text style={[styles.remove, busy && styles.disabledText]}>Xóa</Text>
                 </Pressable>

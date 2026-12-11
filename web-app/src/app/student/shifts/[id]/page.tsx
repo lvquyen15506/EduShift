@@ -1,11 +1,22 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Button, Card, Empty, Skeleton, Tag, message } from 'antd';
 import { ArrowLeftOutlined, CalendarOutlined, DollarOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import LocationMap from '@/components/LocationMap';
+import ApplicationActions from '@/components/student/ApplicationActions';
+import { CancellationNote } from '@/components/student/ApplicationCard';
+import ShiftConflictAlert, { SHIFT_CONFLICT_ID } from '@/components/student/ShiftConflictAlert';
 import { api } from '@/lib/api';
+import {
+  APPLICATION_STATUS_NOTE,
+  applicationApi,
+  applicationStatus,
+  type ApplicationStatus,
+  type ApplicationTarget,
+} from '@/lib/applications';
+import { formatDateTime, formatLongDate, formatShiftTimes, overnightEnd } from '@/lib/vn-time';
 
 type Shift = {
   id: string;
@@ -22,20 +33,34 @@ type Shift = {
   required_workers: number;
   required_skills: string[];
   status: string;
-  applied?: boolean;
-  application_status?: string;
   available?: boolean;
-  application_id?: string;
+  shift_conflict?: boolean;
+  application_id?: string | null;
+  application_status?: ApplicationStatus | null;
+  checked_in_at?: string | null;
+  checked_out_at?: string | null;
+  completed_at?: string | null;
+  reviewed?: boolean;
+  cancellation_reason?: string | null;
+  cancellation_requested_by?: 'STUDENT' | 'EMPLOYER' | null;
 };
-const statusText: Record<string, string> = {
-  PENDING: 'Đang chờ doanh nghiệp duyệt',
-  ACCEPTED: 'Đã nhận ca',
-  COMPLETED: 'Đã hoàn thành',
-  INVITED: 'Được mời nhận ca',
-  DECLINED: 'Đã từ chối lời mời',
-  CANCELLED: 'Đã hủy ca',
-  LEAVE_REQUESTED: 'Đang chờ duyệt xin nghỉ',
-};
+
+function toTarget(shift: Shift): ApplicationTarget | null {
+  if (!shift.application_id || !shift.application_status) return null;
+  return {
+    id: shift.application_id,
+    shift_id: shift.id,
+    status: shift.application_status,
+    start_time: shift.start_time,
+    end_time: shift.end_time,
+    shift_status: shift.status,
+    checked_in_at: shift.checked_in_at ?? null,
+    checked_out_at: shift.checked_out_at ?? null,
+    reviewed: Boolean(shift.reviewed),
+    shift_conflict: Boolean(shift.shift_conflict),
+  };
+}
+
 export default function ShiftDetail({ params }: { params: Promise<{ id: string }> }) {
   const [id, setId] = useState('');
   const [shift, setShift] = useState<Shift | null>(null);
@@ -45,25 +70,38 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
   useEffect(() => {
     params.then((value) => setId(value.id)).catch(() => setError('Không thể đọc ca làm'));
   }, [params]);
-  useEffect(() => {
-    if (id)
-      api<Shift>('/api/shifts/' + encodeURIComponent(id))
-        .then(setShift)
-        .catch((cause) => setError(cause instanceof Error ? cause.message : 'Không tải được chi tiết ca'));
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      setShift(await api<Shift>('/api/shifts/' + encodeURIComponent(id)));
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không tải được chi tiết ca');
+    }
   }, [id]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    void load();
+  }, [load]);
+  const retry = () => {
+    setError('');
+    void load();
+  };
   const apply = async () => {
     if (!shift || busy) return;
     setBusy(true);
     try {
-      await api('/api/applications', { method: 'POST', body: JSON.stringify({ shift_id: shift.id }) });
-      setShift({ ...shift, applied: true, application_status: 'PENDING' });
+      await applicationApi.apply(shift.id);
       messageApi.success('Đã gửi đơn ứng tuyển');
     } catch (cause) {
       messageApi.error(cause instanceof Error ? cause.message : 'Không thể ứng tuyển');
-    } finally {
-      setBusy(false);
     }
+    await load();
+    setBusy(false);
   };
+  const target = shift ? toTarget(shift) : null;
+  const status = shift?.application_status ?? null;
+  const hasOpenApplication = Boolean(status) && status !== 'WITHDRAWN';
   return (
     <AppShell>
       {contextHolder}
@@ -71,7 +109,18 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
         <Link href="/student/shifts" className="pricing-back">
           <ArrowLeftOutlined /> Quay lại danh sách ca
         </Link>
-        {error && <Alert type="error" title={error} />}
+        {error && (
+          <Alert
+            type="error"
+            showIcon
+            title={error}
+            action={
+              <Button size="small" onClick={retry}>
+                Thử lại
+              </Button>
+            }
+          />
+        )}
         {!shift && !error ? (
           <Skeleton active />
         ) : error ? null : !shift ? (
@@ -92,11 +141,7 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                   </Link>
                 )}
               </div>
-              {shift.application_status && (
-                <Tag color={shift.application_status === 'ACCEPTED' ? 'green' : 'orange'}>
-                  {statusText[shift.application_status] || shift.application_status}
-                </Tag>
-              )}
+              {status && <Tag color={applicationStatus(status).color}>{applicationStatus(status).label}</Tag>}
             </div>
             <div className="shift-detail-grid">
               <main>
@@ -105,25 +150,8 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                     <div>
                       <CalendarOutlined />
                       <small>Thời gian</small>
-                      <b>
-                        {new Date(shift.start_time).toLocaleDateString('vi-VN', {
-                          weekday: 'long',
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                        })}
-                      </b>
-                      <span>
-                        {new Date(shift.start_time).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}{' '}
-                        –{' '}
-                        {new Date(shift.end_time).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
+                      <b>{formatLongDate(shift.start_time)}</b>
+                      <span>{formatShiftTimes(shift.start_time, shift.end_time)} (giờ Việt Nam)</span>
                     </div>
                     <div>
                       <DollarOutlined />
@@ -162,29 +190,54 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                   />
                 </Card>
                 <Card className="shift-action-card">
-                  {shift.applied || shift.application_status ? (
+                  {hasOpenApplication || status === 'WITHDRAWN' ? (
                     <>
-                      <Tag color="green">
-                        {statusText[shift.application_status || 'PENDING'] || 'Đã gửi đơn'}
-                      </Tag>
-                      <p>Thông tin trạng thái ca sẽ được cập nhật qua thông báo.</p>
+                      {status && (
+                        <Tag color={applicationStatus(status).color}>{applicationStatus(status).label}</Tag>
+                      )}
+                      {status === 'INVITED' && (
+                        <Alert
+                          className="invitation-panel"
+                          type="info"
+                          showIcon
+                          title="Bạn được mời nhận ca này"
+                          description={`${shift.company_name || 'Doanh nghiệp'} mời bạn làm ca ${formatDateTime(shift.start_time)}${overnightEnd(shift.start_time, shift.end_time)}. Nhận ca sẽ thêm ca vào lịch của bạn.`}
+                        />
+                      )}
+                      {status && <p>{APPLICATION_STATUS_NOTE[status]}</p>}
+                      {shift.completed_at && <p>Hoàn thành lúc {formatDateTime(shift.completed_at)}</p>}
+                      {status && (
+                        <CancellationNote
+                          reason={shift.cancellation_reason ?? null}
+                          requestedBy={shift.cancellation_requested_by ?? null}
+                          status={status}
+                        />
+                      )}
+                      {target && <ApplicationActions app={target} onChanged={load} messageApi={messageApi} />}
                     </>
                   ) : (
                     <>
                       <p>Kiểm tra kỹ thời gian và địa điểm trước khi ứng tuyển.</p>
-                      {shift.available === false && (
+                      {shift.shift_conflict ? (
+                        <ShiftConflictAlert />
+                      ) : shift.available === false ? (
                         <Alert
                           type="warning"
                           showIcon
                           title="Ca này trùng lịch đã khai báo. Bạn vẫn có thể gửi đơn; hãy cân nhắc lịch học, nghỉ ngơi và di chuyển."
                         />
-                      )}
+                      ) : null}
                       <Button
                         type="primary"
                         size="large"
                         block
                         loading={busy}
-                        disabled={shift.status !== 'OPEN'}
+                        disabled={
+                          shift.status !== 'OPEN' ||
+                          new Date(shift.start_time) <= new Date() ||
+                          shift.shift_conflict
+                        }
+                        aria-describedby={shift.shift_conflict ? SHIFT_CONFLICT_ID : undefined}
                         onClick={() => void apply()}
                       >
                         {shift.status !== 'OPEN' ? 'Ca này chưa thể ứng tuyển' : 'Ứng tuyển ca này'}

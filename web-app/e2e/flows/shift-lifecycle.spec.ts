@@ -1,21 +1,34 @@
 import { expect, test } from '@playwright/test';
-import { closeShiftViaApi, createVerifiedEmployerViaApi, softDeleteUserViaApi } from '../helpers/api';
-import { loginViaUi, newRoleContext } from '../helpers/auth';
+import {
+  closeShiftViaApi,
+  createStudentViaApi,
+  createVerifiedEmployerViaApi,
+  softDeleteUserViaApi,
+} from '../helpers/api';
+import { loginViaUi } from '../helpers/auth';
 import { E2E_API_URL, uniquePrefix } from '../helpers/env';
 import { attachErrorListeners } from '../helpers/guards';
 import { createShiftViaUi, futureDateString, stubExternalGeocoding } from '../helpers/shifts';
 
 test.describe('Flow: Shift lifecycle & validation', () => {
   let employer: Awaited<ReturnType<typeof createVerifiedEmployerViaApi>>;
+  // Its own student: the demo one may already hold a shift at the same time.
+  let student: Awaited<ReturnType<typeof createStudentViaApi>>;
+  let studentPrefix: string;
   const createdShiftIds: string[] = [];
 
   test.beforeAll(async () => {
     employer = await createVerifiedEmployerViaApi(uniquePrefix('emp'));
+    studentPrefix = uniquePrefix('sv');
+    student = await createStudentViaApi(studentPrefix);
   });
 
   test.afterAll(async () => {
     for (const shiftId of createdShiftIds) {
       await closeShiftViaApi(employer.token, shiftId);
+    }
+    if (student?.id) {
+      await softDeleteUserViaApi(student.id);
     }
     if (employer?.id) {
       await softDeleteUserViaApi(employer.id);
@@ -58,11 +71,14 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     }
 
     // Student finds that shift and applies
-    const studentContext = await newRoleContext(browser, 'STUDENT');
+    const studentContext = await browser.newContext();
     const studentPage = await studentContext.newPage();
     const studentErrors = attachErrorListeners(studentPage);
     try {
-      await studentPage.goto('/student/shifts', { waitUntil: 'domcontentloaded' });
+      await loginViaUi(studentPage, student.email, 'EduShift123!');
+      await studentPage.goto(`/student/shifts?q=${encodeURIComponent(shiftTitle)}`, {
+        waitUntil: 'domcontentloaded',
+      });
       await expect(studentPage.getByRole('heading', { name: 'Ca làm phù hợp', level: 1 })).toBeVisible();
 
       const shiftCard = studentPage.locator('.job-card', { hasText: shiftTitle });
@@ -89,7 +105,7 @@ test.describe('Flow: Shift lifecycle & validation', () => {
       });
       await expect(empAcceptPage.getByRole('heading', { name: 'Ứng viên phù hợp', level: 1 })).toBeVisible();
 
-      const appRow = empAcceptPage.locator('.application-row', { hasText: 'Mai Anh' }).first();
+      const appRow = empAcceptPage.locator('.application-row', { hasText: studentPrefix }).first();
       await expect(appRow).toBeVisible();
       await expect(appRow).toContainText('Chờ duyệt');
       await appRow.getByRole('button', { name: 'Chấp nhận' }).click();
@@ -101,10 +117,11 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     }
 
     // Student sees the accepted shift in /student/schedule
-    const studentSchedContext = await newRoleContext(browser, 'STUDENT');
+    const studentSchedContext = await browser.newContext();
     const studentSchedPage = await studentSchedContext.newPage();
     const studentSchedErrors = attachErrorListeners(studentSchedPage);
     try {
+      await loginViaUi(studentSchedPage, student.email, 'EduShift123!');
       await studentSchedPage.goto('/student/schedule', { waitUntil: 'domcontentloaded' });
       await expect(
         studentSchedPage.getByRole('heading', { name: 'Lịch học & lịch rảnh', level: 1 }),
@@ -128,7 +145,7 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     }
   });
 
-  test('create-shift validation blocks empty fields, end before start, and negative wage', async ({
+  test('create-shift validation blocks empty fields, end equal to start, and negative wage', async ({
     browser,
   }) => {
     const context = await browser.newContext();
@@ -155,19 +172,17 @@ test.describe('Flow: Shift lifecycle & validation', () => {
         .evaluate((el: HTMLInputElement) => !el.validity.valid);
       expect(emptyTitleInvalid).toBe(true);
 
-      // 2) End before start: custom submit handler renders error Alert
+      // 2) End equal to start (an earlier end means the next day): custom submit handler renders error Alert
       await page.locator('input[name="title"]').fill(uniquePrefix('invalid-time'));
       await page.locator('textarea[name="description"]').fill('Test validation');
       await page.locator('input[name="location"]').fill('Hà Nội');
       await page.locator('input[name="date"]').fill(futureDateString(4));
       await page.locator('input[name="hourly_rate"]').fill('50000');
       await page.locator('input[name="start"]').fill('18:00');
-      await page.locator('input[name="end"]').fill('10:00');
+      await page.locator('input[name="end"]').fill('18:00');
       await page.getByRole('button', { name: /Đăng ca & tìm ứng viên/i }).click();
 
-      await expect(page.locator('.ant-alert-error')).toContainText(
-        'Chọn thời gian trong tương lai và giờ kết thúc sau giờ bắt đầu.',
-      );
+      await expect(page.locator('.ant-alert-error')).toContainText('Giờ kết thúc phải khác giờ bắt đầu.');
       await expect(page).toHaveURL(/\/shifts\/new/);
 
       // 3) Negative wage: min=1000 constraint blocks submission

@@ -11,6 +11,8 @@ import {
   TeamOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import { formatVnDateTime, parseApiDate } from '@/components/employer/vnTime';
+import { formatShiftEnd } from '@/lib/vn-time';
 import { api } from '@/lib/api';
 
 type Shift = {
@@ -37,11 +39,24 @@ export default function Shifts() {
   const [error, setError] = useState('');
   const [messageApi, contextHolder] = message.useMessage();
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let cancelled = false;
     api<Shift[]>('/api/shifts')
-      .then(setRows)
-      .catch((cause) => setError(cause.message));
-  }, []);
+      .then((items) => {
+        if (!cancelled) setRows(items);
+      })
+      .catch((cause) => {
+        if (!cancelled) setError(cause.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+  const retry = () => {
+    setError('');
+    setAttempt((value) => value + 1);
+  };
   const filtered = useMemo(
     () =>
       (rows || []).filter(
@@ -87,7 +102,17 @@ export default function Shifts() {
             <PlusOutlined /> Đăng ca mới
           </Link>
         </div>
-        {error && <Alert type="error" title={error} />}
+        {error && (
+          <Alert
+            type="error"
+            title={error}
+            action={
+              <Button size="small" onClick={retry}>
+                Thử lại
+              </Button>
+            }
+          />
+        )}
         {!rows ? (
           error ? null : (
             <Skeleton active />
@@ -140,18 +165,9 @@ export default function Shifts() {
                     </div>
                     <div>
                       <b>
-                        <CalendarOutlined />{' '}
-                        {new Date(shift.start_time).toLocaleString('vi-VN', {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
+                        <CalendarOutlined /> {formatVnDateTime(shift.start_time)}
                       </b>
-                      <small>
-                        {new Date(shift.end_time).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </small>
+                      <small>Đến {formatShiftEnd(shift.start_time, shift.end_time)}</small>
                     </div>
                     <b>
                       <TeamOutlined /> {shift.applicants}
@@ -163,6 +179,11 @@ export default function Shifts() {
                       <Link href={'/candidates?shift_id=' + shift.id} className="candidate-link">
                         Xem ứng viên
                       </Link>
+                      {parseApiDate(shift.start_time) > new Date() && (
+                        <Link href={'/shifts/' + shift.id + '/edit'} className="candidate-link">
+                          Chỉnh sửa
+                        </Link>
+                      )}
                       {['OPEN', 'CLOSED'].includes(shift.status) && (
                         <Button
                           size="small"

@@ -24,6 +24,7 @@ import { api, mediaUrl } from '@/lib/api';
 import { getStoredUser, logout as authLogout, type StoredUser } from '@/lib/auth';
 import ChatWidget from '@/components/ChatWidget';
 import { BrandLogo } from '@/components/Branding';
+import { notificationHref } from '@/lib/notification-links';
 
 type Role = 'STUDENT' | 'EMPLOYER' | 'ADMIN';
 type Notification = {
@@ -39,6 +40,7 @@ const navigation = {
   STUDENT: [
     { href: '/student', label: 'Tổng quan', icon: <DashboardOutlined /> },
     { href: '/student/shifts', label: 'Tìm ca làm', icon: <SearchOutlined /> },
+    { href: '/student/applications', label: 'Ca của tôi', icon: <CheckCircleOutlined /> },
     { href: '/student/following', label: 'Đang theo dõi', icon: <TeamOutlined /> },
     { href: '/student/schedule', label: 'Lịch học', icon: <CalendarOutlined /> },
   ],
@@ -125,12 +127,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     await authLogout();
     router.replace('/login');
   };
-  const isActive = (href: string) => pathname === href || (href === '/shifts' && pathname === '/shifts/new');
-  const notificationTarget = (item: Notification) => {
-    if (!item.shift_id) return '/notifications';
-    if (role === 'EMPLOYER') return '/candidates?shift_id=' + encodeURIComponent(item.shift_id);
-    return '/student/shifts/' + encodeURIComponent(item.shift_id);
-  };
+  const isActive = (href: string) =>
+    pathname === href ||
+    (href === '/shifts' && pathname.startsWith('/shifts/')) ||
+    (href === '/pricing' && pathname === '/payments');
+  const notificationTarget = (item: Notification) => notificationHref(role, item);
   const markRead = async () => {
     try {
       await api('/api/notifications/read-all', { method: 'PATCH' });

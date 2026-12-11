@@ -97,6 +97,9 @@
   font-size: 10px;
   color: var(--muted);
 }
+.schedule-event .schedule-event-continued {
+  font-style: italic;
+}
 .schedule-event.study {
   color: #a61d60;
   background: #fff0f5;

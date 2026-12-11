@@ -1,7 +1,14 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { adminLogin, apiLogin } from './helpers/api';
+import {
+  adminLogin,
+  apiLogin,
+  closeShiftViaApi,
+  createShiftViaApi,
+  createVerifiedEmployerViaApi,
+  softDeleteUserViaApi,
+} from './helpers/api';
 import { newRoleContext } from './helpers/auth';
-import { DEMO_ACCOUNTS, E2E_API_URL, type Role } from './helpers/env';
+import { DEMO_ACCOUNTS, E2E_API_URL, uniquePrefix, type Role } from './helpers/env';
 import { assertNoHorizontalOverflow, attachErrorListeners } from './helpers/guards';
 
 async function verifyPage(
@@ -41,24 +48,10 @@ async function verifyRouteInContext(
 }
 
 async function getDynamicIds() {
-  const [studentAuth, adminAuth, employerAuth] = await Promise.all([
-    apiLogin(DEMO_ACCOUNTS.STUDENT.identifier, DEMO_ACCOUNTS.STUDENT.password),
+  const [adminAuth, employerAuth] = await Promise.all([
     adminLogin(),
     apiLogin(DEMO_ACCOUNTS.EMPLOYER.identifier, DEMO_ACCOUNTS.EMPLOYER.password),
   ]);
-
-  const shiftsRes = await fetch(`${E2E_API_URL}/api/shifts`, {
-    headers: { Authorization: `Bearer ${studentAuth.access_token}` },
-  });
-  const shifts = (await shiftsRes.json()) as Array<{
-    id: string;
-    title: string;
-    employer_id: string;
-  }>;
-  const firstShift = shifts[0];
-  if (!firstShift) {
-    throw new Error('No OPEN shift available in database for smoke test of /student/shifts/[id]');
-  }
 
   const usersRes = await fetch(
     `${E2E_API_URL}/api/admin/users?q=${encodeURIComponent(DEMO_ACCOUNTS.STUDENT.identifier)}`,
@@ -156,9 +149,7 @@ async function getDynamicIds() {
   }
 
   return {
-    shiftId: firstShift.id,
-    shiftTitle: firstShift.title,
-    employerId: firstShift.employer_id,
+    employerId: employerAuth.user_id,
     studentId: studentUser.id,
     studentName: studentUser.name,
     paymentId,
@@ -185,6 +176,21 @@ test.describe('Smoke: Public pages', () => {
 });
 
 test.describe('Smoke: Student pages', () => {
+  // Own shift: students only see shifts that have not started, and seeded ones go stale.
+  const shiftTitle = uniquePrefix('smoke');
+  let employer: Awaited<ReturnType<typeof createVerifiedEmployerViaApi>>;
+  let shiftId = '';
+
+  test.beforeAll(async () => {
+    employer = await createVerifiedEmployerViaApi(uniquePrefix('smoke-emp'));
+    shiftId = await createShiftViaApi(employer.token, shiftTitle);
+  });
+
+  test.afterAll(async () => {
+    if (shiftId) await closeShiftViaApi(employer.token, shiftId);
+    if (employer?.id) await softDeleteUserViaApi(employer.id);
+  });
+
   test('loads all student routes cleanly', async ({ browser }, testInfo) => {
     const viewport = testInfo.project.use.viewport;
     const ids = await getDynamicIds();
@@ -192,9 +198,10 @@ test.describe('Smoke: Student pages', () => {
     try {
       await verifyRouteInContext(context, '/student', 'Chọn ca vừa lịch học của bạn', { headingLevel: 1 });
       await verifyRouteInContext(context, '/student/shifts', 'Ca làm phù hợp', { headingLevel: 1 });
-      await verifyRouteInContext(context, `/student/shifts/${ids.shiftId}`, ids.shiftTitle, {
+      await verifyRouteInContext(context, `/student/shifts/${shiftId}`, shiftTitle, {
         headingLevel: 1,
       });
+      await verifyRouteInContext(context, '/student/applications', 'Ca của tôi', { headingLevel: 1 });
       await verifyRouteInContext(context, '/student/following', 'Doanh nghiệp đã theo dõi', {
         headingLevel: 1,
       });
@@ -219,6 +226,7 @@ test.describe('Smoke: Employer pages', () => {
       await verifyRouteInContext(context, '/dashboard', /Xin chào/, { headingLevel: 1 });
       await verifyRouteInContext(context, '/shifts', 'Ca làm việc', { headingLevel: 1 });
       await verifyRouteInContext(context, '/shifts/new', 'Đăng ca làm việc', { headingLevel: 1 });
+      await verifyRouteInContext(context, '/payments', 'Lịch sử mua gói', { headingLevel: 1 });
       await verifyRouteInContext(context, '/candidates', 'Ứng viên phù hợp', { headingLevel: 1 });
       await verifyRouteInContext(context, '/notifications', 'Thông báo', { headingLevel: 1 });
       await verifyRouteInContext(context, '/profile', 'Hồ sơ cá nhân', { headingLevel: 1 });

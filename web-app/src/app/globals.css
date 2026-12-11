@@ -12,5 +12,7 @@
 @import '../styles/profile.css';
 @import '../styles/chat-widget.css';
 @import '../styles/shifts.css';
+@import '../styles/shift-form.css';
 @import '../styles/chat.css';
+@import '../styles/bulk-hiring.css';
 @import '../styles/responsive.css';

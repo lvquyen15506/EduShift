@@ -3,9 +3,28 @@ import { router, useFocusEffect } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { LoadingView, Notice } from '../../components/Ui';
 import { api, errorMessage } from '../../lib/api';
+import { formatDateTime } from '../../lib/format';
+import { notificationTarget } from '../../lib/notification-route';
 import { useSession } from '../../lib/session';
 import type { NotificationItem } from '../../lib/types';
 import { colors } from '../../theme';
+
+function NotificationCard({ item }: { item: NotificationItem }) {
+  const target = notificationTarget(item);
+  return (
+    <Pressable
+      accessibilityRole={target ? 'button' : undefined}
+      accessibilityLabel={target ? `${item.title}. ${item.body} ${target.label}` : undefined}
+      onPress={target ? () => router.push(target.href) : undefined}
+      style={[styles.card, !item.is_read && styles.unread]}
+    >
+      <Text style={styles.title}>{item.title}</Text>
+      <Text style={styles.body}>{item.body}</Text>
+      <Text style={styles.time}>{formatDateTime(item.created_at, 'short')}</Text>
+      {target ? <Text style={styles.link}>{target.label} →</Text> : null}
+    </Pressable>
+  );
+}
 
 export default function Notifications() {
   const { session } = useSession();
@@ -114,25 +133,7 @@ export default function Notifications() {
           detail="Khi có ca phù hợp hoặc cập nhật đơn ứng tuyển, bạn sẽ thấy ở đây."
         />
       }
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole={item.shift_id ? 'button' : undefined}
-          accessibilityLabel={item.shift_id ? `${item.title}. Xem chi tiết ca làm` : undefined}
-          onPress={
-            item.shift_id
-              ? () => router.push({ pathname: '/jobs/[id]', params: { id: item.shift_id! } })
-              : undefined
-          }
-          style={[styles.card, !item.is_read && styles.unread]}
-        >
-          <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.body}>{item.body}</Text>
-          <Text style={styles.time}>
-            {new Date(item.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
-          </Text>
-          {item.shift_id ? <Text style={styles.link}>Xem ca làm →</Text> : null}
-        </Pressable>
-      )}
+      renderItem={({ item }) => <NotificationCard item={item} />}
     />
   );
 }

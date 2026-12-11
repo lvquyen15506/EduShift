@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { Alert, Card, Empty, Skeleton, Table, Tag } from 'antd';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { formatDateTime, overnightEnd } from '@/lib/vn-time';
 type Shift = {
   id: string;
   title: string;
   company_name: string;
   location: string;
   start_time: string;
+  end_time: string;
   status: string;
   applicants: number;
 };
@@ -49,7 +51,8 @@ export default function AdminShifts() {
                 {
                   title: 'Bắt đầu',
                   dataIndex: 'start_time',
-                  render: (date: string) => new Date(date).toLocaleString('vi-VN'),
+                  render: (start: string, row: Shift) =>
+                    formatDateTime(start) + overnightEnd(start, row.end_time),
                 },
                 { title: 'Ứng viên', dataIndex: 'applicants' },
                 {

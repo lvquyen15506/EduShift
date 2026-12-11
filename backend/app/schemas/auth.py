@@ -57,3 +57,14 @@ class PasswordResetConfirm(EmailOtpConfirm):
 
 class AccountDeleteRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(max_length=200)
+    client: Literal['web', 'mobile'] = 'web'
+
+    @field_validator('new_password')
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return validate_new_password(value)
