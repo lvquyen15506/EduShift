@@ -139,6 +139,40 @@ def lock_shift_for_invitations(db: Session, shift_id, employer_id, student_ids) 
     return shift, {row.student_id: row for row in existing}
 
 
+def lock_shift_and_invitations(db: Session, shift_id, employer_id) -> models.JobShift | None:
+    """Same lock order as a student answering an invitation: applications, then the shift."""
+    db.query(models.Application.id).filter_by(shift_id=shift_id, status='INVITED').order_by(
+        models.Application.id
+    ).with_for_update().all()
+    return db.query(models.JobShift).filter_by(id=shift_id, employer_id=employer_id).with_for_update().first()
+
+
+def withdraw_invitations(db: Session, shift: models.JobShift) -> None:
+    """A closed shift takes nobody, so unanswered invitations end with it."""
+    for application in db.query(models.Application).filter_by(shift_id=shift.id, status='INVITED').all():
+        application.status = 'CANCELLED'
+        application.cancellation_reason = 'Doanh nghiệp đã đóng tuyển nên lời mời không còn hiệu lực.'
+        application.cancellation_requested_by = 'EMPLOYER'
+        application.cancellation_requested_at = datetime.utcnow()
+        db.add(
+            build_notification(
+                db,
+                user_id=application.student_id,
+                shift_id=shift.id,
+                title='Lời mời không còn hiệu lực',
+                body=f'{shift.employer.company_name} đã đóng tuyển ca {shift.title}.',
+                kind='INVITATION',
+            )
+        )
+
+
+def _can_invite_again(application: models.Application) -> bool:
+    cancelled_by_employer = (
+        application.status == 'CANCELLED' and application.cancellation_requested_by == 'EMPLOYER'
+    )
+    return application.status == WITHDRAWN or cancelled_by_employer
+
+
 def _check_invitation_limit(db: Session, shift: models.JobShift) -> None:
     waiting = db.query(models.Application).filter_by(shift_id=shift.id, status='INVITED').count()
     limit = max(MIN_PENDING_INVITATIONS, PENDING_INVITATIONS_PER_WORKER * shift.required_workers)
@@ -155,15 +189,18 @@ def invite(
     """Invite one student. The caller holds the locks of lock_shift_for_invitations."""
     if not student:
         raise HTTPException(404, 'Không tìm thấy sinh viên')
-    if existing and existing.status != WITHDRAWN:
+    if existing and not _can_invite_again(existing):
         raise HTTPException(409, 'Sinh viên đã có đơn hoặc lời mời cho ca này')
     match = match_student_shift(student, shift)
     if not match['available']:
         raise HTTPException(409, 'Ca không phù hợp lịch sinh viên')
     _check_invitation_limit(db, shift)
-    # (student_id, shift_id) is unique: a withdrawn row is reused
+    # (student_id, shift_id) is unique: the old row is reused
     application = existing or models.Application(student_id=student.user_id, shift_id=shift.id)
     application.status = 'INVITED'
+    application.cancellation_reason = None
+    application.cancellation_requested_by = None
+    application.cancellation_requested_at = None
     application.match_score = match['score']
     application.match_reasons = ', '.join(match['reasons'])
     application.applied_at = datetime.utcnow()

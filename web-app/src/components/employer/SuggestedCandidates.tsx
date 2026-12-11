@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Checkbox, Empty, Tag } from 'antd';
 import { CheckCircleOutlined, UserOutlined } from '@ant-design/icons';
-import { applicationStatus } from '@/lib/applications';
+import { applicationStatus, canInviteAgain } from '@/lib/applications';
 import { MAX_INVITATIONS } from '@/lib/bulk-hiring';
 import BulkActions from './BulkActions';
 import type { EmployerApplication } from './types';
@@ -111,7 +111,7 @@ export default function SuggestedCandidates(props: Props) {
   const { candidates, activeId, applications, actions, closed, emptyText } = props;
   const statuses = new Map(
     (applications ?? [])
-      .filter((item) => item.status !== 'WITHDRAWN')
+      .filter((item) => !canInviteAgain(item))
       .map((item) => [item.student_id, item.status]),
   );
   const canInvite = applications !== null && !closed;

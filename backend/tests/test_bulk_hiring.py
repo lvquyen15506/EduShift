@@ -214,7 +214,59 @@ def test_a_pending_leave_request_keeps_its_seat(world):  # noqa: F811
     reopened = w.client.patch(
         f'/api/shifts/{shift}/status', json={'status': 'OPEN'}, headers=w.employer.headers
     )
-    assert reopened.status_code == 409
+    assert reopened.status_code == 200 and reopened.json()['status'] == 'FULL'
+
+
+def _set_status(w, shift, status):
+    return w.client.patch(f'/api/shifts/{shift}/status', json={'status': status}, headers=w.employer.headers)
+
+
+def test_closing_ends_unanswered_invitations_and_they_can_be_sent_again(world):  # noqa: F811
+    w = world
+    shift = w.make_shift(required_workers=2)
+    invited = w.make_application(shift, w.student, 'INVITED')
+    pending = w.make_application(shift, w.student2, 'PENDING')
+    assert _set_status(w, shift, 'CLOSED').status_code == 200
+    assert _status(w, invited) == 'CANCELLED' and _status(w, pending) == 'PENDING'
+    assert len(_notifications(w, w.student, 'Lời mời không còn hiệu lực')) == 1
+    seen = w.client.get(f'/api/shifts/{shift}', headers=w.student.headers).json()
+    assert seen['invitation_id'] is None and 'đóng tuyển' in seen['cancellation_reason']
+    answer = w.client.patch(
+        f'/api/applications/{invited}/respond', json={'accept': True}, headers=w.student.headers
+    )
+    assert answer.status_code == 409
+
+    assert _set_status(w, shift, 'OPEN').json()['status'] == 'OPEN'
+    again = w.client.post(
+        f'/api/shifts/{shift}/invitations', json={'student_id': w.student.id}, headers=w.employer.headers
+    )
+    assert again.status_code == 201, again.text
+    seen = w.client.get(f'/api/shifts/{shift}', headers=w.student.headers).json()
+    assert seen['application_status'] == 'INVITED' and seen['cancellation_reason'] is None
+
+
+def test_a_student_who_left_by_themselves_cannot_be_invited_again(world):  # noqa: F811
+    w = world
+    shift = w.make_shift()
+    w.make_application(shift, status='CANCELLED', cancellation_requested_by='STUDENT')
+    again = w.client.post(
+        f'/api/shifts/{shift}/invitations', json={'student_id': w.student.id}, headers=w.employer.headers
+    )
+    assert again.status_code == 409
+
+
+def test_closing_a_full_shift_keeps_the_student_and_the_counts(world):  # noqa: F811
+    w = world
+    shift = w.make_shift(status='FULL')
+    held = w.make_application(shift, status='LEAVE_REQUESTED')
+    w.make_shift(status='CLOSED')  # nobody holds it: it will not take place
+    assert _set_status(w, shift, 'CLOSED').json()['status'] == 'CLOSED'
+    assert _status(w, held) == 'LEAVE_REQUESTED'
+    employer = w.client.get('/api/dashboard', headers=w.employer.headers).json()
+    assert employer['stats']['upcoming_shifts'] == 1
+    assert [item['id'] for item in employer['upcoming_schedule']] == [shift]
+    student = w.client.get('/api/student/dashboard', headers=w.student.headers).json()
+    assert student['stats']['accepted_applications'] == 1
 
 
 # ---- POST /api/shifts/{id}/applications/decide -------------------------------------------

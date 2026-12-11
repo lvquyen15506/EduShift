@@ -149,3 +149,53 @@ def test_password_reset_requires_code_and_changes_password(monkeypatch, verified
             if user:
                 db.delete(user)
             db.commit()
+
+
+def test_failed_otp_email_lets_the_user_ask_again_at_once(monkeypatch):
+    try:
+        from app.database import SessionLocal, engine
+
+        with engine.connect() as connection:
+            connection.exec_driver_sql('SELECT 1')
+    except Exception as exc:
+        pytest.skip(f'PostgreSQL integration database unavailable: {exc}')
+
+    from fastapi.testclient import TestClient
+
+    from app import models
+    from app.email_delivery import EmailDeliveryError
+    from app.main import app
+    from app.services import otp as otp_service
+
+    calls = []
+
+    def broken(email, code, purpose):
+        calls.append(code)
+        raise EmailDeliveryError('SMTP lỗi')
+
+    marker = uuid.uuid4().hex
+    email = marker + '@example.com'
+    body = {
+        'role': 'STUDENT',
+        'full_name': 'OTP Student',
+        'username': marker,
+        'email': email,
+        'password': 'ExamplePass123',
+    }
+    client = TestClient(app)
+    try:
+        monkeypatch.setattr(otp_service, 'send_otp_email', broken)
+        assert client.post('/api/auth/register', json=body).status_code == 202
+        assert len(calls) == 2  # one retry
+        monkeypatch.setattr(otp_service, 'send_otp_email', lambda *args: calls.append(args[1]))
+        assert client.post('/api/auth/register', json=body).status_code == 202
+        assert client.post('/api/auth/register', json=body).status_code == 429
+        verified = client.post('/api/auth/register/verify', json={'email': email, 'code': calls[-1]})
+        assert verified.status_code == 201, verified.text
+    finally:
+        with SessionLocal() as db:
+            db.query(models.EmailOtp).filter_by(email=email).delete()
+            user = db.query(models.User).filter_by(email=email).first()
+            if user:
+                db.delete(user)
+            db.commit()

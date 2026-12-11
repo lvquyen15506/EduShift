@@ -2,9 +2,12 @@ import { expect, test } from '@playwright/test';
 import {
   apiLogin,
   closeShiftViaApi,
+  createShiftViaApi,
   createStudentViaApi,
+  createUnverifiedEmployerViaApi,
   createVerifiedEmployerViaApi,
   softDeleteUserViaApi,
+  verifyEmployerViaAdminApi,
 } from '../helpers/api';
 import { loginViaUi } from '../helpers/auth';
 import { E2E_API_URL, uniquePrefix } from '../helpers/env';
@@ -23,6 +26,59 @@ async function authedJson(token: string, method: string, path: string, body?: un
 }
 
 test.describe('Flow: employer manages shifts and account', () => {
+  test('employer waiting for approval is told before filling the form', async ({ page }) => {
+    test.setTimeout(60_000);
+    const employer = await createUnverifiedEmployerViaApi(uniquePrefix('wait'));
+    try {
+      await loginViaUi(page, employer.email, employer.password);
+      await page.goto('/dashboard', { waitUntil: 'networkidle' });
+      await expect(page.getByText('Tài khoản đang chờ duyệt')).toBeVisible();
+      await page.goto('/shifts/new', { waitUntil: 'networkidle' });
+      await expect(page.getByText('Tài khoản đang chờ duyệt')).toBeVisible();
+      const submit = page.getByRole('button', { name: 'Đăng ca & tìm ứng viên' });
+      await expect(submit).toBeDisabled();
+
+      await verifyEmployerViaAdminApi(employer.id);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(submit).toBeEnabled();
+      await expect(page.getByText('Tài khoản đang chờ duyệt')).toHaveCount(0);
+    } finally {
+      await softDeleteUserViaApi(employer.id);
+    }
+  });
+
+  test('employer closes a full shift and reopens it', async ({ page }) => {
+    test.setTimeout(90_000);
+    const prefix = uniquePrefix('full');
+    const employer = await createVerifiedEmployerViaApi(prefix);
+    const student = await createStudentViaApi(prefix + 's');
+    try {
+      const shiftId = await createShiftViaApi(employer.token, prefix);
+      const { access_token: token } = await apiLogin(student.email, PASSWORD);
+      const applied = await authedJson(token, 'POST', '/api/applications', { shift_id: shiftId });
+      const { application_id: id } = (await applied.json()) as { application_id: string };
+      await authedJson(employer.token, 'PATCH', `/api/applications/${id}/accept`);
+
+      await loginViaUi(page, employer.email, employer.password);
+      await page.goto('/shifts', { waitUntil: 'networkidle' });
+      const row = page.locator('.table-row', { hasText: prefix });
+      await expect(row).toContainText('Đã đủ người');
+      await row.getByRole('button', { name: 'Đóng tuyển' }).click();
+      await expect(page.getByText('Sinh viên đã nhận vẫn giữ ca.')).toBeVisible();
+      await expect(row).toContainText('Đã đóng tuyển');
+      await page.goto('/dashboard', { waitUntil: 'networkidle' });
+      await expect(page.locator('.dashboard-row', { hasText: prefix }).first()).toContainText(
+        'Đã đóng tuyển',
+      );
+      await page.goto('/shifts', { waitUntil: 'networkidle' });
+      await row.getByRole('button', { name: 'Mở lại' }).click();
+      await expect(row).toContainText('Đã đủ người');
+    } finally {
+      await softDeleteUserViaApi(employer.id);
+      await softDeleteUserViaApi(student.id);
+    }
+  });
+
   test('employer edits a shift and the times round-trip in Vietnam time', async ({ page }) => {
     test.setTimeout(90_000);
     await stubExternalGeocoding(page);

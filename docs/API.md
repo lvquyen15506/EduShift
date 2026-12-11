@@ -154,7 +154,7 @@ Thông báo luôn được lưu trong database để xem tại `/api/notificatio
 
 - Doanh nghiệp mới đăng ký cần được quản trị viên xác minh qua `PATCH /api/admin/employers/{employer_id}/verify` trước khi đăng ca.
 - Mỗi doanh nghiệp có tổng cộng **5 lượt đăng ca Free**. Hết lượt Free hoặc gói trả phí hết lượt/hết hạn, `POST /api/shifts` trả `402`. Thanh toán hiện **chỉ có cổng giả lập** (`PAYMENTS_MODE=mock`, `sandbox` là bí danh, `disabled` để tắt; không trừ tiền thật). Trạng thái giao dịch: `PENDING` → `SUCCEEDED` / `FAILED` / `CANCELLED` / `EXPIRED` (15 phút); trạng thái cuối không đổi và callback lặp là idempotent.
-- Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi hết chỗ hoặc đã bắt đầu.
+- Chủ ca dùng `PATCH /api/shifts/{shift_id}/status` với `OPEN` hoặc `CLOSED` để mở/đóng tuyển. Ca tự chuyển `FULL` khi đã nhận đủ người và không thể mở lại khi đã bắt đầu. Đóng ca đủ người thì sinh viên đã nhận vẫn giữ ca; mở lại khi vẫn kín chỗ sẽ về `FULL`. Khi đóng, các lời mời chưa trả lời chuyển `CANCELLED` (bởi `EMPLOYER`), sinh viên được báo và có thể được mời lại.
 - Chủ ca dùng `POST /api/shifts/{shift_id}/invitations` với `student_id` để mời sinh viên phù hợp. Sinh viên trả lời qua `PATCH /api/applications/{application_id}/respond` với `accept` (`true`/`false`). Chủ ca có thể hủy ca đã nhận (`POST /api/applications/{application_id}/cancel`) trước check-in; sinh viên có thể gửi yêu cầu xin nghỉ (`POST /api/applications/{application_id}/leave-request`) và chủ ca duyệt/từ chối (`PATCH /api/applications/{application_id}/leave-request`).
 
 ### Tuyển hàng loạt

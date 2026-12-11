@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api';
 import PostQuotaNote from './PostQuotaNote';
 import ShiftPreview from './ShiftPreview';
 import ShiftScheduleFields from './ShiftScheduleFields';
+import VerificationNotice, { useAwaitingVerification } from './VerificationNotice';
 import { missingPosts, usePostQuota } from './postQuota';
 import type { EmployerShift, ShiftDetails, ShiftSlot } from './types';
 import { useShiftSchedule } from './useShiftSchedule';
@@ -83,10 +84,11 @@ export default function ShiftForm({
   const errorBox = useRef<HTMLDivElement>(null);
   const schedule = useShiftSchedule(initial);
   const { quota, reload: reloadQuota } = usePostQuota(!initial);
+  const awaitingVerification = useAwaitingVerification(!initial);
   const multiple = schedule.mode === 'multiple';
   const postCount = multiple ? schedule.days.length : 1;
   // A batch is refused as a whole, so stop it here. A single shift is left to the server.
-  const blocked = multiple && missingPosts(quota, postCount) > 0;
+  const blocked = awaitingVerification || (multiple && missingPosts(quota, postCount) > 0);
 
   const outOfPosts = error instanceof ApiError && error.status === 402;
 
@@ -114,6 +116,7 @@ export default function ShiftForm({
 
   return (
     <form className="panel form-panel" onSubmit={submit}>
+      {awaitingVerification && <VerificationNotice />}
       {error && (
         <div ref={errorBox}>
           <Alert

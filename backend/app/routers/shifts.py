@@ -11,7 +11,13 @@ from ..core.deps import get_db, require_role, user_or_401
 from ..matching import match_student_shift
 from ..schemas.shifts import ShiftBulkCreate, ShiftCreate, ShiftStatusUpdate, ShiftUpdate
 from ..services.account_data import active_students
-from ..services.hiring import has_shift_conflict, seats_taken, taken_shift_hours
+from ..services.hiring import (
+    has_shift_conflict,
+    lock_shift_and_invitations,
+    seats_taken,
+    taken_shift_hours,
+    withdraw_invitations,
+)
 from ..services.shift_posting import (
     add_shifts,
     notify_new_shifts,
@@ -121,12 +127,7 @@ def update_shift_status(
     user: models.User = Depends(require_role('EMPLOYER')),
     db: Session = Depends(get_db),
 ):
-    shift = (
-        db.query(models.JobShift)
-        .filter(models.JobShift.id == shift_id, models.JobShift.employer_id == user.id)
-        .with_for_update()
-        .first()
-    )
+    shift = lock_shift_and_invitations(db, shift_id, user.id)
     if not shift:
         raise HTTPException(404, 'Không tìm thấy ca làm')
     if req.status not in {'OPEN', 'CLOSED'}:
@@ -134,9 +135,14 @@ def update_shift_status(
     if req.status == 'OPEN':
         if shift.start_time <= datetime.utcnow():
             raise HTTPException(409, 'Không thể mở lại ca đã bắt đầu')
-        if seats_taken(db, shift.id) >= shift.required_workers:
+    if req.status == 'OPEN' and seats_taken(db, shift.id) >= shift.required_workers:
+        if shift.status != 'CLOSED':
             raise HTTPException(409, 'Ca đã đủ người')
-    shift.status = req.status
+        shift.status = 'FULL'  # reopened, and everybody who held it still does
+    else:
+        shift.status = req.status
+    if req.status == 'CLOSED':
+        withdraw_invitations(db, shift)
     db.commit()
     return {'id': str(shift.id), 'status': shift.status}
 
