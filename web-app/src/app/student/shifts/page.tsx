@@ -1,11 +1,18 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Alert, Button, Card, Empty, message, Skeleton, Tag } from 'antd';
-import { CalendarOutlined, EnvironmentOutlined, DollarOutlined } from '@ant-design/icons';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Alert, Button, Card, Empty, Input, Pagination, Select, Skeleton, Tag, message } from 'antd';
+import { CalendarOutlined, DollarOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
-import { api } from '@/lib/api';
 import LocationMap from '@/components/LocationMap';
+import { apiList } from '@/lib/api-list';
+import { applicationApi, applicationStatus, type ApplicationStatus } from '@/lib/applications';
+import { formatShiftRange } from '@/lib/vn-time';
+
+const PAGE_SIZE = 12;
+const DEBOUNCE_MS = 400;
+
 type Shift = {
   id: string;
   employer_id?: string;
@@ -19,49 +26,266 @@ type Shift = {
   hourly_rate: number;
   required_skills: string[];
   applicants: number;
+  application_id?: string | null;
+  application_status?: ApplicationStatus | null;
 };
-export default function StudentShifts() {
+
+type Filters = {
+  q: string;
+  date_from: string;
+  date_to: string;
+  min_rate: string;
+  skill: string;
+  sort: string;
+  page: number;
+};
+
+const SORTS = [
+  { value: 'start_time', label: 'Sắp diễn ra trước' },
+  { value: 'rate_desc', label: 'Lương cao nhất' },
+];
+
+function readFilters(params: URLSearchParams): Filters {
+  const page = Number(params.get('page'));
+  return {
+    q: params.get('q') ?? '',
+    date_from: params.get('date_from') ?? '',
+    date_to: params.get('date_to') ?? '',
+    min_rate: params.get('min_rate') ?? '',
+    skill: params.get('skill') ?? '',
+    sort: params.get('sort') === 'rate_desc' ? 'rate_desc' : 'start_time',
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+  };
+}
+
+/** Only non-default values go in the URL, so a clean page has a clean link. */
+function toQuery(filters: Filters): URLSearchParams {
+  const query = new URLSearchParams();
+  if (filters.q.trim()) query.set('q', filters.q.trim());
+  if (filters.date_from) query.set('date_from', filters.date_from);
+  if (filters.date_to) query.set('date_to', filters.date_to);
+  if (filters.min_rate) query.set('min_rate', filters.min_rate);
+  if (filters.skill.trim()) query.set('skill', filters.skill.trim());
+  if (filters.sort !== 'start_time') query.set('sort', filters.sort);
+  if (filters.page > 1) query.set('page', String(filters.page));
+  return query;
+}
+
+function apiPath(filters: Filters): string {
+  const query = toQuery(filters);
+  query.delete('page');
+  query.set('limit', String(PAGE_SIZE));
+  query.set('offset', String((filters.page - 1) * PAGE_SIZE));
+  return '/api/shifts?' + query.toString();
+}
+
+function ShiftSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const filters = readFilters(new URLSearchParams(params.toString()));
+  const [messageApi, contextHolder] = message.useMessage();
   const [rows, setRows] = useState<Shift[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
   const [applying, setApplying] = useState<string | null>(null);
-  const [messageApi, contextHolder] = message.useMessage();
-  const apply = async (id: string) => {
-    setApplying(id);
-    try {
-      await api('/api/applications', { method: 'POST', body: JSON.stringify({ shift_id: id }) });
-      messageApi.success('Đã gửi đơn ứng tuyển');
-    } catch (e) {
-      messageApi.error(e instanceof Error ? e.message : 'Không thể ứng tuyển');
-    } finally {
-      setApplying(null);
-    }
+  const [reload, setReload] = useState(0);
+  // Text inputs keep their own value and push to the URL after a pause.
+  const [draft, setDraft] = useState({ q: filters.q, skill: filters.skill, min_rate: filters.min_rate });
+  const timer = useRef<number | undefined>(undefined);
+  const key = apiPath(filters);
+
+  const push = useCallback(
+    (next: Filters) => {
+      const query = toQuery(next).toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [router, pathname],
+  );
+  const update = (patch: Partial<Filters>) => push({ ...filters, page: 1, ...patch });
+  const updateDraft = (patch: Partial<typeof draft>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => push({ ...filters, ...next, page: 1 }), DEBOUNCE_MS);
   };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
   useEffect(() => {
-    api<Shift[]>('/api/shifts')
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  }, []);
+    const controller = new AbortController();
+    apiList<Shift>(key, controller.signal)
+      .then((result) => {
+        setRows(result.items);
+        setTotal(result.total);
+        setError('');
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted) return;
+        setError(cause instanceof Error ? cause.message : 'Không tải được danh sách ca');
+      });
+    return () => controller.abort();
+  }, [key, reload]);
+
+  const refresh = () => setReload((value) => value + 1);
+  const retry = () => {
+    setError('');
+    setRows(null);
+    refresh();
+  };
+  const hasFilters = Boolean(
+    filters.q || filters.date_from || filters.date_to || filters.min_rate || filters.skill,
+  );
+  const clearFilters = () => {
+    setDraft({ q: '', skill: '', min_rate: '' });
+    push({ q: '', date_from: '', date_to: '', min_rate: '', skill: '', sort: filters.sort, page: 1 });
+  };
+
+  const apply = async (shiftId: string) => {
+    if (applying) return;
+    setApplying(shiftId);
+    try {
+      await applicationApi.apply(shiftId);
+      messageApi.success('Đã gửi đơn ứng tuyển');
+    } catch (cause) {
+      messageApi.error(cause instanceof Error ? cause.message : 'Không thể ứng tuyển');
+    }
+    refresh();
+    setApplying(null);
+  };
+
+  const renderAction = (shift: Shift) => {
+    const detail = '/student/shifts/' + encodeURIComponent(shift.id);
+    const state = shift.application_status;
+    if (state && state !== 'WITHDRAWN') {
+      return (
+        <Link href={detail} className="action-button secondary block-link">
+          {state === 'INVITED' ? 'Xem lời mời' : 'Xem đơn của bạn'}
+        </Link>
+      );
+    }
+    return (
+      <Button
+        type="primary"
+        block
+        loading={applying === shift.id}
+        disabled={applying !== null}
+        onClick={() => void apply(shift.id)}
+      >
+        {state === 'WITHDRAWN' ? 'Ứng tuyển lại' : 'Ứng tuyển ca này'}
+      </Button>
+    );
+  };
+
   return (
-    <AppShell>
+    <div className="role-page student-page">
       {contextHolder}
-      <div className="role-page student-page">
-        <div className="role-heading">
-          <div>
-            <span className="eyebrow">SINH VIÊN / TÌM CA LÀM</span>
-            <h1>Ca làm phù hợp</h1>
-            <p>Các ca đang tuyển được lọc theo trạng thái và lịch của bạn.</p>
-          </div>
+      <div className="role-heading">
+        <div>
+          <span className="eyebrow">SINH VIÊN / TÌM CA LÀM</span>
+          <h1>Ca làm phù hợp</h1>
+          <p>
+            Các ca đang tuyển và chưa bắt đầu. Dùng bộ lọc để tìm theo từ khoá, ngày, mức lương và kỹ năng.
+          </p>
         </div>
-        {error && <Alert type="error" title={error} />}
-        {!rows ? (
-          error ? null : (
-            <Skeleton active />
-          )
-        ) : rows.length ? (
+      </div>
+      <form className="shift-filters" role="search" onSubmit={(event) => event.preventDefault()}>
+        <div className="filter-field filter-wide">
+          <label htmlFor="shift-q">Tìm kiếm</label>
+          <Input
+            id="shift-q"
+            allowClear
+            placeholder="Tên ca, doanh nghiệp, địa điểm"
+            value={draft.q}
+            onChange={(event) => updateDraft({ q: event.target.value })}
+          />
+        </div>
+        <div className="filter-field">
+          <label htmlFor="shift-date-from">Từ ngày</label>
+          <Input
+            id="shift-date-from"
+            type="date"
+            value={filters.date_from}
+            onChange={(event) => update({ date_from: event.target.value })}
+          />
+        </div>
+        <div className="filter-field">
+          <label htmlFor="shift-date-to">Đến ngày</label>
+          <Input
+            id="shift-date-to"
+            type="date"
+            min={filters.date_from || undefined}
+            value={filters.date_to}
+            onChange={(event) => update({ date_to: event.target.value })}
+          />
+        </div>
+        <div className="filter-field">
+          <label htmlFor="shift-min-rate">Lương tối thiểu (₫/giờ)</label>
+          <Input
+            id="shift-min-rate"
+            type="number"
+            min={0}
+            step={5000}
+            inputMode="numeric"
+            value={draft.min_rate}
+            onChange={(event) => updateDraft({ min_rate: event.target.value })}
+          />
+        </div>
+        <div className="filter-field">
+          <label htmlFor="shift-skill">Kỹ năng</label>
+          <Input
+            id="shift-skill"
+            allowClear
+            placeholder="Ví dụ: Phục vụ"
+            value={draft.skill}
+            onChange={(event) => updateDraft({ skill: event.target.value })}
+          />
+        </div>
+        <div className="filter-field">
+          <label htmlFor="shift-sort">Sắp xếp</label>
+          <Select
+            id="shift-sort"
+            value={filters.sort}
+            options={SORTS}
+            onChange={(value) => update({ sort: value })}
+          />
+        </div>
+        {hasFilters && (
+          <div className="filter-field filter-clear">
+            <Button onClick={clearFilters}>Xoá bộ lọc</Button>
+          </div>
+        )}
+      </form>
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          title={error}
+          action={
+            <Button size="small" onClick={retry}>
+              Thử lại
+            </Button>
+          }
+        />
+      )}
+      {!rows ? (
+        error ? null : (
+          <Skeleton active />
+        )
+      ) : rows.length ? (
+        <>
+          <p className="result-count" aria-live="polite">
+            {total} ca phù hợp
+          </p>
           <div className="role-cards">
             {rows.map((shift) => (
               <Card key={shift.id} className="job-card">
-                <Tag color="green">Đang tuyển</Tag>
+                {shift.application_status ? (
+                  <Tag color={applicationStatus(shift.application_status).color}>
+                    {applicationStatus(shift.application_status).label}
+                  </Tag>
+                ) : (
+                  <Tag color="green">Đang tuyển</Tag>
+                )}
                 <h3>{shift.title}</h3>
                 {shift.employer_id && (
                   <Link
@@ -81,11 +305,7 @@ export default function StudentShifts() {
                 />
                 <div className="job-meta">
                   <span>
-                    <CalendarOutlined />{' '}
-                    {new Date(shift.start_time).toLocaleString('vi-VN', {
-                      dateStyle: 'short',
-                      timeStyle: 'short',
-                    })}
+                    <CalendarOutlined /> {formatShiftRange(shift.start_time, shift.end_time)}
                   </span>
                   <span>
                     <DollarOutlined /> {Number(shift.hourly_rate || 0).toLocaleString('vi-VN')} ₫/giờ
@@ -103,22 +323,37 @@ export default function StudentShifts() {
                   >
                     Xem chi tiết ca
                   </Link>
-                  <Button
-                    type="primary"
-                    block
-                    loading={applying === shift.id}
-                    onClick={() => apply(shift.id)}
-                  >
-                    Ứng tuyển ca này
-                  </Button>
+                  {renderAction(shift)}
                 </div>
               </Card>
             ))}
           </div>
-        ) : (
-          <Empty description="Chưa có ca đang tuyển" />
-        )}
-      </div>
+          {total > PAGE_SIZE && (
+            <Pagination
+              className="shift-pagination"
+              current={filters.page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              showSizeChanger={false}
+              onChange={(page) => push({ ...filters, page })}
+            />
+          )}
+        </>
+      ) : (
+        <Empty description={hasFilters ? 'Không có ca nào khớp bộ lọc' : 'Chưa có ca đang tuyển'}>
+          {hasFilters && <Button onClick={clearFilters}>Xoá bộ lọc</Button>}
+        </Empty>
+      )}
+    </div>
+  );
+}
+
+export default function StudentShifts() {
+  return (
+    <AppShell>
+      <Suspense fallback={<Skeleton active />}>
+        <ShiftSearch />
+      </Suspense>
     </AppShell>
   );
 }

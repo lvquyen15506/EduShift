@@ -62,7 +62,9 @@ test.describe('Flow: Shift lifecycle & validation', () => {
     const studentPage = await studentContext.newPage();
     const studentErrors = attachErrorListeners(studentPage);
     try {
-      await studentPage.goto('/student/shifts', { waitUntil: 'domcontentloaded' });
+      await studentPage.goto(`/student/shifts?q=${encodeURIComponent(shiftTitle)}`, {
+        waitUntil: 'domcontentloaded',
+      });
       await expect(studentPage.getByRole('heading', { name: 'Ca làm phù hợp', level: 1 })).toBeVisible();
 
       const shiftCard = studentPage.locator('.job-card', { hasText: shiftTitle });
