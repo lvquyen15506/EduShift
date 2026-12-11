@@ -1,3 +1,6 @@
+import { api } from '@/lib/api';
+import { formatTime } from '@/lib/vn-time';
+
 /** Shared application (đơn ứng tuyển) types and labels for student and employer screens. */
 
 export type ApplicationStatus =
@@ -49,3 +52,93 @@ export const APPLICATION_STATUS: Record<ApplicationStatus, { label: string; colo
 export function applicationStatus(status: string): { label: string; color: string } {
   return APPLICATION_STATUS[status as ApplicationStatus] ?? { label: status, color: 'default' };
 }
+
+/* ---- Student-side rules and API calls (shared by the list and the shift detail page) ---- */
+
+/** What the action buttons need to know about one application and its shift. */
+export type ApplicationTarget = {
+  id: string;
+  shift_id: string;
+  status: ApplicationStatus;
+  start_time: string;
+  end_time: string;
+  shift_status: string;
+  checked_in_at: string | null;
+  checked_out_at: string | null;
+  reviewed: boolean;
+};
+
+export type ApplicationTab = 'upcoming' | 'pending' | 'done';
+
+export const APPLICATION_TABS: { key: ApplicationTab; label: string; statuses: ApplicationStatus[] }[] = [
+  { key: 'upcoming', label: 'Sắp tới', statuses: ['ACCEPTED', 'LEAVE_REQUESTED'] },
+  { key: 'pending', label: 'Đang chờ', statuses: ['PENDING', 'INVITED'] },
+  {
+    key: 'done',
+    label: 'Đã kết thúc',
+    statuses: ['COMPLETED', 'REJECTED', 'DECLINED', 'CANCELLED', 'WITHDRAWN'],
+  },
+];
+
+export function applicationTab(status: ApplicationStatus): ApplicationTab {
+  return APPLICATION_TABS.find((tab) => tab.statuses.includes(status))?.key ?? 'done';
+}
+
+/** Short sentence explaining what a status means to the student. */
+export const APPLICATION_STATUS_NOTE: Record<ApplicationStatus, string> = {
+  PENDING: 'Đang chờ doanh nghiệp duyệt đơn của bạn. Bạn có thể rút đơn nếu không còn muốn làm ca này.',
+  INVITED: 'Doanh nghiệp mời bạn nhận ca này. Hãy nhận hoặc từ chối lời mời.',
+  ACCEPTED: 'Bạn đã được nhận ca này.',
+  LEAVE_REQUESTED: 'Bạn đã xin nghỉ ca này, đang chờ doanh nghiệp duyệt.',
+  COMPLETED: 'Ca đã được doanh nghiệp xác nhận hoàn thành.',
+  REJECTED: 'Doanh nghiệp không chọn đơn của bạn cho ca này.',
+  DECLINED: 'Bạn đã từ chối lời mời nhận ca này.',
+  CANCELLED: 'Ca này đã bị huỷ.',
+  WITHDRAWN: 'Bạn đã rút đơn ứng tuyển ca này.',
+};
+
+export const CHECK_IN_LEAD_MINUTES = 30;
+export const LEAVE_REASON_MIN = 5;
+export const LEAVE_REASON_MAX = 1000;
+export const REVIEW_COMMENT_MAX = 1000;
+
+export type ActionState = { enabled: boolean; hint?: string };
+
+/** Mirrors the backend rule: from 30 minutes before the start until the end of the shift. */
+export function checkInState(app: ApplicationTarget, now: number): ActionState {
+  const start = new Date(app.start_time).getTime();
+  const end = new Date(app.end_time).getTime();
+  const opens = start - CHECK_IN_LEAD_MINUTES * 60_000;
+  if (now < opens) return { enabled: false, hint: `Có thể check-in từ ${formatTime(opens)}` };
+  if (now > end) return { enabled: false, hint: 'Ca đã kết thúc, không thể check-in nữa' };
+  return { enabled: true };
+}
+
+/** Check-out is only accepted once the shift has ended. */
+export function checkOutState(app: ApplicationTarget, now: number): ActionState {
+  const end = new Date(app.end_time).getTime();
+  if (now < end) return { enabled: false, hint: `Có thể check-out từ ${formatTime(end)}` };
+  return { enabled: true };
+}
+
+export function canApplyAgain(app: ApplicationTarget, now: number): ActionState {
+  if (app.shift_status !== 'OPEN') return { enabled: false, hint: 'Ca không còn nhận ứng tuyển' };
+  if (new Date(app.start_time).getTime() <= now) return { enabled: false, hint: 'Ca đã bắt đầu' };
+  return { enabled: true };
+}
+
+const send = (method: string, path: string, body?: unknown) =>
+  api<unknown>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+const appPath = (id: string, tail: string) => `/api/applications/${encodeURIComponent(id)}/${tail}`;
+
+export const applicationApi = {
+  /** Also re-activates a withdrawn application. */
+  apply: (shiftId: string) => send('POST', '/api/applications', { shift_id: shiftId }),
+  withdraw: (id: string) => send('POST', appPath(id, 'withdraw')),
+  respond: (id: string, accept: boolean) => send('PATCH', appPath(id, 'respond'), { accept }),
+  checkIn: (id: string) => send('PATCH', appPath(id, 'check-in')),
+  checkOut: (id: string) => send('PATCH', appPath(id, 'check-out')),
+  requestLeave: (id: string, reason: string) => send('POST', appPath(id, 'leave-request'), { reason }),
+  review: (id: string, rating: number, comment: string) =>
+    send('POST', appPath(id, 'reviews'), { rating, comment }),
+};

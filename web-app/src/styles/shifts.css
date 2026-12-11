@@ -174,3 +174,106 @@
   outline: 2px solid var(--magenta);
   outline-offset: -2px;
 }
+
+/* Student: filters, application cards and actions */
+.shift-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 14px;
+  align-items: end;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid #f0dce5;
+  border-radius: 14px;
+  background: #fff;
+}
+.shift-filters .filter-wide {
+  grid-column: span 2;
+}
+.filter-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.filter-field label,
+.field-label {
+  display: block;
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.filter-field label {
+  margin: 0;
+}
+.filter-field .ant-select {
+  width: 100%;
+}
+.result-count {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.shift-pagination {
+  margin-top: 22px;
+  text-align: center;
+}
+.application-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.application-card h3 a {
+  color: inherit;
+}
+.application-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.application-card-head small {
+  color: var(--muted);
+}
+.application-card .job-meta {
+  flex-direction: column;
+  margin: 12px 0;
+}
+.application-actions {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.action-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cancellation-note {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.invitation-panel {
+  margin: 10px 0;
+}
+@media (max-width: 1000px) {
+  .application-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .application-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shift-filters .filter-wide {
+    grid-column: auto;
+  }
+  .action-row .ant-btn {
+    flex: 1 1 auto;
+  }
+}

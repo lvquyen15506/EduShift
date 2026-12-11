@@ -3,9 +3,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Empty, Skeleton, Tag } from 'antd';
 import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined, TeamOutlined } from '@ant-design/icons';
+import { formatDateTime } from '@/lib/vn-time';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 import { getStoredUser } from '@/lib/auth';
+import { notificationHref } from '@/lib/notification-links';
 type Notification = {
   id: string;
   shift_id?: string | null;
@@ -19,6 +21,8 @@ const kindMeta: Record<string, { color: string; icon: React.ReactNode }> = {
   APPLICATION: { color: 'magenta', icon: <TeamOutlined /> },
   SUCCESS: { color: 'green', icon: <CheckCircleOutlined /> },
   SHIFT: { color: 'gold', icon: <ClockCircleOutlined /> },
+  INVITATION: { color: 'purple', icon: <CheckCircleOutlined /> },
+  ATTENDANCE: { color: 'blue', icon: <ClockCircleOutlined /> },
 };
 export default function Notifications() {
   const [rows, setRows] = useState<Notification[] | null>(null);
@@ -48,13 +52,8 @@ export default function Notifications() {
         /* Keep optimistic state. */
       }
     }
-    if (!row.shift_id) return;
-    const role = getStoredUser()?.role;
-    router.push(
-      role === 'EMPLOYER'
-        ? '/candidates?shift_id=' + encodeURIComponent(row.shift_id)
-        : '/student/shifts/' + encodeURIComponent(row.shift_id),
-    );
+    const href = notificationHref(getStoredUser()?.role, row);
+    if (href !== '/notifications') router.push(href);
   };
   return (
     <AppShell>
@@ -67,7 +66,27 @@ export default function Notifications() {
           </div>
           <Button onClick={markRead}>Đánh dấu đã đọc</Button>
         </div>
-        {error && <Alert type="error" title={error} />}
+        {error && (
+          <Alert
+            type="error"
+            showIcon
+            title={error}
+            action={
+              <Button
+                size="small"
+                onClick={() => {
+                  setError('');
+                  setRows(null);
+                  api<Notification[]>('/api/notifications')
+                    .then(setRows)
+                    .catch((e) => setError(e.message));
+                }}
+              >
+                Thử lại
+              </Button>
+            }
+          />
+        )}
         {!rows ? (
           error ? null : (
             <Skeleton active />
@@ -92,7 +111,7 @@ export default function Notifications() {
                     <span>
                       <b>{row.title}</b>
                       <p>{row.body}</p>
-                      <small>{new Date(row.created_at).toLocaleString('vi-VN')}</small>
+                      <small>{formatDateTime(row.created_at)}</small>
                     </span>
                     {!row.is_read && <span className="unread-dot" />}
                   </button>
