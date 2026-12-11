@@ -1,0 +1,160 @@
+/* Select several applications or candidates and act on them at once. */
+/* No box of its own, so the sticky bar can follow the whole panel. */
+.bulk-area {
+  display: contents;
+}
+.bulk-hint {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.bulk-check.ant-checkbox-wrapper {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+.bulk-check-all.ant-checkbox-wrapper {
+  justify-content: flex-start;
+}
+.ant-btn.bulk-button {
+  min-height: 44px;
+}
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 6px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #ef9bc4;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.bulk-bar-text {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.bulk-warning {
+  color: var(--red);
+  font-size: 13px;
+}
+.bulk-bar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bulk-result-region:focus {
+  outline: none;
+}
+.bulk-result {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border: 1px solid #9fdcc1;
+  border-radius: 12px;
+  background: #edfff7;
+  font-size: 13px;
+}
+.bulk-result.has-problem {
+  border-color: #f0c36d;
+  background: #fff9ec;
+}
+.bulk-result-region:focus-visible .bulk-result {
+  outline: 2px solid var(--magenta);
+  outline-offset: 2px;
+}
+.bulk-result-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bulk-result p {
+  margin: 10px 0 0;
+}
+.bulk-result ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.applications-panel .bulk-area > * {
+  margin-right: 22px;
+  margin-left: 22px;
+}
+
+/* Application rows: the checkbox sits beside the student. */
+.application-person {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.application-person > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Candidate cards: the whole card opens the profile, the checkbox stays on top of that link. */
+.candidate-column {
+  min-width: 0;
+}
+.candidate-column .candidate-list-item {
+  position: relative;
+}
+.candidate-column .candidate-list-item.selected {
+  border-color: #ef9bc4;
+  background: var(--soft);
+}
+.candidate-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  content: '';
+}
+.candidate-open:focus-visible {
+  outline: none;
+}
+.candidate-open:focus-visible::after {
+  outline: 2px solid var(--magenta);
+  outline-offset: 2px;
+}
+.candidate-list-item .bulk-check.ant-checkbox-wrapper {
+  z-index: 1;
+  position: relative;
+}
+.candidate-list-item .candidate-state {
+  margin-top: 6px;
+}
+
+/* A long list of candidates must not push the bar out of reach. */
+.candidate-column .bulk-bar,
+.bulk-area .bulk-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 3;
+}
+@media (max-width: 900px) {
+  .candidate-column .bulk-bar,
+  .bulk-area .bulk-bar {
+    top: 76px;
+  }
+}
+@media (max-width: 600px) {
+  .applications-panel .bulk-area > * {
+    margin-right: 16px;
+    margin-left: 16px;
+  }
+  .candidate-list-item .bulk-check.ant-checkbox-wrapper {
+    margin-left: -10px;
+  }
+}

@@ -1,45 +1,52 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, Button, Empty, message, Select, Skeleton, Tag } from 'antd';
-import { CheckCircleOutlined, UserOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import ApplicationsPanel, { AttendancePanel } from '@/components/employer/ApplicationsPanel';
+import SuggestedCandidates, { type Candidate } from '@/components/employer/SuggestedCandidates';
 import type { EmployerApplication } from '@/components/employer/types';
 import { useApplicationActions } from '@/components/employer/useApplicationActions';
-import { formatVnDate } from '@/components/employer/vnTime';
+import { formatVnDate, parseApiDate } from '@/components/employer/vnTime';
+import { useNow } from '@/components/student/ApplicationActions';
 import { api } from '@/lib/api';
+import { closedReason, type HiringShift } from '@/lib/bulk-hiring';
 
-type Shift = { id: string; title: string; start_time: string; status: string };
-type Candidate = {
-  id: string;
-  name: string;
-  university?: string;
-  major?: string;
-  skills: string[];
-  rating?: number | null;
-  match_score: number;
-  match_reasons: string[];
-};
 const applicationsUrl = (shiftId: string) => '/api/shifts/' + encodeURIComponent(shiftId) + '/applications';
 export default function Candidates() {
   const router = useRouter();
-  const [shifts, setShifts] = useState<Shift[] | null>(null);
+  const [shifts, setShifts] = useState<HiringShift[] | null>(null);
   const [selected, setSelected] = useState('');
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [candidateId, setCandidateId] = useState('');
   const [applications, setApplications] = useState<EmployerApplication[] | null>(null);
-  const [inviting, setInviting] = useState(false);
   const [filter, setFilter] = useState<'all' | 'high'>('all');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [messageApi, contextHolder] = message.useMessage();
-  const reloadApplications = useCallback(async () => {
-    if (selected) setApplications(await api<EmployerApplication[]>(applicationsUrl(selected)));
-  }, [selected]);
-  const actions = useApplicationActions(reloadApplications, messageApi);
+  const now = useNow();
+  const currentShift = useRef('');
+  const lastLoad = useRef(0);
+  /** Only the newest request for the shift on screen may fill the list. */
+  const loadApplications = useCallback(async (shiftId: string) => {
+    if (currentShift.current !== shiftId) return;
+    const ticket = ++lastLoad.current;
+    try {
+      const items = await api<EmployerApplication[]>(applicationsUrl(shiftId));
+      if (ticket === lastLoad.current) setApplications(items);
+    } catch (cause) {
+      if (ticket === lastLoad.current) throw cause;
+    }
+  }, []);
+  /** After an action. The shift list is reloaded too, as the shift may have become full. */
+  const reload = async () => {
+    const shiftList = api<HiringShift[]>('/api/shifts').then(setShifts, () => undefined);
+    await Promise.all([loadApplications(selected), shiftList]);
+  };
+  const actions = useApplicationActions(selected, reload, messageApi);
   useEffect(() => {
-    api<Shift[]>('/api/shifts')
+    api<HiringShift[]>('/api/shifts')
       .then((items) => {
         setShifts(items);
         const requested = new URLSearchParams(window.location.search).get('shift_id');
@@ -55,6 +62,7 @@ export default function Candidates() {
   useEffect(() => {
     if (!selected) return;
     let cancelled = false;
+    currentShift.current = selected;
     api<Candidate[]>('/api/candidates?shift_id=' + encodeURIComponent(selected))
       .then((items) => {
         if (!cancelled) {
@@ -69,20 +77,17 @@ export default function Candidates() {
           setRows([]);
         }
       });
-    api<EmployerApplication[]>(applicationsUrl(selected))
-      .then((items) => {
-        if (!cancelled) setApplications(items);
-      })
-      .catch((cause) => {
-        if (!cancelled) {
-          setError(cause.message);
-          setApplications([]);
-        }
-      });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only sets state once the response arrives
+    loadApplications(selected).catch((cause) => {
+      if (!cancelled) {
+        setError(cause.message);
+        setApplications([]);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [selected, attempt]);
+  }, [selected, attempt, loadApplications]);
   const retry = () => {
     setError('');
     setShifts(null);
@@ -94,23 +99,9 @@ export default function Candidates() {
     () => (rows || []).filter((row) => filter === 'all' || row.match_score >= 90),
     [rows, filter],
   );
+  const shift = shifts?.find((item) => item.id === selected);
+  const closed = shift ? closedReason(shift.status, parseApiDate(shift.start_time).getTime(), now) : null;
   const active = visible.find((row) => row.id === candidateId) || visible[0];
-  const invite = async () => {
-    if (!active || !selected || inviting) return;
-    setInviting(true);
-    try {
-      await api('/api/shifts/' + encodeURIComponent(selected) + '/invitations', {
-        method: 'POST',
-        body: JSON.stringify({ student_id: active.id }),
-      });
-      await reloadApplications();
-      messageApi.success('Đã gửi lời mời cho sinh viên');
-    } catch (cause) {
-      messageApi.error(cause instanceof Error ? cause.message : 'Không thể gửi lời mời');
-    } finally {
-      setInviting(false);
-    }
-  };
   const chooseShift = (id: string) => {
     setSelected(id);
     setRows(null);
@@ -175,7 +166,15 @@ export default function Candidates() {
                 </div>
               </div>
             </div>
-            <ApplicationsPanel applications={applications} actions={actions} />
+            {shift && (
+              <ApplicationsPanel
+                key={selected}
+                applications={applications}
+                actions={actions}
+                shift={shift}
+                closed={closed}
+              />
+            )}
             <AttendancePanel applications={applications} actions={actions} />
             {!rows ? (
               <Skeleton active />
@@ -190,60 +189,19 @@ export default function Candidates() {
                   </button>
                 </div>
                 <div className="candidate-layout">
-                  <div className="candidate-cards">
-                    {visible.length ? (
-                      visible.map((candidate) => (
-                        <button
-                          type="button"
-                          className={'candidate-list-item' + (active?.id === candidate.id ? ' active' : '')}
-                          key={candidate.id}
-                          onClick={() => router.push('/profiles/student/' + encodeURIComponent(candidate.id))}
-                        >
-                          <div className="candidate-main">
-                            <span className="avatar large">
-                              <UserOutlined />
-                            </span>
-                            <div>
-                              <h2>{candidate.name}</h2>
-                              <p>
-                                ★{' '}
-                                {candidate.rating == null
-                                  ? 'Chưa có đánh giá'
-                                  : Number(candidate.rating).toFixed(1) + '/5'}
-                              </p>
-                              <p>
-                                {candidate.university || 'Chưa cập nhật trường'}
-                                {candidate.major ? ' · ' + candidate.major : ''}
-                              </p>
-                            </div>
-                            <strong className="score">
-                              {candidate.match_score}%<small>Match Score</small>
-                            </strong>
-                          </div>
-                          <div className="match-reasons">
-                            {candidate.match_reasons.map((reason) => (
-                              <span key={reason}>
-                                <CheckCircleOutlined /> {reason}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="job-tags">
-                            {candidate.skills.map((skill) => (
-                              <Tag key={skill}>{skill}</Tag>
-                            ))}
-                          </div>
-                        </button>
-                      ))
-                    ) : (
-                      <Empty
-                        description={
-                          filter === 'high'
-                            ? 'Không có ứng viên đạt 90% trở lên'
-                            : 'Chưa có ứng viên phù hợp với ca này'
-                        }
-                      />
-                    )}
-                  </div>
+                  <SuggestedCandidates
+                    key={selected}
+                    candidates={visible}
+                    activeId={active?.id}
+                    applications={applications}
+                    actions={actions}
+                    closed={closed}
+                    emptyText={
+                      filter === 'high'
+                        ? 'Không có ứng viên đạt 90% trở lên'
+                        : 'Chưa có ứng viên phù hợp với ca này'
+                    }
+                  />
                   {active && (
                     <aside className="panel candidate-detail">
                       <h2>Hồ sơ ứng viên</h2>
@@ -279,16 +237,18 @@ export default function Candidates() {
                           <p>Chưa cập nhật kỹ năng</p>
                         )}
                       </div>
-                      {!applications?.some((item) => item.student_id === active.id) && (
-                        <Button
-                          type="primary"
-                          loading={inviting}
-                          disabled={inviting}
-                          onClick={() => void invite()}
-                        >
-                          Mời nhận ca
-                        </Button>
-                      )}
+                      {!closed &&
+                        applications &&
+                        !applications.some((item) => item.student_id === active.id) && (
+                          <Button
+                            type="primary"
+                            loading={actions.busyId === active.id}
+                            disabled={Boolean(actions.busyId)}
+                            onClick={() => void actions.invite(active.id)}
+                          >
+                            Mời nhận ca
+                          </Button>
+                        )}
                     </aside>
                   )}
                 </div>
