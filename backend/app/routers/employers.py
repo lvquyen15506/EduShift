@@ -2,7 +2,7 @@ import uuid
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -11,6 +11,7 @@ from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
 from ..services.account_data import active_students
 from ..services.shifts import LOCKED_STATUSES, shift_dict
+from ..services.stats import employer_weekly
 
 router = APIRouter()
 
@@ -202,3 +203,13 @@ def unfollow_employer(
     db.query(models.EmployerFollow).filter_by(student_id=user.id, employer_id=employer_id).delete()
     db.commit()
     return {'following': False}
+
+
+@router.get('/api/employer/stats/weekly')
+def employer_weekly_stats(
+    weeks: int = Query(default=8, ge=2, le=26),
+    user: models.User = Depends(require_role('EMPLOYER')),
+    db: Session = Depends(get_db),
+):
+    """The signed-in employer's seats filled per week and hiring funnel."""
+    return employer_weekly(db, user.id, weeks)

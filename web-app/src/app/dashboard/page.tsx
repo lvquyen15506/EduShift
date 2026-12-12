@@ -13,6 +13,7 @@ import AppShell from '@/components/AppShell';
 import VerificationNotice, { useAwaitingVerification } from '@/components/employer/VerificationNotice';
 import EmployerPlan from '../employer-plan';
 import PostShiftButton from '@/components/employer/PostShiftButton';
+import EmployerCharts from '@/components/charts/EmployerCharts';
 import { api } from '@/lib/api';
 import { formatVnDateTime } from '@/components/employer/vnTime';
 import { overnightEnd } from '@/lib/vn-time';
@@ -107,6 +108,7 @@ export default function Dashboard() {
                 <span>Trên tổng số chỗ cần tuyển</span>
               </Card>
             </div>
+            <EmployerCharts />
             <div className="role-section-head">
               <div>
                 <span className="eyebrow">VẬN HÀNH HÔM NAY</span>

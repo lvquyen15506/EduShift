@@ -10,6 +10,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import AdminCharts from '@/components/charts/AdminCharts';
 import { api } from '@/lib/api';
 type User = { id: string; name: string; email: string | null; role: string; created_at: string };
 type Data = {
@@ -128,6 +129,7 @@ export default function AdminDashboard() {
                 );
               })}
             </div>
+            <AdminCharts />
             <div className="role-section-head">
               <div>
                 <span className="eyebrow">HOẠT ĐỘNG GẦN ĐÂY</span>
