@@ -61,11 +61,13 @@ test.describe('Flow: Auth & Email OTP registration', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto('/login', { waitUntil: 'networkidle' });
-    await page.getByPlaceholder('Email hoặc MSSV').fill(DEMO_ACCOUNTS.STUDENT.identifier);
-    await page.getByPlaceholder('Nhập mật khẩu').fill('WrongPassword999!');
+    await page.locator('#login-identifier').fill(DEMO_ACCOUNTS.STUDENT.identifier);
+    await page.locator('#login-password').fill('WrongPassword999!');
     await page.getByRole('button', { name: /Đăng nhập/i }).click();
 
-    await expect(page.locator('.ant-alert-error')).toContainText('Sai thông tin đăng nhập hoặc mật khẩu');
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Sai thông tin đăng nhập hoặc mật khẩu' }),
+    ).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
     expect(pageErrors, 'Unexpected uncaught page errors').toEqual([]);
   });

@@ -159,7 +159,7 @@ async function getDynamicIds() {
 test.describe('Smoke: Public pages', () => {
   const publicRoutes: Array<{ path: string; heading: string | RegExp; level?: 1 | 2 }> = [
     { path: '/', heading: /Đi làm thêm/, level: 1 },
-    { path: '/login', heading: 'Chào mừng trở lại', level: 2 },
+    { path: '/login', heading: 'Chào mừng trở lại', level: 1 },
     { path: '/register', heading: 'Tạo tài khoản', level: 1 },
     { path: '/forgot-password', heading: 'Quên mật khẩu', level: 1 },
     { path: '/pricing', heading: 'Bảng giá đăng ca', level: 1 },

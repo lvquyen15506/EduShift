@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import styles from '@/app/register/register.module.css';
+import styles from '@/components/auth/auth-form.module.css';
 
 type Props = {
   id: string;

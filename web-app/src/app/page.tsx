@@ -307,7 +307,7 @@ export default async function Home() {
             <li>Duyệt, nhắn và chốt người ngay trong ứng dụng</li>
             <li>5 lượt đăng ca miễn phí để bắt đầu</li>
           </ul>
-          <Link href="/register" className="landing-button">
+          <Link href="/register?role=employer" className="landing-button">
             Bắt đầu tuyển dụng <span aria-hidden="true">↗</span>
           </Link>
         </div>
@@ -360,7 +360,7 @@ export default async function Home() {
           <div>
             <strong>Doanh nghiệp</strong>
             <Link href="/pricing">Bảng giá</Link>
-            <Link href="/register">Đăng ca</Link>
+            <Link href="/register?role=employer">Đăng ca</Link>
           </div>
           <div>
             <strong>Hỗ trợ & pháp lý</strong>
