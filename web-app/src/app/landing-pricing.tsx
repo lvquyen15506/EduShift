@@ -55,7 +55,7 @@ export default function LandingPricing() {
               </p>
               <small>{plan.description}</small>
               <Link
-                href={plan.code === 'FREE' ? '/register' : '/pricing'}
+                href={plan.code === 'FREE' ? '/register?role=employer' : '/pricing'}
                 className={plan.id === featuredId ? 'landing-button landing-button-light' : undefined}
               >
                 {plan.code === 'FREE' ? 'Bắt đầu miễn phí' : 'Xem gói'} ↗

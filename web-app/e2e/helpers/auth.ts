@@ -9,8 +9,8 @@ const roleStates = new Map<Role, { state: StorageState; createdAt: number }>();
 
 export async function loginViaUi(page: Page, identifier: string, password: string): Promise<void> {
   await page.goto('/login', { waitUntil: 'networkidle' });
-  await page.getByPlaceholder('Email hoặc MSSV').fill(identifier);
-  await page.getByPlaceholder('Nhập mật khẩu').fill(password);
+  await page.locator('#login-identifier').fill(identifier);
+  await page.locator('#login-password').fill(password);
   await page.getByRole('button', { name: /Đăng nhập/i }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }

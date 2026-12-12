@@ -12,6 +12,9 @@ import { api, ApiError, registerAuthBridge } from './api';
 import { registerPushToken, removePushToken } from './push';
 import { clearStoredRefreshToken, getStoredRefreshToken, setStoredRefreshToken } from './token-storage';
 
+export const EMPLOYER_ACCOUNT_MESSAGE =
+  'Ứng dụng này dành cho sinh viên. Tài khoản doanh nghiệp và quản trị dùng trên web edushift.site.';
+
 type Session = { access_token: string; role: 'STUDENT'; user_id: string; username?: string };
 type LoginResponse = {
   access_token: string;
@@ -160,7 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const persist = useCallback(
     async (data: LoginResponse, username?: string) => {
-      if (data.role !== 'STUDENT') throw new Error('Ứng dụng này dành cho tài khoản sinh viên.');
+      if (data.role !== 'STUDENT') throw new Error(EMPLOYER_ACCOUNT_MESSAGE);
       if (data.refresh_token) {
         await setStoredRefreshToken(data.refresh_token);
       }

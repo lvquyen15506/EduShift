@@ -1,19 +1,34 @@
 'use client';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { BrandLogo } from '@/components/Branding';
 import { useRouter } from 'next/navigation';
-import { Alert, Button, Card, Form, Input, Typography } from 'antd';
-import { LockOutlined, LoginOutlined, MailOutlined } from '@ant-design/icons';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import AuthShell from '@/components/auth/AuthShell';
+import { AuthField, PasswordField, focusFirstError } from '@/components/auth/AuthFields';
+import styles from '@/components/auth/auth-form.module.css';
 import { API_URL, setSession } from '@/lib/auth';
 
 type LoginValues = { identifier: string; password: string };
 export default function LoginPage() {
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const handleLogin = async (values: LoginValues) => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const values: LoginValues = { identifier: identifier.trim(), password };
+    const errors = {
+      'login-identifier': values.identifier ? undefined : 'Vui lòng nhập email hoặc MSSV',
+      'login-password': values.password ? undefined : 'Vui lòng nhập mật khẩu',
+    };
+    setFieldErrors(errors);
     setError('');
+    if (errors['login-identifier'] || errors['login-password']) {
+      focusFirstError(errors, ['login-identifier', 'login-password']);
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/api/auth/login`, {
@@ -48,46 +63,58 @@ export default function LoginPage() {
     }
   };
   return (
-    <main className="auth-page">
-      <Card className="auth-card" variant="borderless">
-        <Link href="/" className="auth-brand" aria-label="EduShift">
-          <BrandLogo />
-        </Link>
-        <Typography.Title level={2}>Chào mừng trở lại</Typography.Title>
-        <Typography.Paragraph className="auth-subtitle">
-          Đăng nhập để kết nối công việc phù hợp với lịch học.
-        </Typography.Paragraph>
-        {error && <Alert type="error" showIcon title={error} className="auth-alert" />}
-        <Form<LoginValues> layout="vertical" requiredMark={false} onFinish={handleLogin} size="large">
-          <Form.Item
-            label="Email hoặc tên đăng nhập"
-            name="identifier"
-            rules={[{ required: true, message: 'Vui lòng nhập email hoặc tên đăng nhập' }]}
-          >
-            <Input prefix={<MailOutlined />} placeholder="Email hoặc MSSV" autoComplete="username" />
-          </Form.Item>
-          <Form.Item
-            label="Mật khẩu"
-            name="password"
-            rules={[{ required: true, message: 'Vui lòng nhập mật khẩu' }]}
-          >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Nhập mật khẩu"
-              autoComplete="current-password"
-            />
-          </Form.Item>
-          <p style={{ textAlign: 'right' }}>
-            <Link href="/forgot-password">Quên mật khẩu?</Link>
-          </p>
-          <Button type="primary" htmlType="submit" block loading={loading} icon={<LoginOutlined />}>
-            {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-          </Button>
-        </Form>
-        <p className="auth-footer">
-          Chưa có tài khoản? <Link href="/register">Đăng ký ngay</Link>
-        </p>
-      </Card>
-    </main>
+    <AuthShell variant="login">
+      <header className={styles.header}>
+        <span className={styles.eyebrow}>ĐĂNG NHẬP</span>
+        <h1>Chào mừng trở lại</h1>
+        <p>Đăng nhập để xem ca làm và lịch học của bạn.</p>
+      </header>
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      <form className={styles.form} onSubmit={handleLogin} noValidate>
+        <AuthField
+          id="login-identifier"
+          label="Email hoặc MSSV"
+          icon={<UserOutlined />}
+          placeholder="ban@example.com hoặc 261800009"
+          autoComplete="username"
+          value={identifier}
+          onChange={(value) => {
+            setIdentifier(value);
+            setFieldErrors((current) => ({ ...current, 'login-identifier': undefined }));
+          }}
+          error={fieldErrors['login-identifier']}
+          required
+        />
+        <PasswordField
+          id="login-password"
+          label="Mật khẩu"
+          icon={<LockOutlined />}
+          placeholder="Nhập mật khẩu"
+          autoComplete="current-password"
+          value={password}
+          onChange={(value) => {
+            setPassword(value);
+            setFieldErrors((current) => ({ ...current, 'login-password': undefined }));
+          }}
+          error={fieldErrors['login-password']}
+          labelAside={
+            <Link href="/forgot-password" className={styles.labelLink}>
+              Quên mật khẩu?
+            </Link>
+          }
+          required
+        />
+        <button className={styles.submit} type="submit" disabled={loading}>
+          {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+        </button>
+      </form>
+      <p className={styles.footer}>
+        Chưa có tài khoản? <Link href="/register">Đăng ký ngay</Link>
+      </p>
+    </AuthShell>
   );
 }
