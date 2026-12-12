@@ -74,7 +74,7 @@ function CandidateCard({ candidate, active, status, selection }: CardProps) {
           )}
         </div>
         <strong className="score">
-          {candidate.match_score}%<small>Match Score</small>
+          {candidate.match_score}%<small>phù hợp</small>
         </strong>
       </div>
       <div className="match-reasons">

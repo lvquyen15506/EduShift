@@ -234,7 +234,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <aside className="employer-sidebar">
           <Link href="/dashboard" className="brand employer-sidebar-brand" aria-label="EduShift">
             <BrandLogo />
-            <small>BUSINESS PORTAL</small>
+            <small>DOANH NGHIỆP</small>
           </Link>
           <nav className="employer-sidebar-nav" aria-label="Điều hướng doanh nghiệp">
             {navigation.EMPLOYER.map((link) => (

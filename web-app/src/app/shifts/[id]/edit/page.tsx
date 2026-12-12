@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Alert, Button, Skeleton } from 'antd';
 import AppShell from '@/components/AppShell';
+import ShiftDraftPreview, { EMPTY_DRAFT, type ShiftDraft } from '@/components/employer/ShiftDraftPreview';
 import ShiftForm from '@/components/employer/ShiftForm';
 import type {
   EmployerApplication,
@@ -42,6 +43,7 @@ export default function EditShift() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [draft, setDraft] = useState<ShiftDraft>(EMPTY_DRAFT);
   const id = encodeURIComponent(params.id);
 
   const load = useCallback(async () => {
@@ -115,7 +117,9 @@ export default function EditShift() {
             savingLabel="Đang lưu..."
             onSubmit={save}
             onCancel={() => router.push('/shifts')}
+            onDraftChange={setDraft}
           />
+          <ShiftDraftPreview draft={draft} />
         </div>
       )}
     </AppShell>

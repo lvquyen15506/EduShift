@@ -183,6 +183,17 @@
   color: #60429a;
   background: #eee8ff;
 }
+.applications-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 20px !important;
+  font-size: 13px;
+}
+.applications-empty span {
+  color: var(--muted);
+}
 .applications-panel {
   margin: 18px 0;
   padding-bottom: 8px;
@@ -216,7 +227,7 @@
 .application-row small {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .schedule-list-item > div {
   flex: 1;

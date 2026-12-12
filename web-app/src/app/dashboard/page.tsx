@@ -7,12 +7,12 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
-  PlusOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import VerificationNotice, { useAwaitingVerification } from '@/components/employer/VerificationNotice';
 import EmployerPlan from '../employer-plan';
+import PostShiftButton from '@/components/employer/PostShiftButton';
 import { api } from '@/lib/api';
 import { formatVnDateTime } from '@/components/employer/vnTime';
 import { overnightEnd } from '@/lib/vn-time';
@@ -62,9 +62,7 @@ export default function Dashboard() {
             <h1>Xin chào{companyName ? ', ' + companyName : ''}</h1>
             <p>Quản lý ca làm và tìm đúng ứng viên phù hợp với nhu cầu của bạn.</p>
           </div>
-          <Link href="/shifts/new" className="action-button primary">
-            <PlusOutlined /> Đăng ca mới
-          </Link>
+          <PostShiftButton />
         </div>
         {awaitingVerification && <VerificationNotice />}
         <EmployerPlan />
@@ -90,7 +88,7 @@ export default function Dashboard() {
                 </div>
                 <small>Ứng viên mới</small>
                 <strong>{data.stats.new_applications}</strong>
-                <span>Đơn chờ doanh nghiệp xem</span>
+                <span>Đơn đang chờ bạn duyệt</span>
               </Card>
               <Card>
                 <div className="metric-icon yellow">
@@ -104,9 +102,9 @@ export default function Dashboard() {
                 <div className="metric-icon purple">
                   <CheckCircleOutlined />
                 </div>
-                <small>Tỷ lệ lấp đầy</small>
+                <small>Chỗ đã có người</small>
                 <strong>{data.stats.fill_rate}%</strong>
-                <span>Hiệu quả tuyển dụng</span>
+                <span>Trên tổng số chỗ cần tuyển</span>
               </Card>
             </div>
             <div className="role-section-head">
@@ -157,7 +155,7 @@ export default function Dashboard() {
                 <div className="panel-heading compact">
                   <div>
                     <h2>Ứng viên phù hợp</h2>
-                    <p>Match Score cho ca đang tuyển</p>
+                    <p>Xếp theo mức phù hợp với ca đang tuyển</p>
                   </div>
                   <Link
                     href={
@@ -189,7 +187,7 @@ export default function Dashboard() {
                           <small>{candidate.university || 'Ứng viên EduShift'}</small>
                         </div>
                         <strong className="match-score">
-                          {candidate.score}%<small>Match</small>
+                          {candidate.score}%<small>phù hợp</small>
                         </strong>
                       </Link>
                     ))
