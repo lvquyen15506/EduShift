@@ -14,19 +14,55 @@ const steps = [
   {
     n: '01',
     title: 'Đồng bộ lịch học',
-    body: 'Đưa thời khóa biểu vào EduShift để thấy rõ những khoảng thời gian bạn có thể đi làm.',
+    body: 'Đồng bộ thời khóa biểu hoặc tự nhập. EduShift chỉ ra những khoảng rảnh bạn có thể đi làm.',
   },
   {
     n: '02',
     title: 'Chọn ca vừa lịch',
-    body: 'Xem gợi ý ca làm phù hợp với giờ rảnh và hồ sơ, rồi ứng tuyển ca bạn thích.',
+    body: 'Xem ca được gợi ý theo giờ rảnh và hồ sơ. Bạn quyết định ca nào đáng ứng tuyển.',
   },
   {
     n: '03',
     title: 'Nhận ca, lên lịch',
-    body: 'Khi doanh nghiệp chấp nhận, ca làm tự xuất hiện trên lịch cá nhân của bạn.',
+    body: 'Khi doanh nghiệp chấp nhận, ca làm tự vào lịch cá nhân, nằm ngay cạnh lịch học.',
   },
 ];
+
+// Step 01 picture: a week of classes with the free slots marked.
+const weekCells = [
+  'study',
+  'free',
+  'study',
+  'empty',
+  'study',
+  'free',
+  'study',
+  'free',
+  'study',
+  'free',
+  'empty',
+  'free',
+  'empty',
+  'free',
+  'study',
+];
+
+// Employer picture: a made-up shortlist, only to show what the screen looks like.
+const candidates = [
+  { initials: 'MA', name: 'Minh Anh', note: 'Sinh viên năm 2 · rảnh tối T7', score: 96, color: '#e34b92' },
+  {
+    initials: 'QH',
+    name: 'Quốc Huy',
+    note: 'Sinh viên năm 3 · từng làm phục vụ',
+    score: 88,
+    color: '#7b5cff',
+  },
+  { initials: 'TL', name: 'Thảo Linh', note: 'Sinh viên năm 1 · rảnh từ 18:30', score: 74, color: '#f59e3b' },
+];
+
+// The band under the hero scrolls sideways; each group holds the words twice so
+// one group is wider than any screen and the loop never shows a gap.
+const bandWords = ['HỌC HẾT MÌNH', 'LÀM ĐÚNG LÚC', 'CHỦ ĐỘNG MỖI NGÀY', 'ĐÚNG NGƯỜI, ĐÚNG CA'];
 
 export default async function Home() {
   await connection();
@@ -115,55 +151,24 @@ export default async function Home() {
           </div>
         </div>
         <div className="landing-hero-band">
-          <span>HỌC HẾT MÌNH</span>
-          <b>✳</b>
-          <span>LÀM ĐÚNG LÚC</span>
-          <b>✳</b>
-          <span>CHỦ ĐỘNG MỖI NGÀY</span>
+          <div className="landing-band-track">
+            {[0, 1].map((copy) => (
+              <div className="landing-band-group" key={copy} aria-hidden={copy === 1 ? true : undefined}>
+                {[...bandWords, ...bandWords].map((word, index) => (
+                  <span key={index}>
+                    {word}
+                    <b aria-hidden="true">✳</b>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       <PublicShifts />
-      <LandingPricing />
 
-      <section className="landing-section landing-intro" id="loi-ich">
-        <div className="landing-section-head landing-reveal">
-          <div>
-            <span className="landing-label">MỌI THỨ TRONG MỘT NƠI</span>
-            <h2>
-              Để lịch học dẫn đường
-              <br />
-              cho công việc phù hợp.
-            </h2>
-          </div>
-          <p>
-            Không cần tự dò từng ca rồi so lại thời khóa biểu. EduShift đưa lịch học, cơ hội việc làm và ca đã
-            nhận về cùng một chỗ.
-          </p>
-        </div>
-        <div className="landing-benefits">
-          <article className="landing-reveal">
-            <span className="landing-benefit-icon">▦</span>
-            <small>01 / RÕ RÀNG</small>
-            <h3>Biết khi nào bạn rảnh</h3>
-            <p>Đồng bộ lịch học hoặc tự nhập. Thời gian rảnh trở thành điểm bắt đầu để tìm việc.</p>
-          </article>
-          <article className="landing-reveal">
-            <span className="landing-benefit-icon">✦</span>
-            <small>02 / PHÙ HỢP</small>
-            <h3>Gặp đúng ca, đúng lúc</h3>
-            <p>Xem ca được gợi ý theo lịch rảnh và thông tin hồ sơ. Bạn quyết định ca nào đáng ứng tuyển.</p>
-          </article>
-          <article className="landing-reveal">
-            <span className="landing-benefit-icon">✓</span>
-            <small>03 / CHỦ ĐỘNG</small>
-            <h3>Nhận ca là lên lịch</h3>
-            <p>Khi đơn được chấp nhận, ca làm được thêm vào lịch cá nhân để bạn dễ theo dõi.</p>
-          </article>
-        </div>
-      </section>
-
-      <section className="landing-stories">
+      <section className="landing-stories" id="loi-ich">
         <div className="landing-stories-inner">
           <div className="landing-stories-head landing-reveal">
             <span className="landing-label">MỘT NHỊP SỐNG DỄ SẮP XẾP HƠN</span>
@@ -178,34 +183,114 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="landing-section landing-process" id="cach-hoat-dong">
-        <div className="landing-process-head landing-reveal">
-          <span className="landing-label">CÁCH EDU SHIFT HOẠT ĐỘNG</span>
-          <h2>
-            Ba bước tới ca làm
-            <br />
-            phù hợp với bạn.
-          </h2>
-        </div>
-        <div className="landing-steps">
-          {steps.map((step) => (
-            <article className="landing-reveal" key={step.n}>
-              <span className="landing-step-number">{step.n}</span>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
+      <section className="landing-process" id="cach-hoat-dong">
+        <div className="landing-process-inner">
+          <div className="landing-process-head landing-reveal">
+            <span className="landing-label">CÁCH EDUSHIFT HOẠT ĐỘNG</span>
+            <h2>
+              Ba bước tới ca làm
+              <br />
+              <em>vừa khít lịch học.</em>
+            </h2>
+          </div>
+          <div className="landing-steps-line landing-reveal" aria-hidden="true" />
+          <div className="landing-steps">
+            <article className="landing-step landing-reveal">
+              <div className="landing-step-ui landing-ui-week" aria-hidden="true">
+                <div className="landing-ui-days">
+                  {['T2', 'T3', 'T4', 'T5', 'T6'].map((day) => (
+                    <span key={day}>{day}</span>
+                  ))}
+                </div>
+                <div className="landing-ui-week-grid">
+                  {weekCells.map((cell, index) => (
+                    <span key={index} className={cell}>
+                      {cell === 'free' ? 'Rảnh' : ''}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <span className="landing-step-number">01</span>
+              <h3>{steps[0].title}</h3>
+              <p>{steps[0].body}</p>
             </article>
-          ))}
+            <article className="landing-step landing-reveal">
+              <div className="landing-step-ui landing-ui-match" aria-hidden="true">
+                <div className="landing-ui-match-top">
+                  <span className="landing-ui-match-icon">☕</span>
+                  <div>
+                    <strong>Pha chế</strong>
+                    <small>Thứ tư · 13:30 – 17:30</small>
+                  </div>
+                </div>
+                <div className="landing-ui-score">
+                  <span>Phù hợp</span>
+                  <b>92%</b>
+                </div>
+                <div className="landing-ui-bar">
+                  <i style={{ width: '92%' }} />
+                </div>
+                <div className="landing-ui-chips">
+                  <span>✓ Rảnh đúng giờ</span>
+                  <span>✓ Đúng kỹ năng</span>
+                </div>
+              </div>
+              <span className="landing-step-number">02</span>
+              <h3>{steps[1].title}</h3>
+              <p>{steps[1].body}</p>
+            </article>
+            <article className="landing-step landing-reveal">
+              <div className="landing-step-ui landing-ui-calendar" aria-hidden="true">
+                <div className="landing-ui-cal-row">
+                  <span>08:00</span>
+                  <b className="study">Lịch học · Kinh tế vi mô</b>
+                </div>
+                <div className="landing-ui-cal-row">
+                  <span>13:30</span>
+                  <b className="work">Ca pha chế ✓</b>
+                </div>
+                <div className="landing-ui-cal-row">
+                  <span>19:00</span>
+                  <b className="study">Học nhóm</b>
+                </div>
+                <div className="landing-ui-toast">✓ Đã thêm vào lịch</div>
+              </div>
+              <span className="landing-step-number">03</span>
+              <h3>{steps[2].title}</h3>
+              <p>{steps[2].body}</p>
+            </article>
+          </div>
         </div>
       </section>
 
       <section className="landing-employer" id="doanh-nghiep">
-        <div className="landing-employer-image landing-reveal">
-          <Image
-            src="/landing/team.jpg"
-            alt="Nhóm làm việc cùng trao đổi và lên kế hoạch"
-            fill
-            sizes="(max-width: 800px) 100vw, 45vw"
-          />
+        <div className="landing-employer-board landing-reveal" aria-hidden="true">
+          <div className="landing-board-head">
+            <div>
+              <small>ỨNG VIÊN CHO CA</small>
+              <strong>Phục vụ · Thứ bảy 18:00 – 22:00</strong>
+            </div>
+            <span>3 / 12</span>
+          </div>
+          {candidates.map((candidate, index) => (
+            <div
+              className={index === 0 ? 'landing-board-row is-picked' : 'landing-board-row'}
+              key={candidate.name}
+            >
+              <span className="landing-board-avatar" style={{ background: candidate.color }}>
+                {candidate.initials}
+              </span>
+              <div className="landing-board-info">
+                <strong>{candidate.name}</strong>
+                <small>{candidate.note}</small>
+                <div className="landing-ui-bar">
+                  <i style={{ width: `${candidate.score}%` }} />
+                </div>
+              </div>
+              <b className="landing-board-score">{candidate.score}%</b>
+              <span className="landing-board-pick">{index === 0 ? 'Đã chọn ✓' : 'Chọn'}</span>
+            </div>
+          ))}
         </div>
         <div className="landing-employer-copy landing-reveal">
           <span className="landing-label">DÀNH CHO DOANH NGHIỆP</span>
@@ -217,24 +302,48 @@ export default async function Home() {
           <p>
             Đăng ca, xem ứng viên cùng mức độ phù hợp về thời gian và kỹ năng, rồi chọn người cho đội của bạn.
           </p>
+          <ul className="landing-employer-points">
+            <li>Ứng viên xếp theo độ phù hợp với giờ ca</li>
+            <li>Duyệt, nhắn và chốt người ngay trong ứng dụng</li>
+            <li>5 lượt đăng ca miễn phí để bắt đầu</li>
+          </ul>
           <Link href="/register" className="landing-button">
             Bắt đầu tuyển dụng <span aria-hidden="true">↗</span>
           </Link>
         </div>
       </section>
 
-      <section className="landing-final landing-reveal">
-        <span className="landing-label">BẮT ĐẦU TỪ HÔM NAY</span>
-        <h2>
-          Một lịch rõ ràng.
-          <br />
-          <em>Nhiều cơ hội mở ra.</em>
-        </h2>
-        <p>Tạo tài khoản EduShift và tìm ca làm phù hợp với nhịp học của bạn.</p>
-        <Link href="/register" className="landing-button">
-          Khám phá ca làm <span aria-hidden="true">↗</span>
-        </Link>
+      <LandingPricing />
+
+      <section className="landing-final">
+        <div className="landing-final-float landing-final-float-a" aria-hidden="true">
+          <span className="landing-ui-match-icon">✓</span>
+          <div>
+            <strong>Ca đã nhận</strong>
+            <small>Thứ ba · 13:00 – 17:00</small>
+          </div>
+        </div>
+        <div className="landing-final-float landing-final-float-b" aria-hidden="true">
+          <b>92%</b>
+          <small>phù hợp với lịch rảnh</small>
+        </div>
+        <div className="landing-final-float landing-final-float-c" aria-hidden="true">
+          ✦ 3 ca hợp lịch tuần này
+        </div>
+        <div className="landing-final-inner landing-reveal">
+          <span className="landing-label">BẮT ĐẦU TỪ HÔM NAY</span>
+          <h2>
+            Lịch của bạn.
+            <br />
+            <em>Ca của bạn.</em>
+          </h2>
+          <p>Tạo tài khoản EduShift và tìm ca làm phù hợp với nhịp học của bạn.</p>
+          <Link href="/register" className="landing-button landing-button-light">
+            Khám phá ca làm <span aria-hidden="true">↗</span>
+          </Link>
+        </div>
       </section>
+
       <footer className="landing-footer">
         <div>
           <Link href="/" className="landing-brand">
@@ -246,7 +355,7 @@ export default async function Home() {
           <div>
             <strong>Sinh viên</strong>
             <Link href="/register">Tạo tài khoản</Link>
-            <Link href="/login">Tìm ca làm</Link>
+            <Link href="/login">Đăng nhập</Link>
           </div>
           <div>
             <strong>Doanh nghiệp</strong>
@@ -261,7 +370,12 @@ export default async function Home() {
             <a href={'mailto:' + SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a>
           </div>
         </nav>
-        <a href="#top">Lên đầu trang ↑</a>
+        <span className="landing-footer-mark" aria-hidden="true">
+          EduShift
+        </span>
+        <a href="#top" className="landing-footer-top">
+          Lên đầu trang ↑
+        </a>
       </footer>
       <ChatWidget />
     </main>

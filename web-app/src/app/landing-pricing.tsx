@@ -22,11 +22,13 @@ export default function LandingPricing() {
       .then(setPlans)
       .catch(() => setError(true));
   }, []);
+  // The first paid plan is the one we point businesses to.
+  const featuredId = plans?.slice(0, 3).find((plan) => plan.price > 0)?.id;
   return (
     <section className="landing-section landing-pricing" id="bang-gia">
       <div className="landing-section-head">
         <div>
-          <span className="landing-label">DÀNH CHO DOANH NGHIỆP</span>
+          <span className="landing-label">BẢNG GIÁ</span>
           <h2>Gói đăng ca rõ ràng.</h2>
         </div>
         <p>
@@ -43,7 +45,8 @@ export default function LandingPricing() {
       {plans && plans.length > 0 && (
         <div className="landing-pricing-grid">
           {plans.slice(0, 3).map((plan) => (
-            <article key={plan.id}>
+            <article key={plan.id} className={plan.id === featuredId ? 'is-featured' : undefined}>
+              {plan.id === featuredId && <em className="landing-plan-badge">Đề xuất</em>}
               <span>{plan.name}</span>
               <h3>{money(plan.price)}</h3>
               <p>
@@ -51,7 +54,10 @@ export default function LandingPricing() {
                 {plan.duration_days ? ` / ${plan.duration_days} ngày` : ' tổng cộng'}
               </p>
               <small>{plan.description}</small>
-              <Link href={plan.code === 'FREE' ? '/register' : '/pricing'}>
+              <Link
+                href={plan.code === 'FREE' ? '/register' : '/pricing'}
+                className={plan.id === featuredId ? 'landing-button landing-button-light' : undefined}
+              >
                 {plan.code === 'FREE' ? 'Bắt đầu miễn phí' : 'Xem gói'} ↗
               </Link>
             </article>

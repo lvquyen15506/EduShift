@@ -14,6 +14,7 @@ export default function LandingHeader() {
   const [open, setOpen] = useState(false);
   return (
     <header className="landing-header">
+      <span className="landing-scroll-progress" aria-hidden="true" />
       <Link
         href="/"
         className="landing-brand"
