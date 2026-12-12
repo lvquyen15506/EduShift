@@ -174,6 +174,30 @@ def parse_when(text: str, now: datetime) -> When:
     return when
 
 
+PUBLIC_PAGES = ('/', '/register', '/login', '/forgot-password', '/pricing', '/support', '/privacy', '/terms')
+ROLE_PAGES = {
+    'STUDENT': (
+        '/student',
+        '/student/shifts',
+        '/student/schedule',
+        '/student/applications',
+        '/student/following',
+        '/profile',
+        '/notifications',
+    ),
+    'EMPLOYER': (
+        '/dashboard',
+        '/shifts',
+        '/shifts/new',
+        '/candidates',
+        '/profile',
+        '/notifications',
+        '/payments',
+    ),
+    'ADMIN': ('/admin', '/admin/users', '/admin/settings', '/profile', '/notifications'),
+}
+
+
 @dataclass
 class Context:
     role: str
@@ -183,6 +207,16 @@ class Context:
     when: When = field(default_factory=When)
     personal: dict = field(default_factory=dict)
     earlier: str = ''
+
+    def can_open(self, link: str) -> bool:
+        """Visitors who are not signed in only get links to pages they can open."""
+        return self.role != 'guest' or link.split('?', 1)[0] in PUBLIC_PAGES
+
+    def allowed_links(self) -> set[str]:
+        """Paths an answer may link to: the role's own pages plus every link in the data it was given."""
+        paths = set(PUBLIC_PAGES) | set(ROLE_PAGES.get(self.role, ()))
+        paths |= {match.group(2).split('?', 1)[0] for match in LINK.finditer(data_block(self))}
+        return paths
 
     def sources(self) -> list[dict]:
         """What the answer was built from, for the client (kept for older clients)."""
@@ -405,7 +439,12 @@ def system_prompt(context: Context) -> str:
 def data_block(context: Context) -> str:
     lines = ['DỮ LIỆU:']
     for entry in context.entries:
-        lines.append(f'- Hướng dẫn "{entry.title}": {entry.text} Trang: [{entry.link_label}]({entry.link})')
+        page = (
+            f'[{entry.link_label}]({entry.link})'
+            if context.can_open(entry.link)
+            else f'{entry.link_label} (cần đăng nhập, gợi ý [Đăng ký](/register) hoặc [Đăng nhập](/login))'
+        )
+        lines.append(f'- Hướng dẫn "{entry.title}": {entry.text} Trang: {page}')
     if context.shift_question:
         scope = f' ({context.when.label})' if context.when.label else ''
         if context.shifts:
@@ -543,6 +582,8 @@ def written_answer(question: str, context: Context) -> str:
         return f'Đang có {waiting} doanh nghiệp chờ duyệt. Xem danh sách ở [Doanh nghiệp chờ duyệt](/admin/users?role=EMPLOYER&approval=pending).'
     if context.entries:
         entry = context.entries[0]
+        if not context.can_open(entry.link):
+            return f'{entry.text}\nBạn [đăng ký](/register) hoặc [đăng nhập](/login) để dùng mục {entry.link_label}.'
         return f'{entry.text}\nXem thêm: [{entry.link_label}]({entry.link}).'
     return (
         'Câu này nằm ngoài những gì mình hỗ trợ được, mình chỉ trả lời về EduShift thôi. '
@@ -558,9 +599,17 @@ def written_answer(question: str, context: Context) -> str:
 EXTERNAL_LINK = re.compile(r'\[([^\]\n]{1,80})\]\(([^)\s]*)\)')
 
 
-def keep_known_links(answer: str) -> str:
-    """Only links inside the app stay links; '[x](https://...)' or '[x](//...)' become plain 'x'."""
-    return EXTERNAL_LINK.sub(lambda m: m.group(0) if re.match(r'/(?!/)', m.group(2)) else m.group(1), answer)
+def keep_known_links(answer: str, allowed: set[str] | None = None) -> str:
+    """Only links inside the app stay links; '[x](https://...)', '[x](//...)' and, when `allowed` is given,
+    paths the model made up (or a visitor cannot open) become plain 'x'."""
+
+    def keep(match: re.Match) -> str:
+        target = match.group(2)
+        inside = re.match(r'/(?!/)', target) is not None
+        known = allowed is None or target.split('?', 1)[0].rstrip('/') in allowed | {''}
+        return match.group(0) if inside and known else match.group(1)
+
+    return EXTERNAL_LINK.sub(keep, answer)
 
 
 def plain_text(answer: str) -> str:

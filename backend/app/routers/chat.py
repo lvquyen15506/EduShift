@@ -147,7 +147,7 @@ def chat(
     for name, ok in attempts:
         _record(db, LLM_ACTION, name, ip, ok)
     answer = chat_service.keep_known_links(
-        reply.text if reply else chat_service.written_answer(question, context)
+        reply.text if reply else chat_service.written_answer(question, context), context.allowed_links()
     )
     if user:
         db.add(models.ChatMessage(user_id=user.id, role='user', content=question))

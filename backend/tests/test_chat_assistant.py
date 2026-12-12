@@ -145,6 +145,21 @@ def test_every_guide_link_is_a_real_page():
         assert path in pages, f'{entry.id} links to {entry.link}, which is not a page'
 
 
+def test_made_up_links_and_pages_a_visitor_cannot_open_become_plain_text():
+    guest = chat_service.Context(
+        role='guest', entries=[e for e in ENTRIES if e.id in ('find-apply', 'register')]
+    )
+    allowed = guest.allowed_links()
+    assert '/student/shifts' not in allowed and '/register' in allowed
+    assert 'cần đăng nhập' in chat_service.data_block(guest)
+    answer = 'Xem [Tìm ca](/student/shifts), [việc](/jobs) hoặc [Đăng ký](/register).'
+    assert chat_service.keep_known_links(answer, allowed) == 'Xem Tìm ca, việc hoặc [Đăng ký](/register).'
+    student = chat_service.Context(role='STUDENT')
+    assert chat_service.keep_known_links(answer, student.allowed_links()) == (
+        'Xem [Tìm ca](/student/shifts), việc hoặc [Đăng ký](/register).'
+    )
+
+
 def test_links_outside_the_app_become_plain_text():
     answer = 'Xem [Tìm ca](/student/shifts) hoặc [trang lạ](https://evil.test) và [x](//evil.test).'
     assert chat_service.keep_known_links(answer) == 'Xem [Tìm ca](/student/shifts) hoặc trang lạ và x.'
