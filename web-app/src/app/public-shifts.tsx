@@ -22,10 +22,10 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   month: '2-digit',
 });
 
+// Shown only when there is at least one open shift: an empty or failed list
+// is not something to put right under the hero.
 export default function PublicShifts() {
   const [items, setItems] = useState<PublicShift[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     fetch('/api/public/shifts?limit=6')
@@ -33,16 +33,12 @@ export default function PublicShifts() {
       .then((data) => {
         if (active) setItems(data.items ?? []);
       })
-      .catch(() => {
-        if (active) setFailed(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
   }, []);
+  if (items.length === 0) return null;
   return (
     <section className="landing-public-shifts" id="ca-dang-tuyen">
       <div className="landing-public-shifts-head">
@@ -59,57 +55,36 @@ export default function PublicShifts() {
           tuyển.
         </p>
       </div>
-      {loading && (
-        <div className="landing-shift-grid" aria-label="Đang tải ca làm">
-          {[1, 2, 3].map((item) => (
-            <div className="landing-shift-skeleton" key={item} />
-          ))}
-        </div>
-      )}
-      {!loading && failed && (
-        <div className="landing-shift-empty" role="status">
-          Chưa thể tải danh sách ca. Bạn vẫn có thể đăng ký để xem toàn bộ cơ hội.
-        </div>
-      )}
-      {!loading && !failed && items.length === 0 && (
-        <div className="landing-shift-empty" role="status">
-          Hiện chưa có ca phù hợp đang tuyển. Hãy quay lại sau nhé.
-        </div>
-      )}
-      {!loading && !failed && items.length > 0 && (
-        <div className="landing-shift-grid">
-          {items.map((item) => (
-            <article className="landing-shift-card" key={item.id}>
-              <div className="landing-shift-card-top">
-                <span className="landing-shift-badge">ĐANG TUYỂN</span>
-                <span className="landing-shift-places">{item.remaining_workers} chỗ trống</span>
-              </div>
-              <h3>{item.title}</h3>
-              <p className="landing-shift-company">{item.company_name}</p>
-              <div className="landing-shift-meta">
-                <span>
-                  ◷ {dateFormat.format(new Date(item.start_time))} · {formatTime(item.start_time)}–
-                  {formatShiftEnd(item.start_time, item.end_time)}
-                </span>
-                <span>⌖ {item.location}</span>
-              </div>
-              <div className="landing-shift-card-foot">
-                <strong>
-                  {(item.hourly_rate ?? 0).toLocaleString('vi-VN')}đ<small>/giờ</small>
-                </strong>
-                <Link href="/register">
-                  Xem ca <span aria-hidden="true">↗</span>
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-      {!loading && !failed && items.length > 0 && (
-        <Link href="/register" className="landing-public-shifts-link">
-          Xem thêm cơ hội <span aria-hidden="true">→</span>
-        </Link>
-      )}
+      <div className="landing-shift-grid">
+        {items.map((item) => (
+          <article className="landing-shift-card" key={item.id}>
+            <div className="landing-shift-card-top">
+              <span className="landing-shift-badge">ĐANG TUYỂN</span>
+              <span className="landing-shift-places">{item.remaining_workers} chỗ trống</span>
+            </div>
+            <h3>{item.title}</h3>
+            <p className="landing-shift-company">{item.company_name}</p>
+            <div className="landing-shift-meta">
+              <span>
+                ◷ {dateFormat.format(new Date(item.start_time))} · {formatTime(item.start_time)}–
+                {formatShiftEnd(item.start_time, item.end_time)}
+              </span>
+              <span>⌖ {item.location}</span>
+            </div>
+            <div className="landing-shift-card-foot">
+              <strong>
+                {(item.hourly_rate ?? 0).toLocaleString('vi-VN')}đ<small>/giờ</small>
+              </strong>
+              <Link href="/register">
+                Xem ca <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
+          </article>
+        ))}
+      </div>
+      <Link href="/register" className="landing-public-shifts-link">
+        Xem thêm cơ hội <span aria-hidden="true">→</span>
+      </Link>
     </section>
   );
 }
