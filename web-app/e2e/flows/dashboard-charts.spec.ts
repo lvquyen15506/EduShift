@@ -15,6 +15,14 @@ test.describe('Flow: dashboard charts', () => {
         page.getByText(/Chỉ số liệu thật \(đã loại [1-9]|Chưa có doanh nghiệp mô phỏng/),
       ).toBeVisible();
       await expect(page.getByText(/đã loại 0 /)).toHaveCount(0);
+      // A step with nothing in it draws no bar at all, not a sliver.
+      const rows = charts.locator('.funnel li');
+      for (let index = 0; index < (await rows.count()); index += 1) {
+        const row = rows.nth(index);
+        if ((await row.locator('.funnel-value b').innerText()) === '0') {
+          expect((await row.locator('.funnel-bar').boundingBox())?.width ?? 0).toBe(0);
+        }
+      }
       const reply = page.waitForResponse((response) => response.url().includes('include_simulated=true'));
       await page.getByRole('switch').click();
       await reply;

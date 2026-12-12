@@ -26,7 +26,11 @@ export default function Funnel({
               <li key={step.label}>
                 <span className="funnel-label">{step.label}</span>
                 <span className="funnel-track">
-                  <span className={'funnel-bar step-' + index} style={{ width: Math.max(share, 2) + '%' }} />
+                  {/* A small share keeps a sliver so it stays visible; nothing at all stays empty. */}
+                  <span
+                    className={'funnel-bar step-' + index}
+                    style={{ width: (step.value > 0 ? Math.max(share, 2) : 0) + '%' }}
+                  />
                 </span>
                 <span className="funnel-value">
                   <b>{step.value}</b>
