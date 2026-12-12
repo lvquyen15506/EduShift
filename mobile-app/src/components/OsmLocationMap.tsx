@@ -1,7 +1,72 @@
 import { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, UrlTile } from 'react-native-maps';
+import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
+
+// The map is drawn from OpenStreetMap tile images, not react-native-maps: on Android that library
+// runs on Google Maps and crashes the app when no Google Maps API key is configured.
+const TILE = 256;
+const ZOOM = 16;
+const MAP_HEIGHT = 190;
+
+function tilePoint(latitude: number, longitude: number) {
+  const n = 2 ** ZOOM;
+  const lat = (Math.max(-85, Math.min(85, latitude)) * Math.PI) / 180;
+  return {
+    x: ((longitude + 180) / 360) * n * TILE,
+    y: ((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2) * n * TILE,
+  };
+}
+
+function TileMap({
+  latitude,
+  longitude,
+  onReady,
+}: {
+  latitude: number;
+  longitude: number;
+  onReady: () => void;
+}) {
+  const [width, setWidth] = useState(0);
+  const center = tilePoint(latitude, longitude);
+  const left = center.x - width / 2;
+  const top = center.y - MAP_HEIGHT / 2;
+  const tiles: { key: string; uri: string; x: number; y: number }[] = [];
+  if (width > 0) {
+    const max = 2 ** ZOOM;
+    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + width) / TILE); tx++)
+      for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + MAP_HEIGHT) / TILE); ty++) {
+        if (ty < 0 || ty >= max) continue;
+        const wrapped = ((tx % max) + max) % max;
+        tiles.push({
+          key: `${tx}-${ty}`,
+          uri: `https://tile.openstreetmap.de/${ZOOM}/${wrapped}/${ty}.png`,
+          x: tx * TILE - left,
+          y: ty * TILE - top,
+        });
+      }
+  }
+  return (
+    <View
+      style={styles.map}
+      onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}
+      accessibilityRole="image"
+      accessibilityLabel="Bản đồ vị trí ca làm"
+    >
+      {tiles.map((tile) => (
+        <Image
+          key={tile.key}
+          source={{ uri: tile.uri }}
+          style={[styles.tile, { left: tile.x, top: tile.y }]}
+          onLoad={onReady}
+        />
+      ))}
+      <View pointerEvents="none" style={styles.pin}>
+        <View style={styles.pinHead} />
+        <View style={styles.pinTip} />
+      </View>
+    </View>
+  );
+}
 
 type Props = { location: string; latitude?: number | null; longitude?: number | null };
 export function OsmLocationMap({ location, latitude, longitude }: Props) {
@@ -25,14 +90,7 @@ export function OsmLocationMap({ location, latitude, longitude }: Props) {
   }
   return (
     <View style={styles.wrap}>
-      <MapView
-        style={styles.map}
-        initialRegion={{ ...point, latitudeDelta: 0.008, longitudeDelta: 0.008 }}
-        onMapReady={() => setMapReady(true)}
-      >
-        <UrlTile urlTemplate="https://tile.openstreetmap.de/{z}/{x}/{y}.png" maximumZ={19} flipY={false} />
-        <Marker coordinate={point} title={location} />
-      </MapView>
+      <TileMap latitude={point.latitude} longitude={point.longitude} onReady={() => setMapReady(true)} />
       <View style={styles.footer}>
         <Text style={styles.location} numberOfLines={2}>
           ⌖ {location}
@@ -62,7 +120,25 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: '#fff',
   },
-  map: { height: 190, width: '100%' },
+  map: { height: MAP_HEIGHT, width: '100%', overflow: 'hidden', backgroundColor: '#eef0ea' },
+  tile: { position: 'absolute', width: TILE, height: TILE },
+  pin: {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    marginLeft: -11,
+    marginTop: -30,
+    alignItems: 'center',
+  },
+  pinHead: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 4,
+    borderColor: '#fff',
+    backgroundColor: colors.magenta,
+  },
+  pinTip: { width: 4, height: 9, marginTop: -2, borderRadius: 2, backgroundColor: colors.magenta },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
