@@ -1,8 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Alert, Button, Spin } from 'antd';
 import { API_URL } from '@/lib/api';
+import AppShell from '@/components/AppShell';
 import {
   clearSession,
   getAccessToken,
@@ -30,31 +31,63 @@ function allowed(path: string, role: Role) {
   return false;
 }
 
+// Pages that clear or replace the signed-in account. Visiting one forgets the checked role,
+// so the next signed-in page checks the (possibly different) account again.
+const AUTH_PAGES = ['/login', '/register', '/forgot-password'];
+
+const subscribeAccount = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  window.addEventListener('edushift-account-updated', onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener('edushift-account-updated', onChange);
+  };
+};
+const readStoredRole = () => (getStoredUser()?.role as Role | undefined) ?? null;
+
+/**
+ * Checks the session once, then keeps a single AppShell mounted while the user moves between
+ * signed-in pages. Switching tabs only re-checks the role locally: no /api/auth/me call, no
+ * full-page spinner, and the menu, notifications and assistant stay in place. An expired session
+ * is still caught by the API client, which sends any 401 back to the login page.
+ */
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [state, setState] = useState<{ path: string; status: 'ready' | 'error' } | null>(null);
+  const isPublic = isPublicPath(pathname);
+  const [check, setCheck] = useState<{ status: 'checking' | 'ready' | 'error'; role: Role | null }>({
+    status: 'checking',
+    role: null,
+  });
+  // Signed-in visitors see /pricing inside their workspace; guests see the public page.
+  const storedRole = useSyncExternalStore(subscribeAccount, readStoredRole, () => null);
 
+  // Reset during render (not in an effect) when the user reaches a sign-in page.
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    if (AUTH_PAGES.includes(pathname) && check.status !== 'checking')
+      setCheck({ status: 'checking', role: null });
+  }
+
+  const needsCheck = !isPublic && check.status === 'checking';
   useEffect(() => {
-    if (isPublicPath(pathname)) return;
+    if (!needsCheck) return;
     const controller = new AbortController();
+    const toLogin = () => router.replace('/login?next=' + encodeURIComponent(window.location.pathname));
 
     const validate = async () => {
       // Signed out (no cached account and no in-memory token): skip the refresh call,
       // which can only answer 401, and go straight to the login page.
-      if (!hasSessionHint()) {
-        router.replace('/login?next=' + encodeURIComponent(pathname));
-        return;
-      }
+      if (!hasSessionHint()) return toLogin();
       const token = await getAccessToken();
       if (controller.signal.aborted) return;
       if (!token) {
         if (!getStoredUser()) {
           clearSession();
-          router.replace('/login?next=' + encodeURIComponent(pathname));
-          return;
+          return toLogin();
         }
-        setState({ path: pathname, status: 'error' });
+        setCheck({ status: 'error', role: null });
         return;
       }
 
@@ -73,16 +106,14 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           if (controller.signal.aborted) return;
           if (!refreshed) {
             clearSession();
-            router.replace('/login?next=' + encodeURIComponent(pathname));
-            return;
+            return toLogin();
           }
           response = await fetchMe(refreshed);
         }
 
         if (response.status === 401 || response.status === 403) {
           clearSession();
-          router.replace('/login?next=' + encodeURIComponent(pathname));
-          return;
+          return toLogin();
         }
         if (!response.ok) throw new Error('Không thể xác thực phiên đăng nhập');
 
@@ -102,40 +133,44 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           email: me.email,
           avatar_url: me.avatar_url,
         });
-
-        if (!allowed(pathname, role)) {
-          router.replace(home[role]);
-          return;
-        }
-        setState({ path: pathname, status: 'ready' });
+        setCheck({ status: 'ready', role });
       } catch {
-        if (!controller.signal.aborted) setState({ path: pathname, status: 'error' });
+        if (!controller.signal.aborted) setCheck({ status: 'error', role: null });
       }
     };
 
     void validate();
     return () => controller.abort();
-  }, [pathname, router]);
+  }, [needsCheck, router]);
 
-  if (isPublicPath(pathname)) return <>{children}</>;
-  if (state?.path === pathname && state.status === 'error') {
+  const role = check.role;
+  const blocked = !isPublic && role !== null && !allowed(pathname, role);
+  useEffect(() => {
+    if (blocked && role) router.replace(home[role]);
+  }, [blocked, role, router]);
+
+  if (isPublic) {
+    if (pathname === '/pricing' && (role || storedRole)) return <AppShell>{children}</AppShell>;
+    return <>{children}</>;
+  }
+  if (check.status === 'error') {
     return (
       <div className="auth-loading">
         <Alert
           type="error"
           title="Không thể kết nối máy chủ"
-          description="Vui lòng thử lại sau khi kiểm tra Docker Compose."
+          description="Vui lòng kiểm tra kết nối mạng rồi thử lại."
           action={<Button onClick={() => window.location.reload()}>Thử lại</Button>}
         />
       </div>
     );
   }
-  if (state?.path !== pathname || state.status !== 'ready') {
+  if (check.status !== 'ready' || blocked) {
     return (
       <div className="auth-loading">
         <Spin description="Đang xác thực..." />
       </div>
     );
   }
-  return <>{children}</>;
+  return <AppShell>{children}</AppShell>;
 }

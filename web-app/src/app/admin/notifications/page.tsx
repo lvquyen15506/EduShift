@@ -15,6 +15,7 @@ import {
   Tag,
   message,
 } from 'antd';
+import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 import { NOTIFICATION_TYPE_LABELS } from '@/lib/admin-labels';
@@ -99,11 +100,12 @@ export default function AdminNotifications() {
         ) : (
           <Card className="admin-table-card">
             <Table
+              className="table-cards"
               rowKey="kind"
               dataSource={rows}
               scroll={{ x: 700 }}
               locale={{ emptyText: <Empty description="Chưa có cấu hình thông báo" /> }}
-              columns={[
+              columns={labelledColumns([
                 {
                   title: 'Loại',
                   dataIndex: 'kind',
@@ -130,7 +132,7 @@ export default function AdminNotifications() {
                   title: 'Thao tác',
                   render: (_: unknown, row: Policy) => <Button onClick={() => show(row)}>Sửa</Button>,
                 },
-              ]}
+              ])}
             />
           </Card>
         )}

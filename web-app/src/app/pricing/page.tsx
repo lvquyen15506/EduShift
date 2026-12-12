@@ -2,7 +2,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alert, Button, Card, Empty, Skeleton } from 'antd';
+import { Alert, Button, Empty, Skeleton } from 'antd';
+import { CheckOutlined, HistoryOutlined } from '@ant-design/icons';
+import { BrandLogo } from '@/components/Branding';
 import { api } from '@/lib/api';
 import { getStoredUser } from '@/lib/auth';
 import AppShell from '@/components/AppShell';
@@ -35,13 +37,18 @@ export default function Pricing() {
   const [paymentsReady, setPaymentsReady] = useState(false);
   // Server snapshot is null, so the first client render matches the server HTML.
   const shellRole = useSyncExternalStore(subscribeStorage, readStoredRole, () => null);
-  // Employers with no posts left should not be sent back to the shift form.
-  const [postsExhausted, setPostsExhausted] = useState(false);
+  // The employer's current plan: marks its card and stops sending an employer with no posts left
+  // back to the shift form.
+  const [current, setCurrent] = useState<{
+    plan: { code: string; name: string };
+    posts_remaining: number | null;
+  } | null>(null);
+  const postsExhausted = current?.posts_remaining === 0;
   useEffect(() => {
     if (shellRole !== 'EMPLOYER') return;
-    api<{ posts_remaining: number | null }>('/api/employer/plan')
-      .then((value) => setPostsExhausted(value.posts_remaining === 0))
-      .catch(() => setPostsExhausted(false));
+    api<{ plan: { code: string; name: string }; posts_remaining: number | null }>('/api/employer/plan')
+      .then(setCurrent)
+      .catch(() => setCurrent(null));
   }, [shellRole]);
   useEffect(() => {
     api<Plan[]>('/api/plans')
@@ -71,20 +78,29 @@ export default function Pricing() {
       setBuying(null);
     }
   }
+  // The first paid plan is the one we point businesses to, as on the landing page.
+  const featuredId = plans?.find((plan) => plan.price > 0)?.id;
+  const perPost = (plan: Plan) =>
+    plan.price ? money(Math.round(plan.price / Math.max(plan.post_limit, 1))) : null;
   const content = (
     <div className="pricing-page">
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">DOANH NGHIỆP / GÓI ĐĂNG CA</span>
-          <h1>Bảng giá đăng ca</h1>
-          <p>Chọn gói phù hợp để tiếp tục đăng ca và tìm ứng viên.</p>
-        </div>
-        <div className="plan-card-links">
-          {shellRole === 'EMPLOYER' && <Link href="/payments">Lịch sử mua gói</Link>}
-          <Link className="pricing-back" href={shellRole ? '/dashboard' : '/'}>
-            ← Quay lại
-          </Link>
-        </div>
+      <div className="pricing-hero">
+        <span className="eyebrow">GÓI ĐĂNG CA</span>
+        <h1>Bảng giá đăng ca</h1>
+        <p>Trả theo lượt đăng, không phí ẩn. Gói đã mua giữ nguyên điều kiện lúc mua.</p>
+        {shellRole === 'EMPLOYER' && (
+          <div className="pricing-hero-actions">
+            {current && (
+              <span className="pricing-current">
+                Gói hiện tại: <b>{current.plan.name}</b>
+                {current.posts_remaining !== null && <> · còn {current.posts_remaining} lượt</>}
+              </span>
+            )}
+            <Link href="/payments" className="action-button secondary">
+              <HistoryOutlined /> Lịch sử mua gói
+            </Link>
+          </div>
+        )}
       </div>
       {error && <Alert type="error" title={error} style={{ marginBottom: 20 }} />}
       {!plans && !error && <Skeleton active />}
@@ -104,63 +120,92 @@ export default function Pricing() {
         />
       )}
       <div className="pricing-grid">
-        {plans?.map((plan) => (
-          <Card
-            key={plan.id}
-            className={
-              'pricing-card ' + (plan.code === 'FREE' ? 'pricing-card-free' : 'pricing-card-featured')
-            }
-            title={
-              <div className="pricing-card-title">
-                <span>{plan.name}</span>
-                {plan.code !== 'FREE' && <small>Đề xuất</small>}
+        {plans?.map((plan) => {
+          const featured = plan.id === featuredId;
+          const isCurrent = current?.plan.code === plan.code;
+          const description =
+            plan.description && plan.description.trim().toLowerCase() !== plan.name.trim().toLowerCase()
+              ? plan.description
+              : null;
+          return (
+            <article
+              key={plan.id}
+              className={'pricing-card' + (featured ? ' is-featured' : '') + (isCurrent ? ' is-current' : '')}
+            >
+              <div className="pricing-card-top">
+                <h2>{plan.name}</h2>
+                {isCurrent ? (
+                  <span className="pricing-badge is-current">Đang dùng</span>
+                ) : (
+                  featured && <span className="pricing-badge">Đề xuất</span>
+                )}
               </div>
-            }
-          >
-            <div className="pricing-price">{money(plan.price)}</div>
-            <p className="pricing-description">{plan.description}</p>
-            <dl className="pricing-facts">
-              <div>
-                <dt>Lượt đăng</dt>
-                <dd>{plan.post_limit} ca</dd>
+              <div className="pricing-price">
+                {plan.price ? money(plan.price) : '0 ₫'}
+                <small>{plan.duration_days ? ` / ${plan.duration_days} ngày` : ' trọn đời'}</small>
               </div>
-              <div>
-                <dt>Thời hạn</dt>
-                <dd>{plan.duration_days ? `${plan.duration_days} ngày` : 'Không giới hạn'}</dd>
-              </div>
-              <div>
-                <dt>Giá mỗi ca</dt>
-                <dd>
-                  {plan.price ? money(Math.round(plan.price / Math.max(plan.post_limit, 1))) : 'Miễn phí'}
-                </dd>
-              </div>
-            </dl>
-            {plan.code === 'FREE' && postsExhausted ? (
-              <span className="pricing-button pricing-button-secondary" aria-disabled="true">
-                Đã dùng hết lượt đăng ca
-              </span>
-            ) : plan.code === 'FREE' ? (
-              <Link
-                className="pricing-button pricing-button-secondary"
-                href={shellRole === 'EMPLOYER' ? '/shifts/new' : '/register'}
-              >
-                {shellRole === 'EMPLOYER' ? 'Đăng ca mới' : 'Bắt đầu miễn phí'} <span>→</span>
-              </Link>
-            ) : (
-              <Button
-                className="pricing-button"
-                type="primary"
-                loading={buying === plan.id}
-                disabled={Boolean(buying) || !paymentsReady}
-                onClick={() => void buy(plan)}
-              >
-                {paymentsReady ? 'Mua gói ngay' : 'Thanh toán chưa mở'} <span>→</span>
-              </Button>
-            )}
-          </Card>
-        ))}
+              {description && <p className="pricing-description">{description}</p>}
+              <ul className="pricing-features">
+                <li>
+                  <CheckOutlined /> <b>{plan.post_limit}</b> lượt đăng ca
+                </li>
+                <li>
+                  <CheckOutlined />{' '}
+                  {plan.duration_days ? `Dùng trong ${plan.duration_days} ngày` : 'Không giới hạn thời gian'}
+                </li>
+                <li>
+                  <CheckOutlined /> {perPost(plan) ? <>Chỉ {perPost(plan)} mỗi ca</> : 'Không mất phí'}
+                </li>
+                <li>
+                  <CheckOutlined /> Gợi ý sinh viên rảnh đúng giờ ca
+                </li>
+              </ul>
+              {plan.code === 'FREE' && postsExhausted ? (
+                <span className="pricing-button pricing-button-secondary" aria-disabled="true">
+                  Đã dùng hết lượt đăng ca
+                </span>
+              ) : plan.code === 'FREE' ? (
+                <Link
+                  className="pricing-button pricing-button-secondary"
+                  href={shellRole === 'EMPLOYER' ? '/shifts/new' : '/register?role=employer'}
+                >
+                  {shellRole === 'EMPLOYER' ? 'Đăng ca mới' : 'Bắt đầu miễn phí'} <span>→</span>
+                </Link>
+              ) : (
+                <Button
+                  className="pricing-button"
+                  type="primary"
+                  loading={buying === plan.id}
+                  disabled={Boolean(buying) || !paymentsReady}
+                  onClick={() => void buy(plan)}
+                >
+                  {paymentsReady ? 'Mua gói ngay' : 'Thanh toán chưa mở'} <span>→</span>
+                </Button>
+              )}
+            </article>
+          );
+        })}
       </div>
+      <p className="pricing-footnote">
+        Lượt chỉ bị trừ khi ca được đăng. Cần nhiều lượt hơn? <Link href="/support">Liên hệ EduShift</Link>.
+      </p>
     </div>
   );
-  return shellRole ? <AppShell>{content}</AppShell> : <main className="pricing-public-shell">{content}</main>;
+  if (shellRole) return <AppShell>{content}</AppShell>;
+  return (
+    <main className="pricing-public-shell">
+      <header className="pricing-public-bar">
+        <Link href="/" className="brand" aria-label="Về trang chủ EduShift">
+          <BrandLogo />
+        </Link>
+        <nav>
+          <Link href="/login">Đăng nhập</Link>
+          <Link href="/register?role=employer" className="action-button primary">
+            Đăng ký doanh nghiệp
+          </Link>
+        </nav>
+      </header>
+      {content}
+    </main>
+  );
 }

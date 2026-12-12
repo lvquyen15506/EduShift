@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Card, Empty, Skeleton, Table, Tag } from 'antd';
+import { labelledColumns } from '@/lib/table-cards';
 import {
   AuditOutlined,
   CalendarOutlined,
@@ -95,7 +96,7 @@ export default function AdminDashboard() {
           )
         ) : (
           <>
-            <Card className="admin-todo">
+            <Card className={'admin-todo' + (todo.length ? '' : ' is-clear')}>
               <b>Việc cần làm</b>
               {todo.length ? (
                 <ul>
@@ -107,7 +108,7 @@ export default function AdminDashboard() {
                   ))}
                 </ul>
               ) : (
-                <p>Không có việc nào đang chờ.</p>
+                <p>✓ Không có việc nào đang chờ.</p>
               )}
             </Card>
             <div className="role-metrics admin-metrics">
@@ -139,12 +140,13 @@ export default function AdminDashboard() {
             </div>
             <Card className="admin-table-card">
               <Table
+                className="table-cards"
                 rowKey="id"
                 dataSource={data.recent_users}
                 scroll={{ x: 640 }}
                 locale={{ emptyText: <Empty description="Chưa có tài khoản" /> }}
                 pagination={false}
-                columns={[
+                columns={labelledColumns([
                   { title: 'Tài khoản', dataIndex: 'name' },
                   { title: 'Email', dataIndex: 'email' },
                   {
@@ -161,7 +163,7 @@ export default function AdminDashboard() {
                     dataIndex: 'created_at',
                     render: (date: string) => new Date(date).toLocaleDateString('vi-VN'),
                   },
-                ]}
+                ])}
               />
             </Card>
           </>
