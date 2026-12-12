@@ -88,6 +88,9 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
   };
   const isStudent = route?.role === 'student';
   const invalidRole = Boolean(route && !['student', 'employer'].includes(route.role));
+  // An employer's open shifts already have their own card above; history lists the rest.
+  const openIds = new Set((data?.open_shifts ?? []).map((item) => item.id));
+  const history = (data?.history ?? []).filter((item) => isStudent || !openIds.has(item.id));
   return (
     <AppShell>
       <div className="role-page profile-public-page">
@@ -163,7 +166,20 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
                         </div>
                       </>
                     ) : (
-                      <p>{data.phone || 'Chưa công khai số điện thoại'}</p>
+                      <dl className="profile-facts">
+                        <div>
+                          <dt>Số điện thoại</dt>
+                          <dd>
+                            {data.phone ? <a href={'tel:' + data.phone}>{data.phone}</a> : 'Chưa công khai'}
+                          </dd>
+                        </div>
+                        {data.address && (
+                          <div>
+                            <dt>Địa chỉ</dt>
+                            <dd>{data.address}</dd>
+                          </div>
+                        )}
+                      </dl>
                     )}
                   </Card>
                   {!isStudent && (
@@ -192,10 +208,10 @@ export default function PublicProfile({ params }: { params: Promise<{ role: stri
                     </Card>
                   )}
                   <Card>
-                    <h2>Lịch sử {isStudent ? 'nhận ca' : 'đăng ca'}</h2>
-                    {data.history.length ? (
+                    <h2>{isStudent ? 'Lịch sử nhận ca' : 'Ca đã đăng trước đây'}</h2>
+                    {history.length ? (
                       <div className="profile-history">
-                        {data.history.map((item) => (
+                        {history.map((item) => (
                           <div className="profile-history-row" key={item.id}>
                             <div>
                               {!isStudent && item.status === 'OPEN' ? (

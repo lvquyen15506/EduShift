@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Card, Empty, Input, Select, Skeleton, Space, Table, Tag } from 'antd';
+import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 import { SHIFT_STATUS_LABELS, shiftStatus } from '@/lib/admin-labels';
@@ -90,6 +91,7 @@ export default function AdminShifts() {
             </Space>
             <Card className="admin-table-card">
               <Table
+                className="table-cards"
                 rowKey="id"
                 dataSource={visible}
                 scroll={{ x: 700 }}
@@ -98,7 +100,7 @@ export default function AdminShifts() {
                     <Empty description={rows.length ? 'Không có ca khớp bộ lọc' : 'Chưa có ca làm việc'} />
                   ),
                 }}
-                columns={[
+                columns={labelledColumns([
                   { title: 'Vị trí', dataIndex: 'title' },
                   { title: 'Doanh nghiệp', dataIndex: 'company_name' },
                   { title: 'Địa điểm', dataIndex: 'location' },
@@ -116,7 +118,7 @@ export default function AdminShifts() {
                       <Tag color={shiftStatus(value).color}>{shiftStatus(value).label}</Tag>
                     ),
                   },
-                ]}
+                ])}
               />
             </Card>
           </>

@@ -176,6 +176,25 @@ export default function StudentSchedule() {
             action={<Button onClick={() => void load()}>Thử lại</Button>}
           />
         )}
+        {items?.length === 0 && (
+          <section className="schedule-start panel" aria-labelledby="schedule-start-title">
+            <div>
+              <h2 id="schedule-start-title">Khai báo lịch học để thấy ca vừa khít</h2>
+              <p>
+                Khi biết giờ học và giờ bận, EduShift chỉ gợi ý ca không trùng lịch và xếp bạn lên trước khi
+                doanh nghiệp tìm người. Mất khoảng 1 phút.
+              </p>
+            </div>
+            <div className="schedule-start-actions">
+              <Button type="primary" size="large" icon={<SyncOutlined />} onClick={() => setSyncOpen(true)}>
+                Đồng bộ từ lịch trường
+              </Button>
+              <Button size="large" icon={<PlusOutlined />} onClick={() => setManualOpen(true)}>
+                Nhập tay
+              </Button>
+            </div>
+          </section>
+        )}
         <section className="schedule-calendar panel" aria-label="Lịch theo tuần">
           <div className="schedule-toolbar">
             <div>

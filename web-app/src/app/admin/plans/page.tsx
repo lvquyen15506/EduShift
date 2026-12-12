@@ -15,6 +15,7 @@ import {
   Tag,
   message,
 } from 'antd';
+import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 
@@ -119,11 +120,12 @@ export default function AdminPlans() {
         ) : (
           <Card className="admin-table-card">
             <Table
+              className="table-cards"
               rowKey="id"
               dataSource={rows}
               scroll={{ x: 700 }}
               locale={{ emptyText: <Empty description="Chưa có gói đăng ca" /> }}
-              columns={[
+              columns={labelledColumns([
                 { title: 'Gói', dataIndex: 'name' },
                 { title: 'Mã', dataIndex: 'code' },
                 { title: 'Giá', dataIndex: 'price', render: money },
@@ -145,7 +147,7 @@ export default function AdminPlans() {
                   render: (_: unknown, row: Plan) =>
                     row.code === 'FREE' ? null : <Button onClick={() => show(row)}>Sửa</Button>,
                 },
-              ]}
+              ])}
             />
           </Card>
         )}

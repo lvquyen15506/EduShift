@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import {
   AppstoreOutlined,
   CreditCardOutlined,
@@ -84,7 +84,21 @@ const notificationMeta: Record<string, { label: string; className: string; icon:
 function notificationKind(kind: string) {
   return notificationMeta[kind] || { label: 'CẬP NHẬT', className: 'pink', icon: <BellOutlined /> };
 }
+// AuthGuard mounts one shell for every signed-in page. Pages still wrap themselves in <AppShell>,
+// which then just passes their content through instead of mounting a second frame.
+const ShellMounted = createContext(false);
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
+  const inShell = useContext(ShellMounted);
+  if (inShell) return <>{children}</>;
+  return (
+    <ShellMounted.Provider value>
+      <ShellFrame>{children}</ShellFrame>
+    </ShellMounted.Provider>
+  );
+}
+
+function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<StoredUser | null>(null);

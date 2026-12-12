@@ -18,6 +18,7 @@ import {
   Typography,
   message,
 } from 'antd';
+import { labelledColumns } from '@/lib/table-cards';
 import { MoreOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import { roleLabel } from '@/lib/admin-labels';
@@ -300,7 +301,7 @@ export default function AdminUsers() {
               dataSource={visible}
               scroll={{ x: 1100 }}
               locale={{ emptyText: <Empty description="Không có tài khoản phù hợp" /> }}
-              columns={[
+              columns={labelledColumns([
                 { title: 'Tên', dataIndex: 'name' },
                 { title: 'Username', dataIndex: 'username' },
                 { title: 'Email', dataIndex: 'email' },
@@ -308,7 +309,7 @@ export default function AdminUsers() {
                 { title: 'Vai trò', dataIndex: 'role', render: (v: string) => <Tag>{roleLabel(v)}</Tag> },
                 { title: 'Trạng thái', render: (_: unknown, row: User) => status(row) },
                 { title: 'Thao tác', width: 170, render: (_: unknown, row: User) => actions(row) },
-              ]}
+              ])}
             />
           </Card>
         )}

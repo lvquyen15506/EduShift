@@ -321,7 +321,11 @@ function ShiftSearch() {
                     <FitBadge fit={shift} withReasons={false} />
                   )}
                 </div>
-                <h3>{shift.title}</h3>
+                <h3>
+                  <Link className="job-title-link" href={'/student/shifts/' + encodeURIComponent(shift.id)}>
+                    {shift.title}
+                  </Link>
+                </h3>
                 {shift.employer_id ? (
                   <Link
                     className="job-company"
@@ -358,10 +362,7 @@ function ShiftSearch() {
                   ))}
                 </div>
                 <div className="job-card-actions">
-                  <Link
-                    href={'/student/shifts/' + encodeURIComponent(shift.id)}
-                    className="action-button secondary block-link"
-                  >
+                  <Link href={'/student/shifts/' + encodeURIComponent(shift.id)} className="job-detail-link">
                     Xem chi tiết ca
                   </Link>
                   {renderAction(shift)}

@@ -14,6 +14,7 @@ import {
   Tag,
   message,
 } from 'antd';
+import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
 
@@ -182,12 +183,13 @@ export default function AdminPayments() {
             />
           </div>
           <Table
+            className="table-cards"
             rowKey="id"
             loading={!rows && !error}
             dataSource={rows ?? []}
             scroll={{ x: 900 }}
             locale={{ emptyText: <Empty description="Chưa có giao dịch" /> }}
-            columns={[
+            columns={labelledColumns([
               { title: 'Mã đơn', dataIndex: 'order_code', render: (v: string | null) => v ?? '—' },
               { title: 'Doanh nghiệp', dataIndex: 'employer_name' },
               { title: 'Gói', dataIndex: 'plan_name' },
@@ -200,7 +202,7 @@ export default function AdminPayments() {
                   <Button onClick={() => setSelected(row)}>Chi tiết</Button>
                 ),
               },
-            ]}
+            ])}
           />
         </Card>
         <Drawer

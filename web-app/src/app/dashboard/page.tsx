@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Alert, Card, Empty, Skeleton, Tag } from 'antd';
 import {
@@ -15,6 +15,7 @@ import EmployerPlan from '../employer-plan';
 import PostShiftButton from '@/components/employer/PostShiftButton';
 import EmployerCharts from '@/components/charts/EmployerCharts';
 import { api } from '@/lib/api';
+import { getStoredUser } from '@/lib/auth';
 import { formatVnDateTime } from '@/components/employer/vnTime';
 import { overnightEnd } from '@/lib/vn-time';
 type Shift = {
@@ -43,15 +44,17 @@ const statusLabel: Record<string, string> = {
 export default function Dashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
-  const [companyName, setCompanyName] = useState('');
+  // AuthGuard has just stored the account it checked; no second /api/auth/me call needed.
+  const companyName = useSyncExternalStore(
+    () => () => {},
+    () => (getStoredUser()?.profile?.company_name as string | undefined) || '',
+    () => '',
+  );
   const awaitingVerification = useAwaitingVerification();
   useEffect(() => {
     api<Data>('/api/dashboard')
       .then(setData)
       .catch((e) => setError(e.message));
-    api<{ profile?: { company_name?: string } }>('/api/auth/me')
-      .then((me) => setCompanyName(me.profile?.company_name || ''))
-      .catch(() => {});
   }, []);
   return (
     <AppShell>

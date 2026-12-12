@@ -166,7 +166,9 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                       <EnvironmentOutlined />
                       <small>Địa điểm</small>
                       <b>{shift.location.split(',')[0]}</b>
-                      <span>Nhấn xem bản đồ bên cạnh</span>
+                      <span>
+                        {shift.latitude != null ? 'Xem bản đồ bên cạnh' : 'Mở chỉ đường ở bên cạnh'}
+                      </span>
                     </div>
                   </div>
                 </Card>
