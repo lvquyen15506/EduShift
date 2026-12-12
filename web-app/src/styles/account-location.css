@@ -195,3 +195,33 @@
   background: #fff0f5;
   color: var(--magenta);
 }
+
+/* The account chip never shrinks off screen; a long name ends in "…" instead. */
+.product-actions {
+  flex-shrink: 0;
+}
+.account-trigger .account-trigger-text {
+  max-width: 150px;
+}
+.account-trigger .account-trigger-text b,
+.account-trigger .account-trigger-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Seven admin sections: tighter spacing so they fit beside the account chip. */
+.role-admin .product-topbar {
+  gap: 20px;
+}
+.role-admin .product-nav {
+  gap: 2px;
+  min-width: 0;
+}
+.role-admin .product-nav a {
+  padding: 10px 10px;
+}
+@media (max-width: 1400px) {
+  .role-admin .workspace-label {
+    display: none;
+  }
+}

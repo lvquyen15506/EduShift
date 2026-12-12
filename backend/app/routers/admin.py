@@ -42,8 +42,16 @@ def admin_dashboard(user: models.User = Depends(require_role('ADMIN')), db: Sess
             'applications': db.query(models.Application)
             .filter(models.Application.status != 'WITHDRAWN')
             .count(),
+            # Same rule as the "Chờ duyệt" filter on the accounts page: removed accounts are not waiting.
             'unverified_employers': db.query(models.Employer)
-            .filter(models.Employer.is_verified.is_(False))
+            .join(models.User, models.User.id == models.Employer.user_id)
+            .filter(models.Employer.is_verified.is_(False), models.User.deleted_at.is_(None))
+            .count(),
+            'simulated_employers': db.query(models.Employer)
+            .filter(models.Employer.is_simulated.is_(True))
+            .count(),
+            'leave_requests': db.query(models.Application)
+            .filter(models.Application.status == 'LEAVE_REQUESTED')
             .count(),
         },
         'recent_users': [

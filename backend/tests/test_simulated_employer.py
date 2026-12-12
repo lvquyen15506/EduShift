@@ -141,3 +141,20 @@ def test_only_an_admin_can_create_one_and_only_for_employers(api, verified_regis
         '/api/auth/me', headers={'Authorization': 'Bearer ' + registered.json()['access_token']}
     ).json()
     assert me['profile']['is_simulated'] is False and me['profile']['is_verified'] is False
+
+
+def test_admin_dashboard_counts_demo_businesses_and_skips_removed_ones_awaiting_approval(api):
+    client, admin, create, _ = api
+
+    def stats():
+        return client.get('/api/admin/dashboard', headers=admin).json()['stats']
+
+    before = stats()
+    create('EMPLOYER', '_demo', is_simulated=True)
+    waiting = create('EMPLOYER', '_wait', tax_code='0300588569').json()
+    after = stats()
+    assert after['simulated_employers'] == before['simulated_employers'] + 1
+    assert after['unverified_employers'] == before['unverified_employers'] + 1
+    assert 'leave_requests' in after
+    assert client.delete('/api/admin/users/' + waiting['id'], headers=admin).status_code in (200, 204)
+    assert stats()['unverified_employers'] == before['unverified_employers']

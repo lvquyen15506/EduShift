@@ -46,7 +46,7 @@ def list_shifts(
     date_to: date | None = None,
     min_rate: float | None = Query(default=None, ge=0),
     skill: str | None = Query(default=None, max_length=50),
-    sort: Literal['start_time', 'rate_desc'] = 'start_time',
+    sort: Literal['start_time', 'rate_desc', 'match'] = 'start_time',
     limit: int | None = Query(default=None, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: models.User = Depends(user_or_401),
@@ -62,11 +62,21 @@ def list_shifts(
             query = query.filter(models.JobShift.status == status_filter.upper())
         total = query.order_by(None).with_entities(func.count(models.JobShift.id)).scalar()
         response.headers['X-Total-Count'] = str(total)
+        taken = taken_shift_hours(db, user.id)
+        student = user.student_profile
+        if sort == 'match':
+            # The score is computed in Python, so rank every open shift before taking the page.
+            items = [
+                _student_shift_item(shift, user.id, taken, student)
+                for shift in query.limit(MATCH_SORT_CAP).all()
+            ]
+            items.sort(key=lambda item: -(item.get('match_score') or 0))
+            end = None if limit is None else offset + limit
+            return items[offset:end]
         query = query.offset(offset)
         if limit is not None:
             query = query.limit(limit)
-        taken = taken_shift_hours(db, user.id)
-        return [_student_shift_item(shift, user.id, taken) for shift in query.all()]
+        return [_student_shift_item(shift, user.id, taken, student) for shift in query.all()]
     query = (
         db.query(models.JobShift)
         .options(selectinload(models.JobShift.applications), joinedload(models.JobShift.employer))
@@ -83,10 +93,18 @@ def list_shifts(
     return [shift_dict(s) for s in shifts]
 
 
-def _student_shift_item(shift: models.JobShift, student_id: uuid.UUID, taken: list) -> dict:
+# Open shifts ranked by fit for one request; far above what the platform lists at once.
+MATCH_SORT_CAP = 500
+
+
+def _student_shift_item(
+    shift: models.JobShift, student_id: uuid.UUID, taken: list, student: models.Student | None = None
+) -> dict:
     application = own_application(shift, student_id)
+    fit = match_fields(match_student_shift(student, shift)) if student is not None else {}
     return {
         **shift_dict(shift),
+        **fit,
         'application_id': str(application.id) if application else None,
         'application_status': application.status if application else None,
         'shift_conflict': any(

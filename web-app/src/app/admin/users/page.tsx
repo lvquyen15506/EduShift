@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   Card,
+  Dropdown,
   Empty,
   Form,
   Input,
@@ -17,7 +18,9 @@ import {
   Typography,
   message,
 } from 'antd';
+import { MoreOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import { roleLabel } from '@/lib/admin-labels';
 import { api } from '@/lib/api';
 import { isValidTaxCode, TAX_CODE_RULE_MESSAGE } from '@/lib/tax-code';
 import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
@@ -35,6 +38,13 @@ type User = {
   is_active: boolean;
   deleted_at: string | null;
 };
+
+type Approval = '' | 'pending' | 'verified';
+
+/** A business an admin still has to check: not approved yet, and not removed. */
+const awaitingApproval = (row: User) => row.role === 'EMPLOYER' && !row.is_verified && !row.deleted_at;
+
+const canVerify = (row: User) => row.is_verified || Boolean(row.tax_code) || row.is_simulated;
 export default function AdminUsers() {
   const [rows, setRows] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +52,7 @@ export default function AdminUsers() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
+  const [approval, setApproval] = useState<Approval>('');
   const [editing, setEditing] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
@@ -50,7 +61,15 @@ export default function AdminUsers() {
   const simulated = editing ? editing.is_simulated : Boolean(formSimulated);
   const [msg, holder] = message.useMessage();
   useEffect(() => {
-    api<User[]>('/api/admin/users')
+    // The dashboard links here with ?role=EMPLOYER&approval=pending.
+    const params = new URLSearchParams(window.location.search);
+    const linkedRole = params.get('role') ?? '';
+    const linkedApproval = params.get('approval');
+    /* eslint-disable react-hooks/set-state-in-effect -- read once from the link */
+    setRole(linkedRole);
+    if (linkedApproval === 'pending' || linkedApproval === 'verified') setApproval(linkedApproval);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    api<User[]>('/api/admin/users' + (linkedRole ? '?' + new URLSearchParams({ role: linkedRole }) : ''))
       .then(setRows)
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -113,6 +132,93 @@ export default function AdminUsers() {
       setBusy(null);
     }
   }
+  const visible = rows.filter((row) =>
+    approval === 'pending'
+      ? awaitingApproval(row)
+      : approval === 'verified'
+        ? row.role === 'EMPLOYER' && row.is_verified
+        : true,
+  );
+  const pendingCount = rows.filter(awaitingApproval).length;
+
+  function confirmDelete(row: User) {
+    Modal.confirm({
+      title: 'Xóa tài khoản ' + (row.username || row.name) + '?',
+      content: 'Tài khoản không đăng nhập được nữa. Lịch sử ca và giao dịch được giữ lại.',
+      okText: 'Xóa tài khoản',
+      okButtonProps: { danger: true },
+      cancelText: 'Huỷ',
+      onOk: () => action(row, 'delete'),
+    });
+  }
+
+  /** Approve or revoke stays a button; the rest goes into the "⋯" menu, delete last and in red. */
+  function actions(row: User) {
+    if (row.deleted_at) return null;
+    return (
+      <Space wrap size={6}>
+        {row.role === 'EMPLOYER' && (
+          <Button
+            size="small"
+            type={row.is_verified ? 'default' : 'primary'}
+            loading={busy === row.id}
+            disabled={!canVerify(row)}
+            title={canVerify(row) ? undefined : 'Cần mã số thuế trước khi duyệt'}
+            onClick={() => void action(row, 'verify')}
+          >
+            {row.is_verified ? 'Thu hồi duyệt' : 'Duyệt'}
+          </Button>
+        )}
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: [
+              { key: 'edit', label: 'Sửa thông tin' },
+              { key: 'active', label: row.is_active ? 'Khóa tài khoản' : 'Mở khóa' },
+              { type: 'divider' },
+              { key: 'delete', label: 'Xóa tài khoản', danger: true },
+            ],
+            onClick: ({ key }) => {
+              if (key === 'edit') show(row);
+              else if (key === 'active') void action(row, 'active');
+              else confirmDelete(row);
+            },
+          }}
+        >
+          <Button
+            size="small"
+            icon={<MoreOutlined />}
+            aria-label={'Thao tác khác với ' + (row.username || row.name)}
+          />
+        </Dropdown>
+      </Space>
+    );
+  }
+
+  function taxCode(row: User) {
+    if (row.role !== 'EMPLOYER') return null;
+    if (row.is_simulated) return <Tag color="purple">Mô phỏng</Tag>;
+    if (!row.tax_code) return <Tag color="orange">Chưa có</Tag>;
+    return (
+      <Space orientation="vertical" size={0}>
+        <Typography.Text copyable style={{ whiteSpace: 'nowrap' }}>
+          {row.tax_code}
+        </Typography.Text>
+        <a href="https://tracuunnt.gdt.gov.vn" target="_blank" rel="noopener noreferrer">
+          Tra cứu thuế
+        </a>
+      </Space>
+    );
+  }
+
+  function status(row: User) {
+    return (
+      <Tag color={row.deleted_at ? 'default' : row.is_active ? 'green' : 'orange'}>
+        {row.deleted_at ? 'Đã xóa' : row.is_active ? 'Hoạt động' : 'Đã khóa'}
+      </Tag>
+    );
+  }
+
   return (
     <AppShell>
       {holder}
@@ -148,6 +254,17 @@ export default function AdminUsers() {
               { value: 'ADMIN', label: 'Admin' },
             ]}
           />
+          <Select
+            aria-label="Lọc theo trạng thái duyệt"
+            value={approval}
+            onChange={setApproval}
+            style={{ width: 190 }}
+            options={[
+              { value: '', label: 'Mọi trạng thái duyệt' },
+              { value: 'pending', label: `Chờ duyệt (${pendingCount})` },
+              { value: 'verified', label: 'Đã duyệt' },
+            ]}
+          />
           <Button onClick={() => void refresh()}>Lọc</Button>
         </Space>
         {error && <Alert type="error" title={error} />}
@@ -155,90 +272,42 @@ export default function AdminUsers() {
           <Skeleton active />
         ) : error && !rows.length ? null : (
           <Card className="admin-table-card">
+            <div className="admin-user-cards">
+              {visible.length ? (
+                visible.map((row) => (
+                  <div className="admin-user-card" key={row.id}>
+                    <div>
+                      <b>{row.name}</b>
+                      <small>
+                        {row.username} · {row.email}
+                      </small>
+                    </div>
+                    <Space wrap size={6}>
+                      <Tag>{roleLabel(row.role)}</Tag>
+                      {status(row)}
+                      {taxCode(row)}
+                    </Space>
+                    {actions(row)}
+                  </div>
+                ))
+              ) : (
+                <Empty description="Không có tài khoản nào khớp bộ lọc" />
+              )}
+            </div>
             <Table
+              className="admin-user-table"
               rowKey="id"
-              dataSource={rows}
+              dataSource={visible}
               scroll={{ x: 1100 }}
               locale={{ emptyText: <Empty description="Không có tài khoản phù hợp" /> }}
               columns={[
                 { title: 'Tên', dataIndex: 'name' },
                 { title: 'Username', dataIndex: 'username' },
                 { title: 'Email', dataIndex: 'email' },
-                {
-                  title: 'Mã số thuế',
-                  width: 170,
-                  render: (_: unknown, row: User) =>
-                    row.role !== 'EMPLOYER' ? null : row.is_simulated ? (
-                      <Tag color="purple">Mô phỏng</Tag>
-                    ) : row.tax_code ? (
-                      <Space orientation="vertical" size={0}>
-                        <Typography.Text copyable style={{ whiteSpace: 'nowrap' }}>
-                          {row.tax_code}
-                        </Typography.Text>
-                        <a href="https://tracuunnt.gdt.gov.vn" target="_blank" rel="noopener noreferrer">
-                          Tra cứu thuế
-                        </a>
-                      </Space>
-                    ) : (
-                      <Tag color="orange">Chưa có</Tag>
-                    ),
-                },
-                { title: 'Vai trò', dataIndex: 'role', render: (v: string) => <Tag>{v}</Tag> },
-                {
-                  title: 'Trạng thái',
-                  render: (_: unknown, row: User) => (
-                    <Tag color={row.deleted_at ? 'default' : row.is_active ? 'green' : 'orange'}>
-                      {row.deleted_at ? 'Đã xóa' : row.is_active ? 'Hoạt động' : 'Đã khóa'}
-                    </Tag>
-                  ),
-                },
-                {
-                  title: 'Thao tác',
-                  render: (_: unknown, row: User) =>
-                    row.deleted_at ? null : (
-                      <Space wrap>
-                        <Button size="small" onClick={() => show(row)}>
-                          Sửa
-                        </Button>
-                        {row.role === 'EMPLOYER' && (
-                          <Button
-                            size="small"
-                            loading={busy === row.id}
-                            disabled={!row.is_verified && !row.tax_code && !row.is_simulated}
-                            title={
-                              !row.is_verified && !row.tax_code && !row.is_simulated
-                                ? 'Cần mã số thuế trước khi duyệt'
-                                : undefined
-                            }
-                            onClick={() => void action(row, 'verify')}
-                          >
-                            {row.is_verified ? 'Thu hồi duyệt' : 'Duyệt'}
-                          </Button>
-                        )}
-                        <Button
-                          size="small"
-                          loading={busy === row.id}
-                          onClick={() => void action(row, 'active')}
-                        >
-                          {row.is_active ? 'Khóa' : 'Mở khóa'}
-                        </Button>
-                        <Button
-                          size="small"
-                          danger
-                          loading={busy === row.id}
-                          onClick={() =>
-                            Modal.confirm({
-                              title: 'Xóa mềm tài khoản?',
-                              content: 'Lịch sử ca và giao dịch được giữ lại.',
-                              onOk: () => action(row, 'delete'),
-                            })
-                          }
-                        >
-                          Xóa
-                        </Button>
-                      </Space>
-                    ),
-                },
+                { title: 'Mã số thuế', width: 170, render: (_: unknown, row: User) => taxCode(row) },
+                { title: 'Vai trò', dataIndex: 'role', render: (v: string) => <Tag>{roleLabel(v)}</Tag> },
+                { title: 'Trạng thái', render: (_: unknown, row: User) => status(row) },
+                { title: 'Thao tác', width: 170, render: (_: unknown, row: User) => actions(row) },
               ]}
             />
           </Card>

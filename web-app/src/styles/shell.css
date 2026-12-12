@@ -754,3 +754,8 @@
     width: 100%;
   }
 }
+
+/* Room for the floating assistant button on every role, so it never covers the last row. */
+.product-content {
+  padding-bottom: 96px;
+}

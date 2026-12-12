@@ -163,6 +163,7 @@ test.describe('Flow: employer manages shifts and account', () => {
     try {
       await loginViaUi(page, student.email, PASSWORD);
       await page.goto('/profile', { waitUntil: 'networkidle' });
+      await page.getByRole('tab', { name: 'Bảo mật' }).click();
 
       await page.getByLabel('Mật khẩu hiện tại', { exact: true }).fill('SaiMatKhau123');
       await page.getByLabel('Mật khẩu mới', { exact: true }).fill(newPassword);

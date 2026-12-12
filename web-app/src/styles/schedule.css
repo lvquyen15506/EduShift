@@ -326,3 +326,38 @@
     display: none;
   }
 }
+
+/* Phones: the week becomes a list of days, so all seven fit without sideways scrolling. */
+@media (max-width: 600px) {
+  .schedule-week-scroll {
+    overflow-x: visible;
+  }
+  .schedule-week {
+    display: block;
+    min-width: 0;
+  }
+  .schedule-day {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .schedule-day:last-child {
+    border-bottom: 0;
+  }
+  .schedule-day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    border-bottom: 0;
+  }
+  .schedule-day-events {
+    padding: 8px 10px 8px 0;
+  }
+  .schedule-day-empty {
+    display: block;
+    padding: 6px 0;
+    font-size: 12px;
+  }
+}

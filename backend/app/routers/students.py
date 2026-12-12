@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -8,9 +8,24 @@ from .. import models
 from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
 from ..schemas.profile import LocationUpdate
-from ..services.shifts import LOCKED_STATUSES, shift_dict, utc_aware
+from ..services.shifts import LOCKED_STATUSES, shift_dict, utc_aware, vn_day_start_utc
+
+VN_OFFSET = timedelta(hours=7)
 
 router = APIRouter()
+
+
+def _week_counts(schedules) -> dict:
+    """How many study, busy and free entries fall in the current Vietnam week (Monday to Sunday)."""
+    today = (datetime.utcnow() + VN_OFFSET).date()
+    start = vn_day_start_utc(today - timedelta(days=today.weekday()))
+    end = start + timedelta(days=7)
+    counts = {'study': 0, 'busy': 0, 'free': 0}
+    names = {'STUDY': 'study', 'BUSY': 'busy', 'FREE': 'free'}
+    for item in schedules:
+        if item.type in names and item.start_time < end and item.end_time > start:
+            counts[names[item.type]] += 1
+    return counts
 
 
 @router.get('/api/student/dashboard')
@@ -20,25 +35,30 @@ def student_dashboard(user: models.User = Depends(require_role('STUDENT')), db: 
         .filter(models.JobShift.status == 'OPEN', models.JobShift.start_time > datetime.utcnow())
         .options(selectinload(models.JobShift.applications), joinedload(models.JobShift.employer))
         .order_by(models.JobShift.start_time)
-        .limit(6)
+        .limit(500)
         .all()
     )
     applications = db.query(models.Application).filter(models.Application.student_id == user.id)
-    recommendations = [
-        {**shift_dict(s), 'match_score': match_student_shift(user.student_profile, s)['score']}
-        for s in shifts
-    ]
-    recommendations = [s for s in recommendations if s['match_score'] > 0]
+    recommendations = []
+    for shift in shifts:
+        match = match_student_shift(user.student_profile, shift)
+        if match['score'] > 0:
+            recommendations.append(
+                {**shift_dict(shift), 'match_score': match['score'], 'match_reasons': match['reasons']}
+            )
     recommendations.sort(key=lambda s: s['match_score'], reverse=True)
     return {
         'stats': {
+            # Open shifts that do not clash with the student's own timetable.
             'available_shifts': len(recommendations),
+            'schedule_declared': bool(user.student_profile.schedules),
+            'week': _week_counts(user.student_profile.schedules),
             'pending_applications': applications.filter(models.Application.status == 'PENDING').count(),
             'accepted_applications': applications.filter(
                 models.Application.status.in_(LOCKED_STATUSES)
             ).count(),
         },
-        'recommended_shifts': recommendations,
+        'recommended_shifts': recommendations[:6],
     }
 
 

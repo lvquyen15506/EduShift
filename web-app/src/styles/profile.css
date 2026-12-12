@@ -379,3 +379,10 @@
 .profile-password-form .ant-btn {
   justify-self: start;
 }
+
+/* The first section of a profile tab needs no rule above it. */
+.profile-tabs .ant-tabs-tabpane > :first-child {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}

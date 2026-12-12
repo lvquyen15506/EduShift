@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { NOTIFICATION_TYPE_LABELS } from '@/lib/admin-labels';
 
 type Policy = {
   kind: string;
@@ -103,7 +104,17 @@ export default function AdminNotifications() {
               scroll={{ x: 700 }}
               locale={{ emptyText: <Empty description="Chưa có cấu hình thông báo" /> }}
               columns={[
-                { title: 'Loại', dataIndex: 'kind' },
+                {
+                  title: 'Loại',
+                  dataIndex: 'kind',
+                  render: (kind: string) => (
+                    <>
+                      <b>{NOTIFICATION_TYPE_LABELS[kind] ?? kind}</b>
+                      <br />
+                      <small className="admin-code">{kind}</small>
+                    </>
+                  ),
+                },
                 { title: 'Phiên bản', dataIndex: 'version' },
                 {
                   title: 'Kênh bật',
@@ -111,7 +122,7 @@ export default function AdminNotifications() {
                     <Space wrap>
                       {row.in_app_enabled && <Tag>Trong ứng dụng</Tag>}
                       {row.email_enabled && <Tag>Email</Tag>}
-                      {row.push_enabled && <Tag>Push</Tag>}
+                      {row.push_enabled && <Tag>Thông báo đẩy</Tag>}
                     </Space>
                   ),
                 },
@@ -124,7 +135,7 @@ export default function AdminNotifications() {
           </Card>
         )}
         <Modal
-          title={editing ? 'Mẫu ' + editing.kind : ''}
+          title={editing ? 'Mẫu: ' + (NOTIFICATION_TYPE_LABELS[editing.kind] ?? editing.kind) : ''}
           open={Boolean(editing)}
           onOk={() => void save()}
           confirmLoading={busy}

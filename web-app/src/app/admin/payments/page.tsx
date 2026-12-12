@@ -56,7 +56,7 @@ function StatusTag({ row }: { row: Payment }) {
     <>
       <Tag color={meta.color}>{meta.label}</Tag>
       {row.revoked_at && <Tag color="volcano">Đã thu hồi</Tag>}
-      {row.is_mock && <Tag color="purple">MOCK</Tag>}
+      {row.is_mock && <Tag color="purple">Thanh toán thử</Tag>}
     </>
   );
 }
@@ -143,7 +143,7 @@ export default function AdminPayments() {
           <div>
             <span className="eyebrow">QUẢN TRỊ / GIAO DỊCH</span>
             <h1>Giao dịch</h1>
-            <p>Theo dõi đơn mua gói. Giao dịch MOCK là thanh toán thử nghiệm, không có tiền thật.</p>
+            <p>Theo dõi đơn mua gói. Giao dịch gắn nhãn “Thanh toán thử” không có tiền thật.</p>
           </div>
         </div>
         {error && <Alert type="error" title={error} />}
@@ -215,7 +215,7 @@ export default function AdminPayments() {
                 <Alert
                   type="warning"
                   showIcon
-                  title="Giao dịch MOCK – thanh toán thử nghiệm, không trừ tiền"
+                  title="Thanh toán thử – không trừ tiền thật"
                   style={{ marginBottom: 16 }}
                 />
               )}

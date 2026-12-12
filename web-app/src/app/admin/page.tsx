@@ -20,9 +20,13 @@ type Data = {
     shifts: number;
     applications: number;
     unverified_employers: number;
+    simulated_employers?: number;
+    leave_requests?: number;
   };
   recent_users: User[];
 };
+const PENDING_LINK = '/admin/users?role=EMPLOYER&approval=pending';
+
 export default function AdminDashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -35,16 +39,42 @@ export default function AdminDashboard() {
     ? [
         { label: 'Tổng tài khoản', value: data.stats.users, icon: <TeamOutlined />, tone: 'pink' },
         { label: 'Sinh viên', value: data.stats.students, icon: <UserOutlined />, tone: 'green' },
-        { label: 'Doanh nghiệp', value: data.stats.employers, icon: <AuditOutlined />, tone: 'yellow' },
+        {
+          label: 'Doanh nghiệp',
+          value: data.stats.employers,
+          icon: <AuditOutlined />,
+          tone: 'yellow',
+          note: data.stats.simulated_employers
+            ? `Trong đó ${data.stats.simulated_employers} doanh nghiệp mô phỏng`
+            : undefined,
+        },
         { label: 'Ca làm việc', value: data.stats.shifts, icon: <CalendarOutlined />, tone: 'purple' },
         { label: 'Đơn ứng tuyển', value: data.stats.applications, icon: <FileDoneOutlined />, tone: 'pink' },
         {
-          label: 'Chờ xác minh',
+          label: 'Chờ duyệt',
           value: data.stats.unverified_employers,
           icon: <AuditOutlined />,
           tone: 'yellow',
+          href: PENDING_LINK,
+          note: 'Bấm để xem danh sách',
         },
       ]
+    : [];
+  const todo = data
+    ? [
+        data.stats.unverified_employers > 0 && {
+          key: 'verify',
+          text: `${data.stats.unverified_employers} doanh nghiệp đang chờ duyệt`,
+          href: PENDING_LINK,
+          action: 'Duyệt ngay',
+        },
+        (data.stats.leave_requests ?? 0) > 0 && {
+          key: 'leave',
+          text: `${data.stats.leave_requests} đơn xin nghỉ đang chờ doanh nghiệp duyệt (doanh nghiệp tự xử lý)`,
+          href: '',
+          action: '',
+        },
+      ].filter((item): item is { key: string; text: string; href: string; action: string } => Boolean(item))
     : [];
   return (
     <AppShell>
@@ -64,14 +94,39 @@ export default function AdminDashboard() {
           )
         ) : (
           <>
+            <Card className="admin-todo">
+              <b>Việc cần làm</b>
+              {todo.length ? (
+                <ul>
+                  {todo.map((item) => (
+                    <li key={item.key}>
+                      <span>{item.text}</span>
+                      {item.href && <Link href={item.href}>{item.action} →</Link>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Không có việc nào đang chờ.</p>
+              )}
+            </Card>
             <div className="role-metrics admin-metrics">
-              {stats.map((item) => (
-                <Card key={item.label}>
-                  <div className={'metric-icon ' + item.tone}>{item.icon}</div>
-                  <small>{item.label}</small>
-                  <strong>{item.value}</strong>
-                </Card>
-              ))}
+              {stats.map((item) => {
+                const body = (
+                  <>
+                    <div className={'metric-icon ' + item.tone}>{item.icon}</div>
+                    <small>{item.label}</small>
+                    <strong>{item.value}</strong>
+                    {item.note && <span>{item.note}</span>}
+                  </>
+                );
+                return item.href ? (
+                  <Link key={item.label} href={item.href} className="metric-link">
+                    <Card hoverable>{body}</Card>
+                  </Link>
+                ) : (
+                  <Card key={item.label}>{body}</Card>
+                );
+              })}
             </div>
             <div className="role-section-head">
               <div>
