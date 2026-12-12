@@ -149,6 +149,41 @@ docker compose --env-file .env -f compose.prod.yml ps
 docker compose --env-file .env -f compose.prod.yml logs --tail=100 api web
 ~~~
 
+### Trợ lý AI (khung chat)
+
+Trợ lý chỉ trả lời trong phạm vi EduShift: mỗi câu hỏi được so với bộ hướng dẫn
+(`backend/app/chat_knowledge.py`, lọc theo vai trò) và dữ liệu của chính người hỏi
+(ca đang tuyển theo giờ Việt Nam, lịch học, lượt đăng còn lại...), rồi mới gửi cho
+model. Model được gọi qua chuẩn OpenAI `/chat/completions`, thử lần lượt theo
+`LLM_PROVIDERS`; bên nào báo hết hạn mức (429) thì nghỉ một lúc và chuyển bên kế
+tiếp. Hết cả thì trợ lý dùng câu trả lời soạn sẵn, nên site không bao giờ "câm".
+
+Ví dụ trong `/opt/edushift/.env` (chủ dự án tự tạo key và tự điền):
+
+~~~env
+LLM_PROVIDERS=groq,gemini
+LLM_GROQ_API_KEY=...            # console.groq.com > API Keys
+LLM_GROQ_MODEL=...              # chọn một model mở trong console.groq.com > Models
+LLM_GEMINI_API_KEY=...          # aistudio.google.com > Get API key
+LLM_GEMINI_MODEL=...            # ví dụ model "flash" đang có trong AI Studio
+CHAT_LIMIT_PER_MINUTE=20
+CHAT_LIMIT_PER_DAY=200
+~~~
+
+Sau đó `docker compose --env-file .env -f compose.prod.yml up -d api`. Mục
+"Cấu hình hệ thống > Trợ lý AI" của admin cho biết từng bên đã sẵn sàng chưa, số
+câu trả lời và lỗi trong 24 giờ (không hiện key).
+
+- Mỗi nhà cung cấp chỉ dùng **một** key của chính tài khoản mình; không xoay vòng
+  nhiều key để lách hạn mức (`GEMINI_API_KEYS` cũ nay chỉ lấy key đầu tiên).
+- Khi có máy chạy được model (GPU hoặc RAM lớn), chạy Ollama hoặc vLLM rồi thêm
+  `local` vào đầu `LLM_PROVIDERS` với `LLM_LOCAL_BASE_URL=http://<máy>:11434/v1`
+  và `LLM_LOCAL_MODEL`; máy chủ nội bộ không cần key. VPS 2 GB hiện tại không đủ
+  để tự chạy model.
+- Muốn thêm nhà cung cấp khác tương thích OpenAI: đặt tên mới trong
+  `LLM_PROVIDERS` và khai báo `LLM_<TÊN>_BASE_URL/API_KEY/MODEL`, đồng thời thêm
+  các biến đó vào phần `environment` của `compose.prod.yml`.
+
 ### Giám sát và log
 
 - `.github/workflows/uptime.yml` kiểm tra https://edushift.site, https://api.edushift.site/api/health

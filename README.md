@@ -40,7 +40,7 @@ docker compose up -d --build
 
 `docker-compose.yml` khởi động 5 service: `db` (PostgreSQL, cổng `5432`), `api` (`:8000`), `web` (`:3000`), `push-worker` và `mailpit` (`:8025`). Web: http://localhost:3000; tài liệu API: http://localhost:8000/docs; hộp thư thử nghiệm: http://localhost:8025.
 
-File `.env.example` khai báo sẵn cấu hình mẫu cho phát triển local (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `GEMINI_API_KEYS`, `GEMINI_MODEL`, `PAYMENTS_MODE=disabled`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_FROM=no-reply@edushift.local`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=false`, `SMTP_SSL=false`). Riêng trong `docker-compose.yml`, `db` và `api` dùng sẵn `DATABASE_URL` (`postgresql+psycopg://postgres:postgres@db:5432/edushift`) và `JWT_SECRET` cục bộ để chạy ngay không cần chỉnh.
+File `.env.example` khai báo sẵn cấu hình mẫu cho phát triển local (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PROVIDERS`, `LLM_GROQ_*`, `CHAT_LIMIT_PER_MINUTE`, `PAYMENTS_MODE=disabled`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_FROM=no-reply@edushift.local`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS=false`, `SMTP_SSL=false`). Riêng trong `docker-compose.yml`, `db` và `api` dùng sẵn `DATABASE_URL` (`postgresql+psycopg://postgres:postgres@db:5432/edushift`) và `JWT_SECRET` cục bộ để chạy ngay không cần chỉnh.
 
 Đăng ký sinh viên hoặc doanh nghiệp yêu cầu mã OTP gửi tới email. Mã có hiệu lực
 10 phút, tối đa 5 lần nhập sai, và có thể gửi lại sau 60 giây. Doanh nghiệp vẫn
@@ -111,15 +111,6 @@ hỗ trợ lấy từ `NEXT_PUBLIC_SUPPORT_EMAIL` lúc build image web (mặc đ
 toán thật cần chọn nhà cung cấp, tài khoản merchant, khóa và webhook HTTPS,
 đồng thời để luật sư duyệt nội dung pháp lý.
 
-### Cấu hình Gemini cho chat
+### Cấu hình trợ lý AI cho chat
 
-Trong `.env` ở **thư mục gốc repo** (tạo từ `.env.example`, cùng cấp với `docker-compose.yml`, không đặt trong `src`), điền `GEMINI_API_KEYS` (hoặc `GEMINI_API_KEY`) và `GEMINI_MODEL`:
-
-```env
-GEMINI_API_KEYS=key_one,key_two
-# Hoặc dùng một key đơn lẻ:
-# GEMINI_API_KEY=your_key_from_google_ai_studio
-GEMINI_MODEL=gemini-3.8-flash
-```
-
-Lấy key tại [Google AI Studio](https://aistudio.google.com/app/apikey). Sau khi lưu, chạy `docker compose up -d --force-recreate api` để container API nhận biến môi trường mới. Không đặt key vào `NEXT_PUBLIC_*` hoặc commit file `.env`. Khi chưa cấu hình key hoặc Gemini tạm lỗi, chat dùng câu trả lời từ dữ liệu công khai có sẵn.
+Trong `.env` ở **thư mục gốc repo** (tạo từ `.env.example`), đặt `LLM_PROVIDERS` và key, model của từng nhà cung cấp, ví dụ `LLM_PROVIDERS=groq` với `LLM_GROQ_API_KEY` và `LLM_GROQ_MODEL`. Sau khi lưu, chạy `docker compose up -d --force-recreate api`. Không đặt key vào `NEXT_PUBLIC_*` hoặc commit file `.env`. Khi chưa cấu hình hoặc mọi nhà cung cấp tạm lỗi, chat dùng câu trả lời soạn sẵn từ hướng dẫn và dữ liệu của người hỏi. Chi tiết, kể cả cách trỏ tới Ollama/vLLM sau này: xem mục "Trợ lý AI" trong `deploy/README.md`.

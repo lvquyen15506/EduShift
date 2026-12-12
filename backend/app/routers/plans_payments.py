@@ -18,6 +18,7 @@ from ..services.plans_payments import (
     expire_stale,
     payment_dict,
     plan_dict,
+    plan_summary,
     settle_payment,
 )
 
@@ -26,32 +27,9 @@ router = APIRouter()
 
 @router.get('/api/employer/plan')
 def employer_plan(user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)):
-    subscription = ensure_subscription(db, user.id)
+    summary = plan_summary(db, user.id)
     db.commit()
-    plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.id == subscription.plan_id).first()
-    expired = subscription.expires_at is not None and subscription.expires_at <= datetime.utcnow()
-    if expired:
-        plan = db.query(models.EmployerPlan).filter_by(code='FREE').one()
-    used = subscription.free_posts_used if expired else subscription.posts_used
-    limit = subscription.purchased_post_limit if plan.code != 'FREE' else plan.post_limit
-    remaining = None if limit is None else max(limit - used, 0)
-    return {
-        'plan': {
-            'code': plan.code,
-            'name': subscription.purchased_name
-            if plan.code != 'FREE' and subscription.purchased_name
-            else plan.name,
-            'post_limit': limit,
-            'price': subscription.purchased_price
-            if plan.code != 'FREE' and subscription.purchased_price is not None
-            else plan.price,
-            'is_active': plan.is_active,
-        },
-        'posts_used': used,
-        'posts_remaining': remaining,
-        'free_posts_used': subscription.free_posts_used,
-        'expires_at': None if expired else subscription.expires_at,
-    }
+    return summary
 
 
 @router.get('/api/plans')
