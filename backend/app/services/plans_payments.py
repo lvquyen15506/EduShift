@@ -48,6 +48,35 @@ def ensure_subscription(db: Session, employer_id, lock: bool = False) -> models.
     return current()
 
 
+def plan_summary(db: Session, employer_id) -> dict:
+    """The plan an employer is on now, with posts used and left (None when unlimited)."""
+    subscription = ensure_subscription(db, employer_id)
+    plan = db.query(models.EmployerPlan).filter(models.EmployerPlan.id == subscription.plan_id).first()
+    expired = subscription.expires_at is not None and subscription.expires_at <= datetime.utcnow()
+    if expired:
+        plan = db.query(models.EmployerPlan).filter_by(code='FREE').one()
+    used = subscription.free_posts_used if expired else subscription.posts_used
+    limit = subscription.purchased_post_limit if plan.code != 'FREE' else plan.post_limit
+    remaining = None if limit is None else max(limit - used, 0)
+    return {
+        'plan': {
+            'code': plan.code,
+            'name': subscription.purchased_name
+            if plan.code != 'FREE' and subscription.purchased_name
+            else plan.name,
+            'post_limit': limit,
+            'price': subscription.purchased_price
+            if plan.code != 'FREE' and subscription.purchased_price is not None
+            else plan.price,
+            'is_active': plan.is_active,
+        },
+        'posts_used': used,
+        'posts_remaining': remaining,
+        'free_posts_used': subscription.free_posts_used,
+        'expires_at': None if expired else subscription.expires_at,
+    }
+
+
 def plan_dict(plan: models.EmployerPlan):
     return {
         'id': str(plan.id),

@@ -4,6 +4,7 @@ DELETE /api/employers/{employer_id}/follow
 DELETE /api/me
 DELETE /api/push-tokens
 DELETE /api/schedules/{schedule_id}
+GET /api/admin/ai-status
 GET /api/admin/dashboard
 GET /api/admin/notification-policies
 GET /api/admin/notification-policies/{kind}/preview

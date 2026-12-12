@@ -181,3 +181,133 @@
   color: #a32550;
   font-size: 12px;
 }
+
+/* Bubbles hold a paragraph, or an answer with paragraphs, steps, bullets and links. */
+.chat-message .chat-bubble {
+  max-width: 330px;
+  padding: 12px 14px;
+  border: 1px solid #f1e7ec;
+  border-radius: 16px 16px 16px 5px;
+  background: #fff;
+  box-shadow: 0 3px 12px #391a3009;
+  color: #45343d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.chat-message .chat-bubble p {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  white-space: pre-line;
+}
+.chat-message.user .chat-bubble {
+  border-color: #ad1769;
+  border-radius: 16px 16px 5px 16px;
+  background: #ad1769;
+  color: #fff;
+}
+.chat-message.user .chat-bubble p {
+  background: none;
+  color: #fff;
+}
+.chat-answer > * + * {
+  margin-top: 8px !important;
+}
+.chat-answer ol,
+.chat-answer ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.chat-answer li + li {
+  margin-top: 4px;
+}
+.chat-answer a {
+  color: #ad1769;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chat-pending .chat-bubble p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 35px;
+}
+.chat-suggestions button {
+  padding: 6px 11px;
+  border: 1px solid #ecc9db;
+  border-radius: 999px;
+  background: #fff;
+  color: #8e155e;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-suggestions button:hover {
+  border-color: #ad1769;
+  background: #fff3f8;
+}
+.chat-status.is-fallback i {
+  background: #ffc857;
+  box-shadow: 0 0 0 3px #ffc85740;
+}
+.chat-status.is-error i {
+  background: #ff8a8a;
+  box-shadow: 0 0 0 3px #ff8a8a40;
+}
+.chat-back {
+  display: none;
+}
+
+/* Phones: the panel fills the screen over the top bar; closing is on the left, away from the account
+   menu that sits under the right-hand corner. */
+@media (max-width: 600px) {
+  .chat-widget.is-open {
+    inset: 0;
+    z-index: 1000;
+  }
+  .chat-widget.is-open .chat-panel {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .chat-panel-head {
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+  .chat-back {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-right: -4px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .chat-head-actions .chat-close {
+    display: none;
+  }
+  .chat-message .chat-bubble {
+    max-width: calc(100vw - 80px);
+  }
+  body.chat-open {
+    overflow: hidden;
+  }
+}

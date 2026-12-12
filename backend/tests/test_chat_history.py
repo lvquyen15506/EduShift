@@ -11,7 +11,7 @@ def test_chat_advice_history_is_private_and_can_be_cleared(verified_register, mo
     from app.main import app
     from app.services import chat as chat_service
 
-    monkeypatch.setattr(chat_service, '_gemini_chat', lambda *args: None)
+    monkeypatch.setattr(chat_service, 'ask_model', lambda *args, **kwargs: None)
     client = TestClient(app)
     marker = uuid.uuid4().hex[:10]
     student = verified_register(

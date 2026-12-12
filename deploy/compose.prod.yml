@@ -38,6 +38,20 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in .env}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_SSL: ${SMTP_SSL:-false}
+      # AI assistant: providers are tried in this order (see deploy/README.md). Keys stay in .env only.
+      LLM_PROVIDERS: ${LLM_PROVIDERS:-}
+      LLM_GROQ_BASE_URL: ${LLM_GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_GROQ_API_KEY: ${LLM_GROQ_API_KEY:-}
+      LLM_GROQ_MODEL: ${LLM_GROQ_MODEL:-}
+      LLM_GEMINI_API_KEY: ${LLM_GEMINI_API_KEY:-}
+      LLM_GEMINI_MODEL: ${LLM_GEMINI_MODEL:-}
+      LLM_LOCAL_BASE_URL: ${LLM_LOCAL_BASE_URL:-}
+      LLM_LOCAL_API_KEY: ${LLM_LOCAL_API_KEY:-}
+      LLM_LOCAL_MODEL: ${LLM_LOCAL_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-10}
+      CHAT_LIMIT_PER_MINUTE: ${CHAT_LIMIT_PER_MINUTE:-20}
+      CHAT_LIMIT_PER_DAY: ${CHAT_LIMIT_PER_DAY:-200}
+      # Older single-provider setting, used only when LLM_PROVIDERS is empty.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
@@ -78,6 +92,20 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in .env}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       SMTP_SSL: ${SMTP_SSL:-false}
+      # AI assistant: providers are tried in this order (see deploy/README.md). Keys stay in .env only.
+      LLM_PROVIDERS: ${LLM_PROVIDERS:-}
+      LLM_GROQ_BASE_URL: ${LLM_GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_GROQ_API_KEY: ${LLM_GROQ_API_KEY:-}
+      LLM_GROQ_MODEL: ${LLM_GROQ_MODEL:-}
+      LLM_GEMINI_API_KEY: ${LLM_GEMINI_API_KEY:-}
+      LLM_GEMINI_MODEL: ${LLM_GEMINI_MODEL:-}
+      LLM_LOCAL_BASE_URL: ${LLM_LOCAL_BASE_URL:-}
+      LLM_LOCAL_API_KEY: ${LLM_LOCAL_API_KEY:-}
+      LLM_LOCAL_MODEL: ${LLM_LOCAL_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-10}
+      CHAT_LIMIT_PER_MINUTE: ${CHAT_LIMIT_PER_MINUTE:-20}
+      CHAT_LIMIT_PER_DAY: ${CHAT_LIMIT_PER_DAY:-200}
+      # Older single-provider setting, used only when LLM_PROVIDERS is empty.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}

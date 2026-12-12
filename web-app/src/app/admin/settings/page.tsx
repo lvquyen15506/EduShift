@@ -1,8 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, Input, Row, Skeleton, Space, Tabs, Upload, message } from 'antd';
 import { DeleteOutlined, InboxOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import AiStatus from '@/components/admin/AiStatus';
 import { api } from '@/lib/api';
 import { publishBrandSettings } from '@/components/Branding';
 type Setting = { key: string; value: string; group_name: string; is_public: boolean };
@@ -207,6 +208,10 @@ export default function AdminSettingsPage() {
       </>
     ),
   }));
+  const tabs: { key: string; label: string; children: ReactNode }[] = [
+    ...items,
+    { key: 'ai', label: 'Trợ lý AI', children: <AiStatus /> },
+  ];
   return (
     <AppShell>
       <div className="role-page admin-page">
@@ -214,14 +219,14 @@ export default function AdminSettingsPage() {
           <div>
             <span className="eyebrow">QUẢN TRỊ / CẤU HÌNH</span>
             <h1>Cấu hình hệ thống</h1>
-            <p>Quản lý thương hiệu, nội dung landing và thông tin SEO từ một nơi.</p>
+            <p>Quản lý thương hiệu, nội dung landing, thông tin SEO và xem trạng thái trợ lý AI.</p>
           </div>
         </div>
         {error && <Alert type="error" title={error} />}
         {loading ? (
           <Skeleton active />
         ) : error ? null : Object.keys(settings).length ? (
-          <Tabs items={items} />
+          <Tabs items={tabs} />
         ) : (
           <Empty description="Chưa có cấu hình hệ thống" />
         )}
