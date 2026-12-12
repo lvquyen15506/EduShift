@@ -230,6 +230,50 @@ def test_list_filters_sort_and_pagination(world):
     assert ids(limit=2, offset=5)[0] == []
 
 
+def test_student_list_reports_fit_and_sorts_by_it(world):
+    from app.database import SessionLocal
+    from app.models import Schedule, Student
+
+    w = world
+    start = _naive(timedelta(days=2))
+    with SessionLocal() as db:
+        student = db.get(Student, uuid.UUID(w.student.id))
+        student.skills = 'Excel'
+        db.add(
+            Schedule(
+                student_id=student.user_id,
+                type='STUDY',
+                title='Học',
+                start_time=start,
+                end_time=start + timedelta(hours=3),
+            )
+        )
+        db.commit()
+    clash = w.make_shift(title=w.marker + ' clash', start_time=start)
+    plain = w.make_shift(
+        title=w.marker + ' plain', start_time=start + timedelta(days=1), required_skills='Kho'
+    )
+    skilled = w.make_shift(
+        title=w.marker + ' skilled', start_time=start + timedelta(days=2), required_skills='Excel'
+    )
+
+    def listed(**params):
+        response = w.client.get('/api/shifts', params={'q': w.marker, **params}, headers=w.student.headers)
+        assert response.status_code == 200, response.text
+        return response.json(), response.headers['X-Total-Count']
+
+    by_time, _ = listed()
+    assert [x['id'] for x in by_time] == [clash, plain, skilled]
+    fit = {x['id']: x for x in by_time}
+    assert fit[clash]['available'] is False and fit[clash]['match_score'] == 0
+    assert fit[skilled]['match_score'] > fit[plain]['match_score'] > 0
+    assert 'Đáp ứng 1/1 kỹ năng' in fit[skilled]['match_reasons']
+    by_fit, total = listed(sort='match')
+    assert [x['id'] for x in by_fit] == [skilled, plain, clash] and total == '3'
+    page, total = listed(sort='match', limit=1, offset=1)
+    assert [x['id'] for x in page] == [plain] and total == '3'
+
+
 def test_list_company_search_and_like_wildcards_are_literal(world):
     w = world
     shift = w.make_shift(title=w.marker + ' 100%_ca')
@@ -305,6 +349,26 @@ def test_student_dashboard_hides_started_shifts(world):
     ]
     assert started not in shown
     assert upcoming in shown or len(shown) == 6  # dashboard shows at most 6
+
+
+def test_student_dashboard_reports_this_week(world):
+    w = world
+    stats = w.client.get('/api/student/dashboard', headers=w.student.headers).json()['stats']
+    assert stats['schedule_declared'] is False
+    assert stats['week'] == {'study': 0, 'busy': 0, 'free': 0}
+    start = _naive(timedelta(minutes=-30))  # spans now, so it is in this week whatever the day
+    w.client.post(
+        '/api/schedules',
+        json={
+            'title': 'Học',
+            'type': 'STUDY',
+            'start_time': start.isoformat() + 'Z',
+            'end_time': (start + timedelta(hours=1)).isoformat() + 'Z',
+        },
+        headers=w.student.headers,
+    )
+    stats = w.client.get('/api/student/dashboard', headers=w.student.headers).json()['stats']
+    assert stats['schedule_declared'] is True and stats['week']['study'] == 1
 
 
 # ---- GET /api/shifts/{id} ----------------------------------------------------------------

@@ -60,7 +60,7 @@
 .role-metrics span {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .role-metrics strong {
   display: block;
@@ -243,14 +243,14 @@
 .row-copy small {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .row-count {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .match-score {
@@ -262,7 +262,7 @@
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 400;
 }
 .panel-heading.compact {
@@ -272,7 +272,7 @@
   font-size: 16px;
 }
 .panel-heading.compact a {
-  font-size: 11px;
+  font-size: 13px;
 }
 .employer-page > .ant-alert {
   margin-bottom: 20px;
@@ -331,15 +331,34 @@
 }
 .candidate-link {
   color: var(--magenta);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
 .table-row {
-  grid-template-columns: 2fr 1.3fr 0.8fr 1fr 100px;
+  grid-template-columns: 2fr 1.3fr 0.7fr 1fr 150px;
 }
 .table-head {
-  grid-template-columns: 2fr 1.3fr 0.8fr 1fr 100px;
+  grid-template-columns: 2fr 1.3fr 0.7fr 1fr 150px;
+}
+.shift-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.shift-row-actions .action-button.small {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.shift-row-actions .candidate-link {
+  font-size: 13px;
+}
+.shift-row-toggle {
+  padding: 0 !important;
+  color: var(--muted) !important;
+  font-size: 13px !important;
 }
 @media (max-width: 600px) {
   .table-row {

@@ -67,7 +67,18 @@ test.describe('Flow: Employer Free plan quota', () => {
         createdShiftIds.push(shiftId);
       }
 
-      // 5. Attempting the 6th shift is blocked and shows a link pointing to /pricing
+      // 5. With no posts left, the main buttons lead to buying more instead of to a refusal
+      for (const path of ['/dashboard', '/shifts']) {
+        await page.goto(path, { waitUntil: 'networkidle' });
+        await expect(page.getByRole('link', { name: 'Đăng ca mới' })).toHaveCount(0);
+        await expect(
+          page.locator('.role-heading, .role-hero').getByRole('link', { name: 'Mua thêm lượt' }),
+        ).toHaveAttribute('href', '/pricing');
+      }
+      await page.goto('/dashboard', { waitUntil: 'networkidle' });
+      await expect(page.getByText('Bạn đã dùng hết lượt đăng ca')).toBeVisible();
+
+      // 6. Attempting the 6th shift is blocked and shows a link pointing to /pricing
       await page.goto('/shifts/new', { waitUntil: 'networkidle' });
       await expect(page.getByRole('heading', { name: 'Đăng ca làm việc', level: 1 })).toBeVisible();
 

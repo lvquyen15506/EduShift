@@ -34,9 +34,6 @@ function MyApplications() {
   const now = useNow();
   const [messageApi, contextHolder] = message.useMessage();
   const requested = params.get('tab');
-  const activeTab: ApplicationTab = APPLICATION_TABS.some((tab) => tab.key === requested)
-    ? (requested as ApplicationTab)
-    : 'upcoming';
   const [rows, setRows] = useState<StudentApplication[] | null>(null);
   const [error, setError] = useState('');
 
@@ -58,6 +55,10 @@ function MyApplications() {
     for (const row of rows ?? []) result[applicationTab(row, now)].push(row);
     return result;
   }, [rows, now]);
+  // No tab in the link: open the first one that has something, so a pending application is never hidden.
+  const activeTab: ApplicationTab = APPLICATION_TABS.some((tab) => tab.key === requested)
+    ? (requested as ApplicationTab)
+    : (APPLICATION_TABS.find((tab) => grouped[tab.key].length)?.key ?? 'upcoming');
 
   const retry = () => {
     setError('');

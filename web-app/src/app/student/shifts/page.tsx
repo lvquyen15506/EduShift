@@ -3,17 +3,18 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Alert, Button, Card, Empty, Input, Pagination, Select, Skeleton, Tag, message } from 'antd';
-import { CalendarOutlined, DollarOutlined, EnvironmentOutlined } from '@ant-design/icons';
+import { CalendarOutlined, DollarOutlined, EnvironmentOutlined, FilterOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
-import LocationMap from '@/components/LocationMap';
+import FitBadge from '@/components/student/FitBadge';
 import { apiList } from '@/lib/api-list';
 import { applicationApi, applicationStatus, type ApplicationStatus } from '@/lib/applications';
+import { directionsUrl, type ShiftFit } from '@/lib/shift-fit';
 import { formatShiftRange } from '@/lib/vn-time';
 
 const PAGE_SIZE = 12;
 const DEBOUNCE_MS = 400;
 
-type Shift = {
+type Shift = ShiftFit & {
   id: string;
   employer_id?: string;
   company_name?: string;
@@ -42,7 +43,9 @@ type Filters = {
   page: number;
 };
 
+const DEFAULT_SORT = 'match';
 const SORTS = [
+  { value: 'match', label: 'Hợp lịch nhất' },
   { value: 'start_time', label: 'Sắp diễn ra trước' },
   { value: 'rate_desc', label: 'Lương cao nhất' },
 ];
@@ -55,7 +58,9 @@ function readFilters(params: URLSearchParams): Filters {
     date_to: params.get('date_to') ?? '',
     min_rate: params.get('min_rate') ?? '',
     skill: params.get('skill') ?? '',
-    sort: params.get('sort') === 'rate_desc' ? 'rate_desc' : 'start_time',
+    sort: SORTS.some((sort) => sort.value === params.get('sort'))
+      ? (params.get('sort') as string)
+      : DEFAULT_SORT,
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -68,7 +73,7 @@ function toQuery(filters: Filters): URLSearchParams {
   if (filters.date_to) query.set('date_to', filters.date_to);
   if (filters.min_rate) query.set('min_rate', filters.min_rate);
   if (filters.skill.trim()) query.set('skill', filters.skill.trim());
-  if (filters.sort !== 'start_time') query.set('sort', filters.sort);
+  if (filters.sort !== DEFAULT_SORT) query.set('sort', filters.sort);
   if (filters.page > 1) query.set('page', String(filters.page));
   return query;
 }
@@ -76,6 +81,7 @@ function toQuery(filters: Filters): URLSearchParams {
 function apiPath(filters: Filters): string {
   const query = toQuery(filters);
   query.delete('page');
+  query.set('sort', filters.sort);
   query.set('limit', String(PAGE_SIZE));
   query.set('offset', String((filters.page - 1) * PAGE_SIZE));
   return '/api/shifts?' + query.toString();
@@ -96,6 +102,8 @@ function ShiftSearch() {
   const [draft, setDraft] = useState({ q: filters.q, skill: filters.skill, min_rate: filters.min_rate });
   const timer = useRef<number | undefined>(undefined);
   const key = apiPath(filters);
+  const extraFilters = Number(Boolean(filters.min_rate)) + Number(Boolean(filters.skill));
+  const [showMore, setShowMore] = useState(extraFilters > 0);
 
   const push = useCallback(
     (next: Filters) => {
@@ -197,9 +205,7 @@ function ShiftSearch() {
         <div>
           <span className="eyebrow">SINH VIÊN / TÌM CA LÀM</span>
           <h1>Ca làm phù hợp</h1>
-          <p>
-            Các ca đang tuyển và chưa bắt đầu. Dùng bộ lọc để tìm theo từ khoá, ngày, mức lương và kỹ năng.
-          </p>
+          <p>Ca hợp lịch học của bạn được xếp lên đầu. Ca trùng giờ học hoặc giờ bận được đánh dấu.</p>
         </div>
       </div>
       <form className="shift-filters" role="search" onSubmit={(event) => event.preventDefault()}>
@@ -233,28 +239,6 @@ function ShiftSearch() {
           />
         </div>
         <div className="filter-field">
-          <label htmlFor="shift-min-rate">Lương tối thiểu (₫/giờ)</label>
-          <Input
-            id="shift-min-rate"
-            type="number"
-            min={0}
-            step={5000}
-            inputMode="numeric"
-            value={draft.min_rate}
-            onChange={(event) => updateDraft({ min_rate: event.target.value })}
-          />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="shift-skill">Kỹ năng</label>
-          <Input
-            id="shift-skill"
-            allowClear
-            placeholder="Ví dụ: Phục vụ"
-            value={draft.skill}
-            onChange={(event) => updateDraft({ skill: event.target.value })}
-          />
-        </div>
-        <div className="filter-field">
           <label htmlFor="shift-sort">Sắp xếp</label>
           <Select
             id="shift-sort"
@@ -262,6 +246,41 @@ function ShiftSearch() {
             options={SORTS}
             onChange={(value) => update({ sort: value })}
           />
+        </div>
+        <div className="filter-field filter-more">
+          <Button
+            icon={<FilterOutlined />}
+            aria-expanded={showMore}
+            aria-controls="shift-more-filters"
+            onClick={() => setShowMore((open) => !open)}
+          >
+            {showMore ? 'Ẩn bớt bộ lọc' : 'Thêm bộ lọc'}
+            {extraFilters > 0 && <b className="filter-count">{extraFilters}</b>}
+          </Button>
+        </div>
+        <div id="shift-more-filters" className="shift-more-filters" hidden={!showMore}>
+          <div className="filter-field">
+            <label htmlFor="shift-min-rate">Lương tối thiểu (₫/giờ)</label>
+            <Input
+              id="shift-min-rate"
+              type="number"
+              min={0}
+              step={5000}
+              inputMode="numeric"
+              value={draft.min_rate}
+              onChange={(event) => updateDraft({ min_rate: event.target.value })}
+            />
+          </div>
+          <div className="filter-field">
+            <label htmlFor="shift-skill">Kỹ năng</label>
+            <Input
+              id="shift-skill"
+              allowClear
+              placeholder="Ví dụ: Phục vụ"
+              value={draft.skill}
+              onChange={(event) => updateDraft({ skill: event.target.value })}
+            />
+          </div>
         </div>
         {hasFilters && (
           <div className="filter-field filter-clear">
@@ -292,39 +311,47 @@ function ShiftSearch() {
           </p>
           <div className="role-cards">
             {rows.map((shift) => (
-              <Card key={shift.id} className="job-card">
-                {shift.application_status ? (
-                  <Tag color={applicationStatus(shift.application_status).color}>
-                    {applicationStatus(shift.application_status).label}
-                  </Tag>
-                ) : (
-                  <Tag color="green">Đang tuyển</Tag>
-                )}
+              <Card key={shift.id} className="job-card student-job-card">
+                <div className="job-card-top">
+                  {shift.application_status ? (
+                    <Tag color={applicationStatus(shift.application_status).color}>
+                      {applicationStatus(shift.application_status).label}
+                    </Tag>
+                  ) : (
+                    <FitBadge fit={shift} withReasons={false} />
+                  )}
+                </div>
                 <h3>{shift.title}</h3>
-                {shift.employer_id && (
+                {shift.employer_id ? (
                   <Link
-                    className="profile-inline-link"
+                    className="job-company"
+                    aria-label={'Xem hồ sơ doanh nghiệp ' + (shift.company_name ?? '')}
                     href={'/profiles/employer/' + encodeURIComponent(shift.employer_id)}
                   >
-                    Xem hồ sơ doanh nghiệp{shift.company_name ? ' · ' + shift.company_name : ''}
+                    {shift.company_name || 'Xem hồ sơ doanh nghiệp'}
                   </Link>
+                ) : (
+                  <span className="job-company">{shift.company_name}</span>
                 )}
-                <p>
-                  <EnvironmentOutlined /> {shift.location}
-                </p>
-                <LocationMap
-                  location={shift.location}
-                  latitude={shift.latitude}
-                  longitude={shift.longitude}
-                />
-                <div className="job-meta">
+                <div className="job-facts">
                   <span>
                     <CalendarOutlined /> {formatShiftRange(shift.start_time, shift.end_time)}
                   </span>
-                  <span>
+                  <strong>
                     <DollarOutlined /> {Number(shift.hourly_rate || 0).toLocaleString('vi-VN')} ₫/giờ
+                  </strong>
+                  <span className="job-place">
+                    <EnvironmentOutlined /> {shift.location}{' '}
+                    <a
+                      href={directionsUrl(shift.location, shift.latitude, shift.longitude)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Chỉ đường ↗
+                    </a>
                   </span>
                 </div>
+                {!shift.application_status && <FitBadge fit={shift} withBadge={false} />}
                 <div className="job-tags">
                   {shift.required_skills.map((skill) => (
                     <Tag key={skill}>{skill}</Tag>

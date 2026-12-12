@@ -49,7 +49,20 @@ export default function FollowedEmployers() {
             ))}
           </div>
         ) : (
-          <Empty description="Bạn chưa theo dõi doanh nghiệp nào" />
+          <Empty
+            description={
+              <>
+                Bạn chưa theo dõi doanh nghiệp nào.
+                <br />
+                Mở một ca, bấm vào tên doanh nghiệp rồi chọn <b>Theo dõi doanh nghiệp</b> để nhận tin khi họ
+                đăng ca mới.
+              </>
+            }
+          >
+            <Link href="/student/shifts" className="action-button primary">
+              Tìm ca để gặp doanh nghiệp
+            </Link>
+          </Empty>
         )}
       </div>
     </AppShell>

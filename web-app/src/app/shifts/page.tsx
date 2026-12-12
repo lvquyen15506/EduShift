@@ -2,15 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Alert, Button, Empty, Input, message, Skeleton, Tag } from 'antd';
-import {
-  CalendarOutlined,
-  EnvironmentOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  TeamOutlined,
-} from '@ant-design/icons';
+import { Alert, Button, Empty, Input, message, Modal, Skeleton, Tag } from 'antd';
+import { CalendarOutlined, EnvironmentOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import PostShiftButton from '@/components/employer/PostShiftButton';
 import { formatVnDateTime, parseApiDate } from '@/components/employer/vnTime';
 import { formatShiftEnd } from '@/lib/vn-time';
 import { api } from '@/lib/api';
@@ -67,6 +62,22 @@ export default function Shifts() {
     [rows, filter, search],
   );
 
+  /** Closing stops new applications and cancels open invitations, so it asks first; reopening does not. */
+  function askToggle(shift: Shift) {
+    if (shift.status === 'CLOSED') {
+      void toggleStatus(shift);
+      return;
+    }
+    Modal.confirm({
+      title: 'Đóng tuyển ca ' + shift.title + '?',
+      content:
+        'Sinh viên sẽ không ứng tuyển được nữa và các lời mời chưa trả lời bị huỷ. Ai đã nhận ca vẫn giữ ca. Bạn có thể mở lại sau.',
+      okText: 'Đóng tuyển',
+      cancelText: 'Giữ nguyên',
+      onOk: () => toggleStatus(shift),
+    });
+  }
+
   async function toggleStatus(shift: Shift) {
     if (saving || !['OPEN', 'FULL', 'CLOSED'].includes(shift.status)) return;
     setSaving(shift.id);
@@ -106,9 +117,7 @@ export default function Shifts() {
             <h1>Ca làm việc</h1>
             <p>Tạo và theo dõi các ca làm việc đang tuyển.</p>
           </div>
-          <Link href="/shifts/new" className="action-button primary">
-            <PlusOutlined /> Đăng ca mới
-          </Link>
+          <PostShiftButton />
         </div>
         {error && (
           <Alert
@@ -183,8 +192,8 @@ export default function Shifts() {
                     <Tag color={shift.status === 'OPEN' ? 'green' : 'default'}>
                       {labels[shift.status] || shift.status}
                     </Tag>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <Link href={'/candidates?shift_id=' + shift.id} className="candidate-link">
+                    <div className="shift-row-actions">
+                      <Link href={'/candidates?shift_id=' + shift.id} className="action-button primary small">
                         Xem ứng viên
                       </Link>
                       {parseApiDate(shift.start_time) > new Date() && (
@@ -195,9 +204,11 @@ export default function Shifts() {
                       {['OPEN', 'FULL', 'CLOSED'].includes(shift.status) && (
                         <Button
                           size="small"
+                          type="text"
+                          className="shift-row-toggle"
                           loading={saving === shift.id}
                           disabled={Boolean(saving)}
-                          onClick={() => void toggleStatus(shift)}
+                          onClick={() => askToggle(shift)}
                         >
                           {shift.status === 'CLOSED' ? 'Mở lại' : 'Đóng tuyển'}
                         </Button>

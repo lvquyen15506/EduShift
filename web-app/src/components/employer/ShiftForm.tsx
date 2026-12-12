@@ -1,11 +1,12 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Alert } from 'antd';
 import LocationPicker from '@/components/LocationPicker';
 import { ApiError } from '@/lib/api';
 import PostQuotaNote from './PostQuotaNote';
+import type { ShiftDraft } from './ShiftDraftPreview';
 import ShiftPreview from './ShiftPreview';
 import ShiftScheduleFields from './ShiftScheduleFields';
 import VerificationNotice, { useAwaitingVerification } from './VerificationNotice';
@@ -23,7 +24,28 @@ type Props = {
   /** One slot per chosen day, in order. Throw an Error to show its message above the form. */
   onSubmit: (details: ShiftDetails, slots: ShiftSlot[]) => Promise<void>;
   onCancel: () => void;
+  /** Called with what is typed so far, for a live preview next to the form. */
+  onDraftChange?: (draft: ShiftDraft) => void;
 };
+
+/** "Thứ Hai, 14/12/2026 · 18:00–22:00", or the number of days when posting on several. */
+function describeWhen(schedule: ReturnType<typeof useShiftSchedule>): string {
+  const hours = schedule.start && schedule.end ? `${schedule.start}–${schedule.end}` : '';
+  const days =
+    schedule.mode === 'multiple'
+      ? schedule.days.length
+        ? `${schedule.days.length} ngày`
+        : ''
+      : schedule.date
+        ? new Date(schedule.date + 'T00:00:00').toLocaleDateString('vi-VN', {
+            weekday: 'long',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          })
+        : '';
+  return [days, hours].filter(Boolean).join(' · ');
+}
 
 function parseCoordinates(
   latText: string,
@@ -78,7 +100,9 @@ export default function ShiftForm({
   savingLabel,
   onSubmit,
   onCancel,
+  onDraftChange,
 }: Props) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const errorBox = useRef<HTMLDivElement>(null);
@@ -91,6 +115,23 @@ export default function ShiftForm({
   const blocked = awaitingVerification || (multiple && missingPosts(quota, postCount) > 0);
 
   const outOfPosts = error instanceof ApiError && error.status === 402;
+
+  const when = describeWhen(schedule);
+  const reportDraft = useCallback(() => {
+    const form = formRef.current;
+    if (!form || !onDraftChange) return;
+    const data = new FormData(form);
+    onDraftChange({
+      title: text(data, 'title'),
+      location: text(data, 'location') || initial?.location || '',
+      hourlyRate: text(data, 'hourly_rate'),
+      workers: text(data, 'required_workers'),
+      skills: text(data, 'required_skills'),
+      when,
+    });
+  }, [onDraftChange, when, initial?.location]);
+  // The schedule fields are controlled, so they do not fire the form's input event in time.
+  useEffect(reportDraft, [reportDraft]);
 
   // The submit button is far below the message on a phone.
   useEffect(() => {
@@ -115,7 +156,7 @@ export default function ShiftForm({
   }
 
   return (
-    <form className="panel form-panel" onSubmit={submit}>
+    <form className="panel form-panel" onSubmit={submit} onInput={reportDraft} ref={formRef}>
       {awaitingVerification && <VerificationNotice />}
       {error && (
         <div ref={errorBox}>
@@ -137,8 +178,8 @@ export default function ShiftForm({
         />
       )}
       <div className="form-section">
-        <h2>Thông tin ca làm</h2>
-        <p>Thông tin này sẽ được hiển thị cho sinh viên phù hợp.</p>
+        <h2>Cần người làm gì, khi nào</h2>
+        <p>Giờ theo múi giờ Việt Nam (UTC+7).</p>
         <label>
           Tên vị trí
           <input
@@ -149,52 +190,6 @@ export default function ShiftForm({
             defaultValue={initial?.title}
           />
         </label>
-        <label>
-          Mô tả công việc
-          <textarea
-            name="description"
-            required
-            placeholder="Mô tả ngắn gọn công việc và yêu cầu..."
-            defaultValue={initial?.description ?? ''}
-          />
-        </label>
-        <div className="form-two">
-          {locked && initial ? (
-            <label>
-              Tên quán / địa chỉ
-              <input name="location" value={initial.location} readOnly disabled />
-            </label>
-          ) : (
-            <LocationPicker
-              initialLocation={initial?.location}
-              initialLatitude={initial?.latitude}
-              initialLongitude={initial?.longitude}
-            />
-          )}
-          <label>
-            Số lượng cần tuyển
-            <input
-              name="required_workers"
-              required
-              type="number"
-              min="1"
-              step="1"
-              defaultValue={initial?.required_workers ?? 1}
-            />
-          </label>
-        </div>
-        <label>
-          Kỹ năng cần có (ngăn cách bằng dấu phẩy)
-          <input
-            name="required_skills"
-            placeholder="Ví dụ: giao tiếp, phục vụ"
-            defaultValue={initial?.required_skills.join(', ')}
-          />
-        </label>
-      </div>
-      <div className="form-section">
-        <h2>Thời gian &amp; thu nhập</h2>
-        <p>Giờ theo múi giờ Việt Nam (UTC+7).</p>
         <ShiftScheduleFields schedule={schedule} allowMultiple={!initial} disabled={locked}>
           <label>
             Mức lương / giờ (VNĐ)
@@ -209,7 +204,53 @@ export default function ShiftForm({
             />
           </label>
         </ShiftScheduleFields>
+        <div className="form-two">
+          <label>
+            Số người cần tuyển
+            <input
+              name="required_workers"
+              required
+              type="number"
+              min="1"
+              step="1"
+              defaultValue={initial?.required_workers ?? 1}
+            />
+          </label>
+        </div>
         {multiple && <ShiftPreview slots={schedule.slots} error={schedule.error} />}
+      </div>
+      <div className="form-section">
+        <h2>Làm ở đâu, làm gì</h2>
+        <p>Địa chỉ giúp sinh viên ở gần được ưu tiên.</p>
+        {locked && initial ? (
+          <label>
+            Tên quán / địa chỉ
+            <input name="location" value={initial.location} readOnly disabled />
+          </label>
+        ) : (
+          <LocationPicker
+            initialLocation={initial?.location}
+            initialLatitude={initial?.latitude}
+            initialLongitude={initial?.longitude}
+          />
+        )}
+        <label>
+          Mô tả công việc
+          <textarea
+            name="description"
+            required
+            placeholder="Mô tả ngắn gọn công việc và yêu cầu..."
+            defaultValue={initial?.description ?? ''}
+          />
+        </label>
+        <label>
+          Kỹ năng cần có (ngăn cách bằng dấu phẩy)
+          <input
+            name="required_skills"
+            placeholder="Ví dụ: giao tiếp, phục vụ"
+            defaultValue={initial?.required_skills.join(', ')}
+          />
+        </label>
         {!initial && <PostQuotaNote id="post-quota" quota={quota} count={postCount} />}
       </div>
       <div className="form-actions">

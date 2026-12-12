@@ -89,6 +89,20 @@ export default function Pricing() {
       {error && <Alert type="error" title={error} style={{ marginBottom: 20 }} />}
       {!plans && !error && <Skeleton active />}
       {plans?.length === 0 && <Empty description="Chưa có gói đang bán" />}
+      {postsExhausted && plans && !plans.some((plan) => plan.code !== 'FREE') && (
+        <Alert
+          type="info"
+          showIcon
+          title="Hiện chưa mở bán gói trả phí"
+          description={
+            <>
+              Bạn đã dùng hết lượt miễn phí. Hãy <Link href="/support">liên hệ EduShift</Link> để được thêm
+              lượt đăng ca.
+            </>
+          }
+          style={{ marginBottom: 20 }}
+        />
+      )}
       <div className="pricing-grid">
         {plans?.map((plan) => (
           <Card
@@ -105,10 +119,22 @@ export default function Pricing() {
           >
             <div className="pricing-price">{money(plan.price)}</div>
             <p className="pricing-description">{plan.description}</p>
-            <div className="pricing-limit">
-              {plan.post_limit} lượt đăng ca
-              {plan.duration_days ? ` / ${plan.duration_days} ngày` : ' tổng cộng'}
-            </div>
+            <dl className="pricing-facts">
+              <div>
+                <dt>Lượt đăng</dt>
+                <dd>{plan.post_limit} ca</dd>
+              </div>
+              <div>
+                <dt>Thời hạn</dt>
+                <dd>{plan.duration_days ? `${plan.duration_days} ngày` : 'Không giới hạn'}</dd>
+              </div>
+              <div>
+                <dt>Giá mỗi ca</dt>
+                <dd>
+                  {plan.price ? money(Math.round(plan.price / Math.max(plan.post_limit, 1))) : 'Miễn phí'}
+                </dd>
+              </div>
+            </dl>
             {plan.code === 'FREE' && postsExhausted ? (
               <span className="pricing-button pricing-button-secondary" aria-disabled="true">
                 Đã dùng hết lượt đăng ca

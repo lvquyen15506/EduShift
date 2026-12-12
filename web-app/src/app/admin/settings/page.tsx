@@ -35,25 +35,50 @@ export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
+  // What the server holds, to know which fields were edited and enable the tab's single save button.
+  const [stored, setStored] = useState<Record<string, string>>({});
   useEffect(() => {
     api<Setting[]>('/api/admin/settings')
-      .then((rows) => setSettings(Object.fromEntries(rows.map((row) => [row.key, row]))))
+      .then((rows) => {
+        setSettings(Object.fromEntries(rows.map((row) => [row.key, row])));
+        setStored(Object.fromEntries(rows.map((row) => [row.key, row.value])));
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
   const update = (key: string, value: string) =>
     setSettings((current) => ({ ...current, [key]: { ...current[key], key, value } }));
-  const save = async (key: string, value = settings[key].value) => {
+  const put = async (key: string, value: string) => {
+    const row = await api<Setting>('/api/admin/settings/' + encodeURIComponent(key), {
+      method: 'PUT',
+      body: JSON.stringify({ value }),
+    });
+    setSettings((current) => ({ ...current, [key]: row }));
+    setStored((current) => ({ ...current, [key]: row.value }));
+    if (['brand_logo_url', 'brand_name', 'brand_tagline', 'seo_title'].includes(key))
+      publishBrandSettings(key === 'brand_logo_url' ? row.value : undefined);
+  };
+  /** The logo saves on its own as soon as it is picked or removed. */
+  const save = async (key: string, value: string) => {
     setSaving(key);
     try {
-      const row = await api<Setting>('/api/admin/settings/' + encodeURIComponent(key), {
-        method: 'PUT',
-        body: JSON.stringify({ value }),
-      });
-      setSettings((current) => ({ ...current, [key]: row }));
-      if (['brand_logo_url', 'brand_name', 'brand_tagline', 'seo_title'].includes(key))
-        publishBrandSettings(key === 'brand_logo_url' ? row.value : undefined);
+      await put(key, value);
       message.success('Đã lưu cấu hình');
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Không thể lưu');
+    } finally {
+      setSaving(null);
+    }
+  };
+  const edited = (keys: readonly string[]) =>
+    keys.filter((key) => key !== 'brand_logo_url' && settings[key] && settings[key].value !== stored[key]);
+  const saveGroup = async (group: string, keys: readonly string[]) => {
+    const changed = edited(keys);
+    if (!changed.length) return;
+    setSaving(group);
+    try {
+      for (const key of changed) await put(key, settings[key].value);
+      message.success(`Đã lưu ${changed.length} mục`);
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'Không thể lưu');
     } finally {
@@ -148,11 +173,6 @@ export default function AdminSettingsPage() {
           ) : (
             <Input id={inputId} value={row.value} onChange={(e) => update(key, e.target.value)} />
           )}
-          {!isLogo && (
-            <Button type="primary" loading={saving === key} onClick={() => void save(key)}>
-              Lưu thay đổi
-            </Button>
-          )}
         </Space>
       </Card>
     );
@@ -161,13 +181,30 @@ export default function AdminSettingsPage() {
     key,
     label: group.label,
     children: (
-      <Row gutter={[16, 16]}>
-        {group.keys.map((settingKey) => (
-          <Col xs={24} md={12} key={settingKey}>
-            {panel(settingKey)}
-          </Col>
-        ))}
-      </Row>
+      <>
+        <Row gutter={[16, 16]}>
+          {group.keys.map((settingKey) => (
+            <Col xs={24} md={12} key={settingKey}>
+              {panel(settingKey)}
+            </Col>
+          ))}
+        </Row>
+        <div className="admin-settings-save">
+          <Button
+            type="primary"
+            disabled={!edited(group.keys).length}
+            loading={saving === key}
+            onClick={() => void saveGroup(key, group.keys)}
+          >
+            Lưu thay đổi
+          </Button>
+          <span>
+            {edited(group.keys).length
+              ? `${edited(group.keys).length} mục chưa lưu`
+              : 'Không có thay đổi chưa lưu'}
+          </span>
+        </div>
+      </>
     ),
   }));
   return (

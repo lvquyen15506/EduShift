@@ -2,7 +2,7 @@ import re
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -26,6 +26,7 @@ from ..services.notifications import (
     validate_notification_template,
 )
 from ..services.shifts import shift_dict
+from ..services.stats import admin_weekly
 
 router = APIRouter()
 
@@ -42,8 +43,16 @@ def admin_dashboard(user: models.User = Depends(require_role('ADMIN')), db: Sess
             'applications': db.query(models.Application)
             .filter(models.Application.status != 'WITHDRAWN')
             .count(),
+            # Same rule as the "Chờ duyệt" filter on the accounts page: removed accounts are not waiting.
             'unverified_employers': db.query(models.Employer)
-            .filter(models.Employer.is_verified.is_(False))
+            .join(models.User, models.User.id == models.Employer.user_id)
+            .filter(models.Employer.is_verified.is_(False), models.User.deleted_at.is_(None))
+            .count(),
+            'simulated_employers': db.query(models.Employer)
+            .filter(models.Employer.is_simulated.is_(True))
+            .count(),
+            'leave_requests': db.query(models.Application)
+            .filter(models.Application.status == 'LEAVE_REQUESTED')
             .count(),
         },
         'recent_users': [
@@ -356,3 +365,14 @@ def verify_employer(
     )
     db.commit()
     return {'id': str(employer_id), 'is_verified': employer.is_verified}
+
+
+@router.get('/api/admin/stats/weekly')
+def admin_weekly_stats(
+    weeks: int = Query(default=8, ge=2, le=26),
+    include_simulated: bool = False,
+    user: models.User = Depends(require_role('ADMIN')),
+    db: Session = Depends(get_db),
+):
+    """New accounts and shifts per week, and the hiring funnel; demo businesses left out unless asked."""
+    return admin_weekly(db, weeks, include_simulated)

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AppShell from '@/components/AppShell';
 import PostedShiftsPanel from '@/components/employer/PostedShiftsPanel';
+import ShiftDraftPreview, { EMPTY_DRAFT, type ShiftDraft } from '@/components/employer/ShiftDraftPreview';
 import ShiftForm from '@/components/employer/ShiftForm';
 import type { ShiftDetails, ShiftSlot } from '@/components/employer/types';
 import { api } from '@/lib/api';
@@ -17,6 +18,7 @@ function post<T>(path: string, body: object): Promise<T> {
 export default function NewShift() {
   const router = useRouter();
   const [posted, setPosted] = useState<BulkResult | null>(null);
+  const [draft, setDraft] = useState<ShiftDraft>(EMPTY_DRAFT);
 
   async function create(details: ShiftDetails, slots: ShiftSlot[]) {
     if (slots.length > 1) {
@@ -49,25 +51,10 @@ export default function NewShift() {
             savingLabel="Đang đăng ca..."
             onSubmit={create}
             onCancel={() => router.back()}
+            onDraftChange={setDraft}
           />
         )}
-        <aside className="panel form-aside">
-          <span className="aside-icon">✦</span>
-          <h2>Matching tự động</h2>
-          <p>EduShift lọc ứng viên dựa trên lịch rảnh và kỹ năng phù hợp.</p>
-          <div className="aside-item">
-            <b>✓</b>
-            <span>Không xung đột lịch học</span>
-          </div>
-          <div className="aside-item">
-            <b>✓</b>
-            <span>Hiển thị Match Score</span>
-          </div>
-          <div className="aside-item">
-            <b>✓</b>
-            <span>Bảo vệ thông tin lịch cá nhân</span>
-          </div>
-        </aside>
+        {!posted && <ShiftDraftPreview draft={draft} />}
       </div>
     </AppShell>
   );

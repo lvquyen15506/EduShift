@@ -183,6 +183,17 @@
   color: #60429a;
   background: #eee8ff;
 }
+.applications-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 20px !important;
+  font-size: 13px;
+}
+.applications-empty span {
+  color: var(--muted);
+}
 .applications-panel {
   margin: 18px 0;
   padding-bottom: 8px;
@@ -216,7 +227,7 @@
 .application-row small {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .schedule-list-item > div {
   flex: 1;
@@ -313,5 +324,40 @@
   }
   .schedule-list-item .ant-tag {
     display: none;
+  }
+}
+
+/* Phones: the week becomes a list of days, so all seven fit without sideways scrolling. */
+@media (max-width: 600px) {
+  .schedule-week-scroll {
+    overflow-x: visible;
+  }
+  .schedule-week {
+    display: block;
+    min-width: 0;
+  }
+  .schedule-day {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .schedule-day:last-child {
+    border-bottom: 0;
+  }
+  .schedule-day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    border-bottom: 0;
+  }
+  .schedule-day-events {
+    padding: 8px 10px 8px 0;
+  }
+  .schedule-day-empty {
+    display: block;
+    padding: 6px 0;
+    font-size: 12px;
   }
 }

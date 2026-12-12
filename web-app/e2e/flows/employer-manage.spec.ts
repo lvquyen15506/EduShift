@@ -64,6 +64,12 @@ test.describe('Flow: employer manages shifts and account', () => {
       const row = page.locator('.table-row', { hasText: prefix });
       await expect(row).toContainText('Đã đủ người');
       await row.getByRole('button', { name: 'Đóng tuyển' }).click();
+      const confirm = page.getByRole('dialog');
+      await expect(confirm).toContainText('Ai đã nhận ca vẫn giữ ca');
+      await confirm.getByRole('button', { name: 'Giữ nguyên' }).click();
+      await expect(row).toContainText('Đã đủ người');
+      await row.getByRole('button', { name: 'Đóng tuyển' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Đóng tuyển' }).click();
       await expect(page.getByText('Sinh viên đã nhận vẫn giữ ca.')).toBeVisible();
       await expect(row).toContainText('Đã đóng tuyển');
       await page.goto('/dashboard', { waitUntil: 'networkidle' });
@@ -157,6 +163,7 @@ test.describe('Flow: employer manages shifts and account', () => {
     try {
       await loginViaUi(page, student.email, PASSWORD);
       await page.goto('/profile', { waitUntil: 'networkidle' });
+      await page.getByRole('tab', { name: 'Bảo mật' }).click();
 
       await page.getByLabel('Mật khẩu hiện tại', { exact: true }).fill('SaiMatKhau123');
       await page.getByLabel('Mật khẩu mới', { exact: true }).fill(newPassword);

@@ -105,7 +105,7 @@ export default function AdminPlans() {
           <div>
             <span className="eyebrow">QUẢN TRỊ / BẢNG GIÁ</span>
             <h1>Gói đăng ca</h1>
-            <p>Giá và hạn mức được áp dụng từ server. Giao dịch cũ giữ điều khoản tại lúc mua.</p>
+            <p>Giá và số lượt áp dụng cho các lần mua mới. Gói đã mua giữ nguyên điều khoản lúc mua.</p>
           </div>
           <Button type="primary" onClick={() => show(null)}>
             Thêm gói

@@ -115,7 +115,7 @@ export default function Candidates() {
       <div className="role-page employer-page">
         <div className="role-heading">
           <div>
-            <span className="eyebrow">THUẬT TOÁN KHỚP LỆNH EDUMATCH</span>
+            <span className="eyebrow">GỢI Ý CỦA EDUSHIFT</span>
             <h1>Ứng viên phù hợp</h1>
             <p>EduShift tìm sinh viên có lịch rảnh và kỹ năng phù hợp với ca của bạn.</p>
           </div>
@@ -158,11 +158,11 @@ export default function Candidates() {
               <div className="candidate-context-stats">
                 <div>
                   <strong>{rows?.length ?? '…'}</strong>
-                  <small>Sẵn sàng</small>
+                  <small>Ứng viên rảnh</small>
                 </div>
                 <div>
                   <strong>{rows?.filter((row) => row.match_score >= 90).length ?? '…'}</strong>
-                  <small>Khớp ≥90%</small>
+                  <small>Phù hợp từ 90%</small>
                 </div>
               </div>
             </div>
@@ -185,7 +185,7 @@ export default function Candidates() {
                     Tất cả ứng viên <b>{rows.length}</b>
                   </button>
                   <button className={filter === 'high' ? 'active' : ''} onClick={() => setFilter('high')}>
-                    Match cao <b>{rows.filter((row) => row.match_score >= 90).length}</b>
+                    Phù hợp từ 90% <b>{rows.filter((row) => row.match_score >= 90).length}</b>
                   </button>
                 </div>
                 <div className="candidate-layout">

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Avatar, Button, Card, Input, Modal, Skeleton } from 'antd';
+import { Alert, Avatar, Button, Card, Input, Modal, Skeleton, Tabs } from 'antd';
 import {
   CameraOutlined,
   DeleteOutlined,
@@ -74,6 +74,16 @@ async function cropAvatar(file: File) {
   }
 }
 
+/** Lists typed as "a,b ,c" are shown and saved as "a, b, c". */
+function tidy(key: string, value: string): string {
+  if (key !== 'skills') return value;
+  return value
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(null);
@@ -98,7 +108,7 @@ export default function ProfilePage() {
         const values: Record<string, string> = { username: data.username || '', email: data.email || '' };
         for (const field of roleFields[data.role]) {
           const value = data.profile?.[field.key as keyof NonNullable<Account['profile']>];
-          values[field.key] = typeof value === 'string' ? value : '';
+          values[field.key] = typeof value === 'string' ? tidy(field.key, value) : '';
         }
         setFields(values);
       })
@@ -127,7 +137,8 @@ export default function ProfilePage() {
       username: fields.username?.trim() || null,
       email: fields.email?.trim() || null,
     };
-    for (const field of roleFields[account.role]) payload[field.key] = fields[field.key]?.trim() || '';
+    for (const field of roleFields[account.role])
+      payload[field.key] = tidy(field.key, fields[field.key]?.trim() || '');
     try {
       saved(
         await api<Account>('/api/auth/profile', { method: 'PATCH', body: JSON.stringify(payload) }),
@@ -299,113 +310,146 @@ export default function ProfilePage() {
                 <small>Ảnh JPG, PNG hoặc WebP. Ảnh sẽ được cắt vuông trước khi lưu.</small>
               </Card>
               <Card className="profile-form-card">
-                <form onSubmit={save}>
-                  <h2>Thông tin tài khoản</h2>
-                  <div className="profile-form-row">
-                    <label>
-                      Tên đăng nhập
-                      <input
-                        value={fields.username || ''}
-                        maxLength={80}
-                        onChange={(event) => setFields({ ...fields, username: event.target.value })}
-                      />
-                    </label>
-                    <label>
-                      Email
-                      <input
-                        type="email"
-                        value={fields.email || ''}
-                        onChange={(event) => setFields({ ...fields, email: event.target.value })}
-                      />
-                    </label>
-                  </div>
-                  {roleFields[account.role].length > 0 && (
-                    <h2>{account.role === 'STUDENT' ? 'Thông tin sinh viên' : 'Thông tin doanh nghiệp'}</h2>
-                  )}
-                  <div className="profile-form-row">
-                    {roleFields[account.role]
-                      .filter((field) => field.key !== 'tax_code' || !account.profile?.is_simulated)
-                      .map((field) => (
-                        <label key={field.key}>
-                          {field.label}
-                          <input
-                            value={fields[field.key] || ''}
-                            maxLength={field.max}
-                            required={field.required}
-                            onChange={(event) => setFields({ ...fields, [field.key]: event.target.value })}
-                          />
-                        </label>
-                      ))}
-                  </div>
-                  <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>
-                    Lưu thay đổi
-                  </Button>
-                </form>
-                <ChangePasswordForm />
-                <div
-                  className="profile-security-section"
-                  style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line)' }}
-                >
-                  <h2 style={{ marginTop: 0 }}>Bảo mật phiên đăng nhập</h2>
-                  <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
-                    Đăng xuất tài khoản khỏi tất cả trình duyệt và thiết bị di động đang hoạt động.
-                  </p>
-                  <Button
-                    danger
-                    icon={<LogoutOutlined />}
-                    loading={loggingOutAll}
-                    onClick={() => {
-                      void logoutAllDevices();
-                    }}
-                  >
-                    Đăng xuất mọi thiết bị
-                  </Button>
-                </div>
-                <div
-                  className="profile-security-section"
-                  style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line)' }}
-                >
-                  <h2 style={{ marginTop: 0 }}>Dữ liệu cá nhân</h2>
-                  <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
-                    Tải về bản sao dữ liệu của bạn (JSON) theo quyền truy cập dữ liệu cá nhân.
-                  </p>
-                  <Button
-                    icon={<DownloadOutlined />}
-                    loading={exporting}
-                    onClick={() => {
-                      void exportData();
-                    }}
-                  >
-                    Tải dữ liệu của tôi
-                  </Button>
-                </div>
-                <div
-                  className="profile-danger-zone"
-                  style={{
-                    marginTop: 24,
-                    padding: 16,
-                    border: '1px solid #ff4d4f',
-                    borderRadius: 10,
-                  }}
-                >
-                  <h2 style={{ marginTop: 0, color: '#cf1322' }}>Vùng nguy hiểm</h2>
-                  <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
-                    Xoá tài khoản sẽ xoá thông tin cá nhân, ảnh, lịch và thông báo, rồi đăng xuất mọi thiết
-                    bị. Lịch sử ca và đánh giá được giữ ở dạng ẩn danh. Hành động này không thể hoàn tác.
-                  </p>
-                  <Button
-                    danger
-                    type="primary"
-                    icon={<DeleteOutlined />}
-                    onClick={() => {
-                      setDeletePassword('');
-                      setDeleteError('');
-                      setDeleteOpen(true);
-                    }}
-                  >
-                    Xoá tài khoản
-                  </Button>
-                </div>
+                <Tabs
+                  className="profile-tabs"
+                  items={[
+                    {
+                      key: 'info',
+                      label: 'Thông tin',
+                      children: (
+                        <>
+                          <form onSubmit={save}>
+                            <h2 style={{ marginTop: 0 }}>Thông tin tài khoản</h2>
+                            <div className="profile-form-row">
+                              <label>
+                                Tên đăng nhập
+                                <input
+                                  value={fields.username || ''}
+                                  maxLength={80}
+                                  onChange={(event) => setFields({ ...fields, username: event.target.value })}
+                                />
+                              </label>
+                              <label>
+                                Email
+                                <input
+                                  type="email"
+                                  value={fields.email || ''}
+                                  onChange={(event) => setFields({ ...fields, email: event.target.value })}
+                                />
+                              </label>
+                            </div>
+                            {roleFields[account.role].length > 0 && (
+                              <h2>
+                                {account.role === 'STUDENT'
+                                  ? 'Thông tin sinh viên'
+                                  : 'Thông tin doanh nghiệp'}
+                              </h2>
+                            )}
+                            <div className="profile-form-row">
+                              {roleFields[account.role]
+                                .filter((field) => field.key !== 'tax_code' || !account.profile?.is_simulated)
+                                .map((field) => (
+                                  <label key={field.key}>
+                                    {field.label}
+                                    <input
+                                      value={fields[field.key] || ''}
+                                      maxLength={field.max}
+                                      required={field.required}
+                                      onChange={(event) =>
+                                        setFields({ ...fields, [field.key]: event.target.value })
+                                      }
+                                    />
+                                  </label>
+                                ))}
+                            </div>
+                            <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>
+                              Lưu thay đổi
+                            </Button>
+                          </form>
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'security',
+                      label: 'Bảo mật',
+                      children: (
+                        <>
+                          <ChangePasswordForm />
+                          <div
+                            className="profile-security-section"
+                            style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line)' }}
+                          >
+                            <h2 style={{ marginTop: 0 }}>Bảo mật phiên đăng nhập</h2>
+                            <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
+                              Đăng xuất tài khoản khỏi tất cả trình duyệt và thiết bị di động đang hoạt động.
+                            </p>
+                            <Button
+                              danger
+                              icon={<LogoutOutlined />}
+                              loading={loggingOutAll}
+                              onClick={() => {
+                                void logoutAllDevices();
+                              }}
+                            >
+                              Đăng xuất mọi thiết bị
+                            </Button>
+                          </div>
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'data',
+                      label: 'Dữ liệu & tài khoản',
+                      children: (
+                        <>
+                          <div className="profile-security-section" style={{ marginTop: 0 }}>
+                            <h2 style={{ marginTop: 0 }}>Dữ liệu cá nhân</h2>
+                            <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
+                              Tải về bản sao dữ liệu của bạn (JSON) theo quyền truy cập dữ liệu cá nhân.
+                            </p>
+                            <Button
+                              icon={<DownloadOutlined />}
+                              loading={exporting}
+                              onClick={() => {
+                                void exportData();
+                              }}
+                            >
+                              Tải dữ liệu của tôi
+                            </Button>
+                          </div>
+                          <div
+                            className="profile-danger-zone"
+                            style={{
+                              marginTop: 24,
+                              padding: 16,
+                              border: '1px solid #ff4d4f',
+                              borderRadius: 10,
+                            }}
+                          >
+                            <h2 style={{ marginTop: 0, color: '#cf1322' }}>Vùng nguy hiểm</h2>
+                            <p style={{ margin: '0 0 14px', color: 'var(--muted)', fontSize: 13 }}>
+                              Xoá tài khoản sẽ xoá thông tin cá nhân, ảnh, lịch và thông báo, rồi đăng xuất
+                              mọi thiết bị. Lịch sử ca và đánh giá được giữ ở dạng ẩn danh. Hành động này
+                              không thể hoàn tác.
+                            </p>
+                            <Button
+                              danger
+                              type="primary"
+                              icon={<DeleteOutlined />}
+                              onClick={() => {
+                                setDeletePassword('');
+                                setDeleteError('');
+                                setDeleteOpen(true);
+                              }}
+                            >
+                              Xoá tài khoản
+                            </Button>
+                          </div>
+                        </>
+                      ),
+                    },
+                  ]}
+                />
                 <Modal
                   title="Xoá tài khoản vĩnh viễn?"
                   open={deleteOpen}

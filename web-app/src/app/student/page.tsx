@@ -10,9 +10,11 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
+import FitBadge from '@/components/student/FitBadge';
+import type { ShiftFit } from '@/lib/shift-fit';
 import { api } from '@/lib/api';
 import { formatDateTime, overnightEnd } from '@/lib/vn-time';
-type Shift = {
+type Shift = ShiftFit & {
   id: string;
   title: string;
   location: string;
@@ -22,9 +24,48 @@ type Shift = {
   required_skills: string[];
 };
 type Data = {
-  stats: { available_shifts: number; pending_applications: number; accepted_applications: number };
+  stats: {
+    available_shifts: number;
+    pending_applications: number;
+    accepted_applications: number;
+    schedule_declared?: boolean;
+    week?: { study: number; busy: number; free: number };
+  };
   recommended_shifts: Shift[];
 };
+/** This week at a glance, or a nudge to declare a timetable so suggestions can be trusted. */
+function WeekSummary({ stats }: { stats: Data['stats'] }) {
+  if (!stats.week) return null;
+  if (!stats.schedule_declared)
+    return (
+      <div className="week-summary week-empty">
+        <b>Bạn chưa khai báo lịch học</b>
+        <span>Thêm lịch để EduShift loại các ca trùng giờ học.</span>
+        <Link href="/student/schedule" className="action-button primary">
+          Khai báo lịch
+        </Link>
+      </div>
+    );
+  const { study, busy, free } = stats.week;
+  return (
+    <div className="week-summary">
+      <b>Tuần này của bạn</b>
+      <ul>
+        <li>
+          <i className="dot study" /> {study} buổi học
+        </li>
+        <li>
+          <i className="dot busy" /> {busy} lúc bận
+        </li>
+        <li>
+          <i className="dot free" /> {free} lúc rảnh
+        </li>
+      </ul>
+      <Link href="/student/schedule">Cập nhật lịch →</Link>
+    </div>
+  );
+}
+
 export default function StudentHome() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -40,7 +81,7 @@ export default function StudentHome() {
           <div>
             <span className="eyebrow">BẢNG ĐIỀU KHIỂN SINH VIÊN</span>
             <h1>Chọn ca vừa lịch học của bạn</h1>
-            <p>Việc làm theo ca, thông tin rõ ràng và chủ động thời gian.</p>
+            <p>EduShift chỉ gợi ý ca không trùng giờ học và giờ bận bạn đã khai báo.</p>
             <div className="student-hero-actions">
               <Link href="/student/shifts" className="action-button primary">
                 <SearchOutlined /> Khám phá ca làm
@@ -50,10 +91,7 @@ export default function StudentHome() {
               </Link>
             </div>
           </div>
-          <div className="hero-symbol">
-            <CalendarOutlined />
-            <span>Lịch học của bạn là ưu tiên</span>
-          </div>
+          {data && <WeekSummary stats={data.stats} />}
         </div>
         {error && <Alert type="error" title={error} />}
         {!data ? (
@@ -67,9 +105,9 @@ export default function StudentHome() {
                 <div className="metric-icon pink">
                   <SearchOutlined />
                 </div>
-                <small>Ca đang mở</small>
+                <small>Ca hợp lịch của bạn</small>
                 <strong>{data.stats.available_shifts}</strong>
-                <span>Cơ hội đang chờ bạn</span>
+                <span>Không trùng giờ học, giờ bận</span>
               </Card>
               <Card>
                 <div className="metric-icon yellow">
@@ -91,8 +129,8 @@ export default function StudentHome() {
             <div className="role-section-head">
               <div>
                 <span className="eyebrow">DÀNH CHO BẠN</span>
-                <h2>Ca làm đang tuyển</h2>
-                <p>Chọn vị trí phù hợp và xem đầy đủ thông tin trước khi ứng tuyển.</p>
+                <h2>Ca hợp với bạn nhất</h2>
+                <p>Xếp theo mức phù hợp với lịch, kỹ năng và khoảng cách.</p>
               </div>
               <Link href="/student/shifts">
                 Xem tất cả <ArrowRightOutlined />
@@ -102,7 +140,6 @@ export default function StudentHome() {
               {data.recommended_shifts.length ? (
                 data.recommended_shifts.map((shift) => (
                   <Card key={shift.id} className="job-card">
-                    <Tag color="magenta">Đang tuyển</Tag>
                     <h3>{shift.title}</h3>
                     <p>{shift.location}</p>
                     <div className="job-meta">
@@ -117,13 +154,21 @@ export default function StudentHome() {
                         <Tag key={skill}>{skill}</Tag>
                       ))}
                     </div>
-                    <Link href="/student/shifts" className="action-button secondary block-link">
+                    <FitBadge fit={shift} />
+                    <Link
+                      href={'/student/shifts/' + encodeURIComponent(shift.id)}
+                      className="action-button secondary block-link"
+                    >
                       Xem ca làm <ArrowRightOutlined />
                     </Link>
                   </Card>
                 ))
               ) : (
-                <Empty description="Chưa có ca làm đang mở" />
+                <Empty description="Chưa có ca nào hợp lịch của bạn">
+                  <Link href="/student/shifts" className="action-button secondary">
+                    Xem tất cả ca
+                  </Link>
+                </Empty>
               )}
             </div>
           </>

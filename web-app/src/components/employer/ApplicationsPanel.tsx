@@ -154,6 +154,15 @@ export default function ApplicationsPanel({ applications, actions, shift, closed
   const seats = seatsLeft(shift.required_workers, items ?? []);
   const busy = Boolean(actions.busyId);
 
+  // Nothing to act on: one line, so the candidates below stay in view.
+  if (items && !items.length)
+    return (
+      <section className="panel applications-panel applications-empty" aria-label="Đơn và lời mời">
+        <b>Đơn và lời mời</b>
+        <span>Chưa có đơn hoặc lời mời cho ca này. Mời ứng viên phù hợp ở danh sách bên dưới.</span>
+      </section>
+    );
+
   return (
     <section className="panel applications-panel">
       <div className="panel-heading">
@@ -208,7 +217,7 @@ export default function ApplicationsPanel({ applications, actions, shift, closed
                       </a>
                     </b>
                     <small>
-                      {item.university || 'Sinh viên EduShift'} · Match {item.match_score}%
+                      {item.university || 'Sinh viên EduShift'} · Phù hợp {item.match_score}%
                     </small>
                     <ApplicationNote item={item} />
                   </div>

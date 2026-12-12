@@ -12,6 +12,7 @@ GET /api/admin/payments/{payment_id}
 GET /api/admin/plans
 GET /api/admin/settings
 GET /api/admin/shifts
+GET /api/admin/stats/weekly
 GET /api/admin/users
 GET /api/admin/users/{target_id}
 GET /api/auth/me
@@ -21,6 +22,7 @@ GET /api/dashboard
 GET /api/employer/payments
 GET /api/employer/payments/{payment_id}
 GET /api/employer/plan
+GET /api/employer/stats/weekly
 GET /api/employers/{employer_id}/profile
 GET /api/health
 GET /api/me/export

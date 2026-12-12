@@ -24,6 +24,20 @@ export default function EmployerPlan() {
     <Card style={{ marginBottom: 24 }} title="Gói đăng ca">
       {error && <Alert type="error" title={error} />}
       {!info && !error && <Skeleton active paragraph={{ rows: 1 }} />}
+      {info?.posts_remaining === 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          title="Bạn đã dùng hết lượt đăng ca"
+          description="Mua thêm lượt để tiếp tục đăng ca. Các ca đang tuyển vẫn hoạt động bình thường."
+          action={
+            <Link href="/pricing" className="action-button primary">
+              Mua thêm lượt
+            </Link>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {info && (
         <div
           style={{
@@ -43,9 +57,7 @@ export default function EmployerPlan() {
           </div>
           <div className="plan-card-links">
             <Link href="/payments">Lịch sử mua gói</Link>
-            <Link href="/pricing">
-              {info.posts_remaining === 0 ? 'Đã hết lượt — xem gói →' : 'Xem bảng giá →'}
-            </Link>
+            <Link href="/pricing">Xem bảng giá →</Link>
           </div>
         </div>
       )}

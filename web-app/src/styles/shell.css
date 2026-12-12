@@ -377,7 +377,7 @@
 .table-head {
   color: #987a84;
   background: #fff8fa;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.4px;
 }
@@ -392,7 +392,7 @@
 .table-row > div small {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .form-layout {
   display: grid;
@@ -426,7 +426,7 @@
   display: block;
   margin-top: 15px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 .form-section input,
@@ -455,6 +455,31 @@
   display: flex;
   justify-content: flex-end;
   gap: 9px;
+}
+.shift-draft-preview {
+  position: sticky;
+  top: 88px;
+}
+.shift-draft-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 13px;
+}
+.shift-draft-card .ant-tag {
+  justify-self: start;
+}
+.shift-draft-card h3 {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.shift-draft-card span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .form-aside {
   align-self: start;
@@ -728,4 +753,9 @@
   .toast-banner span {
     width: 100%;
   }
+}
+
+/* Room for the floating assistant button on every role, so it never covers the last row. */
+.product-content {
+  padding-bottom: 96px;
 }
