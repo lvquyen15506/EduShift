@@ -32,7 +32,6 @@ type Data = {
   stats: { open_shifts: number; new_applications: number; upcoming_shifts: number; fill_rate: number };
   recent_shifts: Shift[];
   top_candidates: Candidate[];
-  activity_7_days: { date: string; applications: number }[];
   upcoming_schedule: Shift[];
 };
 const statusLabel: Record<string, string> = {
@@ -200,37 +199,6 @@ export default function Dashboard() {
               </Card>
             </div>
             <div className="dashboard-extras">
-              <Card className="dashboard-panel">
-                <div className="panel-heading compact">
-                  <div>
-                    <h2>Đơn ứng tuyển 7 ngày</h2>
-                    <p>Số đơn gửi đến các ca của bạn theo ngày UTC</p>
-                  </div>
-                </div>
-                <div className="activity-bars">
-                  {data.activity_7_days.map((day) => (
-                    <div className="activity-day" key={day.date}>
-                      <strong>{day.applications}</strong>
-                      <div className="activity-track">
-                        <span
-                          style={{
-                            height:
-                              Math.max(
-                                6,
-                                (day.applications /
-                                  Math.max(1, ...data.activity_7_days.map((item) => item.applications))) *
-                                  100,
-                              ) + '%',
-                          }}
-                        />
-                      </div>
-                      <small>
-                        {new Date(day.date + 'T00:00:00').toLocaleDateString('vi-VN', { weekday: 'short' })}
-                      </small>
-                    </div>
-                  ))}
-                </div>
-              </Card>
               <Card className="dashboard-panel">
                 <div className="panel-heading compact">
                   <div>

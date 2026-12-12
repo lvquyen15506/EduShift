@@ -30,7 +30,9 @@ export default function AdminCharts() {
         <span>
           {withDemo
             ? 'Đang tính cả ca và doanh nghiệp mô phỏng'
-            : `Chỉ số liệu thật (đã loại ${data.simulated_employers} doanh nghiệp mô phỏng)`}
+            : data.simulated_employers
+              ? `Chỉ số liệu thật (đã loại ${data.simulated_employers} doanh nghiệp mô phỏng)`
+              : 'Chưa có doanh nghiệp mô phỏng, mọi số liệu đều là thật'}
         </span>
       </div>
       <section className="chart-grid" aria-label="Biểu đồ nền tảng">

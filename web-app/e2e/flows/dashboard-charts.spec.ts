@@ -10,7 +10,11 @@ test.describe('Flow: dashboard charts', () => {
       const charts = page.getByRole('region', { name: 'Biểu đồ nền tảng' });
       await expect(charts.getByText('Tăng trưởng mỗi tuần, 8 tuần')).toBeVisible();
       await expect(charts.getByText('Hiệu quả ghép ca, 8 tuần')).toBeVisible();
-      await expect(page.getByText(/Chỉ số liệu thật/)).toBeVisible();
+      // Never "đã loại 0": with no demo businesses the line says so plainly.
+      await expect(
+        page.getByText(/Chỉ số liệu thật \(đã loại [1-9]|Chưa có doanh nghiệp mô phỏng/),
+      ).toBeVisible();
+      await expect(page.getByText(/đã loại 0 /)).toHaveCount(0);
       const reply = page.waitForResponse((response) => response.url().includes('include_simulated=true'));
       await page.getByRole('switch').click();
       await reply;
@@ -28,6 +32,9 @@ test.describe('Flow: dashboard charts', () => {
       const charts = page.getByRole('region', { name: 'Biểu đồ tuyển dụng' });
       await expect(charts.getByText('Chỗ cần tuyển và chỗ đã có người, 8 tuần')).toBeVisible();
       await expect(charts.getByText('Từ đơn đến ca hoàn thành, 8 tuần')).toBeVisible();
+      // The old 7-day bars (counted by UTC day) were replaced by the weekly charts.
+      await expect(page.getByText('Đơn ứng tuyển 7 ngày')).toHaveCount(0);
+      await expect(page.getByText('Lịch ca sắp tới')).toBeVisible();
     } finally {
       await context.close();
     }
