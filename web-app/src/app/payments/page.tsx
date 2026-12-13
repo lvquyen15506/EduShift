@@ -11,6 +11,8 @@ type Payment = {
   id: string;
   order_code: string | null;
   is_mock: boolean;
+  kind: 'PLAN' | 'TOPUP';
+  paid_with_balance: boolean;
   plan_name: string;
   amount: number;
   status: string;
@@ -54,12 +56,17 @@ export default function Payments() {
         <div className="role-heading">
           <div>
             <span className="eyebrow">DOANH NGHIỆP / THANH TOÁN</span>
-            <h1>Lịch sử mua gói</h1>
-            <p>Các đơn mua gói đăng ca của doanh nghiệp bạn.</p>
+            <h1>Lịch sử thanh toán</h1>
+            <p>Các đơn mua gói và nạp số dư của doanh nghiệp bạn.</p>
           </div>
-          <Link href="/pricing" className="action-button primary">
-            Xem bảng giá
-          </Link>
+          <div className="heading-actions">
+            <Link href="/wallet" className="action-button secondary">
+              Số dư
+            </Link>
+            <Link href="/pricing" className="action-button primary">
+              Xem bảng giá
+            </Link>
+          </div>
         </div>
         {error && (
           <Alert
@@ -85,7 +92,7 @@ export default function Payments() {
             <Skeleton active />
           )
         ) : !rows.length ? (
-          <Empty description="Bạn chưa mua gói nào">
+          <Empty description="Chưa có giao dịch nào">
             <Link href="/pricing">Xem các gói đăng ca →</Link>
           </Empty>
         ) : (
@@ -98,7 +105,11 @@ export default function Payments() {
                     <b>{payment.plan_name}</b>
                     <small>
                       Mã đơn: {payment.order_code ?? '—'}
-                      {payment.is_mock ? ' · Thanh toán thử nghiệm' : ''}
+                      {payment.paid_with_balance
+                        ? ' · Trả bằng số dư'
+                        : payment.is_mock
+                          ? ' · Thanh toán thử nghiệm'
+                          : ''}
                     </small>
                   </div>
                   <div>

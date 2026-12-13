@@ -226,7 +226,8 @@ test.describe('Smoke: Employer pages', () => {
       await verifyRouteInContext(context, '/dashboard', /Xin chào/, { headingLevel: 1 });
       await verifyRouteInContext(context, '/shifts', 'Ca làm việc', { headingLevel: 1 });
       await verifyRouteInContext(context, '/shifts/new', 'Đăng ca làm việc', { headingLevel: 1 });
-      await verifyRouteInContext(context, '/payments', 'Lịch sử mua gói', { headingLevel: 1 });
+      await verifyRouteInContext(context, '/payments', 'Lịch sử thanh toán', { headingLevel: 1 });
+      await verifyRouteInContext(context, '/wallet', 'Số dư tài khoản', { headingLevel: 1 });
       await verifyRouteInContext(context, '/candidates', 'Ứng viên phù hợp', { headingLevel: 1 });
       await verifyRouteInContext(context, '/notifications', 'Thông báo', { headingLevel: 1 });
       await verifyRouteInContext(context, '/profile', 'Hồ sơ cá nhân', { headingLevel: 1 });
@@ -255,6 +256,9 @@ test.describe('Smoke: Admin pages', () => {
       await verifyRouteInContext(context, '/admin', 'Tổng quan nền tảng', { headingLevel: 1 });
       await verifyRouteInContext(context, '/admin/users', 'Tài khoản hệ thống', { headingLevel: 1 });
       await verifyRouteInContext(context, '/admin/plans', 'Gói đăng ca', { headingLevel: 1 });
+      await verifyRouteInContext(context, '/admin/revenue', 'Doanh thu', { headingLevel: 1 });
+      await verifyRouteInContext(context, '/admin/wallets', 'Số dư doanh nghiệp', { headingLevel: 1 });
+      await verifyRouteInContext(context, '/admin/payments', 'Giao dịch', { headingLevel: 1 });
       await verifyRouteInContext(context, '/admin/shifts', 'Toàn bộ ca làm việc', { headingLevel: 1 });
       await verifyRouteInContext(context, '/admin/notifications', 'Cấu hình thông báo', { headingLevel: 1 });
       await verifyRouteInContext(context, '/admin/settings', 'Cấu hình hệ thống', { headingLevel: 1 });
@@ -276,7 +280,15 @@ test.describe('Smoke: Role access control', () => {
   const wrongRoleCases: Array<{ role: Role; blockedPaths: string[]; expectedHome: RegExp }> = [
     {
       role: 'STUDENT',
-      blockedPaths: ['/dashboard', '/shifts', '/shifts/new', '/candidates', '/admin', '/admin/users'],
+      blockedPaths: [
+        '/dashboard',
+        '/shifts',
+        '/shifts/new',
+        '/candidates',
+        '/wallet',
+        '/admin',
+        '/admin/users',
+      ],
       expectedHome: /\/student$/,
     },
     {
@@ -288,12 +300,14 @@ test.describe('Smoke: Role access control', () => {
         '/student/following',
         '/admin',
         '/admin/plans',
+        '/admin/revenue',
+        '/admin/wallets',
       ],
       expectedHome: /\/dashboard$/,
     },
     {
       role: 'ADMIN',
-      blockedPaths: ['/student', '/dashboard', '/shifts', '/profile'],
+      blockedPaths: ['/student', '/dashboard', '/shifts', '/profile', '/wallet'],
       expectedHome: /\/admin$/,
     },
   ];

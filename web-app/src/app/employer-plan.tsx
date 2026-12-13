@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Alert, Card, Skeleton } from 'antd';
 import { formatVnDate } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
+import { formatVnd } from '@/lib/money';
 
 type PlanInfo = {
   plan: { name: string; code: string; post_limit: number | null };
@@ -11,6 +12,7 @@ type PlanInfo = {
   posts_remaining: number | null;
   free_posts_used: number;
   expires_at: string | null;
+  balance: number;
 };
 export default function EmployerPlan() {
   const [info, setInfo] = useState<PlanInfo | null>(null);
@@ -55,8 +57,12 @@ export default function EmployerPlan() {
             </p>
             {info.expires_at && <small>Hết hạn {formatVnDate(info.expires_at)}</small>}
           </div>
+          <Link href="/wallet" className="plan-card-balance">
+            <small>Số dư</small>
+            <b>{formatVnd(info.balance)}</b>
+          </Link>
           <div className="plan-card-links">
-            <Link href="/payments">Lịch sử mua gói</Link>
+            <Link href="/payments">Lịch sử thanh toán</Link>
             <Link href="/pricing">Xem bảng giá →</Link>
           </div>
         </div>

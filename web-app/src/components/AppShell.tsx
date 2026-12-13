@@ -4,7 +4,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useState } from 'react';
 import {
   AppstoreOutlined,
-  CreditCardOutlined,
   BellOutlined,
   CalendarOutlined,
   CheckCircleOutlined,
@@ -18,6 +17,8 @@ import {
   UnorderedListOutlined,
   UserOutlined,
   SettingOutlined,
+  WalletOutlined,
+  LineChartOutlined,
 } from '@ant-design/icons';
 import { Avatar, Badge, Button, Divider, Drawer, Popover } from 'antd';
 import { api, mediaUrl } from '@/lib/api';
@@ -47,13 +48,14 @@ const navigation = {
   EMPLOYER: [
     { href: '/dashboard', label: 'Tổng quan', icon: <DashboardOutlined /> },
     { href: '/pricing', label: 'Gói đăng ca', icon: <AppstoreOutlined /> },
+    { href: '/wallet', label: 'Số dư', icon: <WalletOutlined /> },
     { href: '/shifts', label: 'Ca làm việc', icon: <CalendarOutlined /> },
     { href: '/candidates', label: 'Ứng viên', icon: <TeamOutlined /> },
   ],
   ADMIN: [
     { href: '/admin', label: 'Điều hành', icon: <AppstoreOutlined /> },
     { href: '/admin/plans', label: 'Gói đăng ca', icon: <AppstoreOutlined /> },
-    { href: '/admin/payments', label: 'Giao dịch', icon: <CreditCardOutlined /> },
+    { href: '/admin/revenue', label: 'Tài chính', icon: <LineChartOutlined /> },
     { href: '/admin/notifications', label: 'Thông báo', icon: <BellOutlined /> },
     { href: '/admin/users', label: 'Tài khoản', icon: <UserOutlined /> },
     { href: '/admin/shifts', label: 'Ca làm việc', icon: <UnorderedListOutlined /> },
@@ -144,7 +146,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) =>
     pathname === href ||
     (href === '/shifts' && pathname.startsWith('/shifts/')) ||
-    (href === '/pricing' && pathname === '/payments');
+    (href === '/pricing' && pathname === '/payments') ||
+    (href === '/admin/revenue' && (pathname === '/admin/payments' || pathname === '/admin/wallets'));
   const notificationTarget = (item: Notification) => notificationHref(role, item);
   const markRead = async () => {
     try {

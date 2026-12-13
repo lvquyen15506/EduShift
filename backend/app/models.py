@@ -86,6 +86,9 @@ class Employer(Base):
     is_verified = Column(Boolean, default=False)
     # Demo business: set by an admin at creation and never changed afterwards.
     is_simulated = Column(Boolean, nullable=False, default=False, server_default=false())
+    # Prepaid credit in VND, spent on plans inside EduShift and never paid out. Changed only through
+    # services.wallet, which writes a WalletTransaction for every change.
+    balance = Column(Integer, nullable=False, default=0, server_default=text('0'))
     average_rating = Column(Float, nullable=True)
     user = relationship('User', back_populates='employer_profile')
     shifts = relationship('JobShift', back_populates='employer', cascade='all, delete-orphan')
@@ -143,7 +146,9 @@ class EmployerPayment(Base):
     employer_id = Column(
         UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False
     )
-    plan_id = Column(UUID(as_uuid=True), ForeignKey('employer_plans.id'), nullable=False)
+    # PLAN buys a plan; TOPUP adds its amount to the employer's balance and has no plan.
+    kind = Column(String(20), nullable=False, default='PLAN', server_default='PLAN')
+    plan_id = Column(UUID(as_uuid=True), ForeignKey('employer_plans.id'), nullable=True)
     amount = Column(Integer, nullable=False)
     post_limit = Column(Integer, nullable=True)
     duration_days = Column(Integer, nullable=False, default=30)
@@ -161,6 +166,26 @@ class EmployerPayment(Base):
     revoke_reason = Column(String(500), nullable=True)
 
     __table_args__ = (Index('ix_employer_payments_employer_created', 'employer_id', 'created_at'),)
+
+
+class WalletTransaction(Base):
+    """One change to an employer's balance. Rows are only ever added, so the history adds up."""
+
+    __tablename__ = 'wallet_transactions'
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    employer_id = Column(
+        UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False
+    )
+    # TOPUP, PURCHASE, REFUND, TOPUP_REVOKE, ADMIN_CREDIT or ADMIN_DEBIT
+    kind = Column(String(20), nullable=False)
+    amount = Column(Integer, nullable=False)  # signed: positive adds to the balance
+    balance_after = Column(Integer, nullable=False)
+    payment_id = Column(UUID(as_uuid=True), ForeignKey('employer_payments.id'), nullable=True)
+    actor_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=True)
+    note = Column(String(500), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (Index('ix_wallet_transactions_employer_created', 'employer_id', 'created_at'),)
 
 
 class AdminAudit(Base):

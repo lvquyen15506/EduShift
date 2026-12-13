@@ -10,6 +10,7 @@ type Payment = {
   id: string;
   order_code: string | null;
   is_mock: boolean;
+  kind: 'PLAN' | 'TOPUP';
   plan_name: string;
   amount: number;
   post_limit: number;
@@ -144,17 +145,28 @@ export default function Checkout() {
       setSaving(false);
     }
   }
-  const result = payment && payment.status !== 'PENDING' ? RESULTS[payment.status] : null;
+  const isTopup = payment?.kind === 'TOPUP';
+  const baseResult = payment && payment.status !== 'PENDING' ? RESULTS[payment.status] : null;
+  const result =
+    baseResult && isTopup && payment?.status === 'SUCCEEDED'
+      ? {
+          ...baseResult,
+          title: 'Nạp tiền thành công',
+          text: `Đã cộng ${money(payment.amount)} vào số dư. Đây là giao dịch thử nghiệm, không trừ tiền.`,
+        }
+      : baseResult && isTopup
+        ? { ...baseResult, text: baseResult.text.replace('bảng giá', 'trang số dư') }
+        : baseResult;
   const content = (
     <div className="checkout-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">GÓI ĐĂNG CA / THANH TOÁN</span>
+          <span className="eyebrow">{isTopup ? 'SỐ DƯ / NẠP TIỀN' : 'GÓI ĐĂNG CA / THANH TOÁN'}</span>
           <h1>Cổng thanh toán</h1>
           <p>Xác nhận đơn hàng và chọn phương thức thanh toán.</p>
         </div>
-        <Link className="pricing-back" href="/pricing">
-          ← Bảng giá
+        <Link className="pricing-back" href={isTopup ? '/wallet' : '/pricing'}>
+          {isTopup ? '← Số dư' : '← Bảng giá'}
         </Link>
       </div>
       <Alert
@@ -174,9 +186,13 @@ export default function Checkout() {
           <p>
             Số tiền: <strong>{money(payment.amount)}</strong>
           </p>
-          <p>
-            {payment.post_limit} lượt đăng ca / {payment.duration_days} ngày
-          </p>
+          {isTopup ? (
+            <p>Số tiền được cộng vào số dư ngay khi thanh toán thành công.</p>
+          ) : (
+            <p>
+              {payment.post_limit} lượt đăng ca / {payment.duration_days} ngày
+            </p>
+          )}
           {pending && (
             <>
               <p>
@@ -228,7 +244,11 @@ export default function Checkout() {
               title={result.title}
               subTitle={result.text}
               extra={
-                payment.status === 'SUCCEEDED' ? (
+                isTopup ? (
+                  <Link href={payment.status === 'SUCCEEDED' ? '/pricing' : '/wallet'}>
+                    {payment.status === 'SUCCEEDED' ? 'Mua gói bằng số dư →' : 'Về trang số dư →'}
+                  </Link>
+                ) : payment.status === 'SUCCEEDED' ? (
                   <Link href="/shifts/new">Đăng ca mới →</Link>
                 ) : (
                   <Link href="/pricing">Về bảng giá →</Link>

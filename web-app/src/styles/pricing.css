@@ -65,9 +65,11 @@
   color: var(--magenta);
 }
 .pricing-grid {
+  /* Up to one row of cards at most 340px wide each; --plans is the number of cards. */
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 340px));
-  justify-content: center;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  max-width: calc(var(--plans, 3) * 340px + (var(--plans, 3) - 1) * 22px);
+  margin: 0 auto;
   align-items: stretch;
   gap: 22px;
 }
@@ -141,6 +143,7 @@
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   letter-spacing: 0;
 }
 .pricing-card.is-featured .pricing-price small,

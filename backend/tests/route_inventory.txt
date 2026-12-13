@@ -6,6 +6,7 @@ DELETE /api/push-tokens
 DELETE /api/schedules/{schedule_id}
 GET /api/admin/ai-status
 GET /api/admin/dashboard
+GET /api/admin/employers/{employer_id}/wallet
 GET /api/admin/notification-policies
 GET /api/admin/notification-policies/{kind}/preview
 GET /api/admin/payments
@@ -13,9 +14,11 @@ GET /api/admin/payments/{payment_id}
 GET /api/admin/plans
 GET /api/admin/settings
 GET /api/admin/shifts
+GET /api/admin/stats/revenue
 GET /api/admin/stats/weekly
 GET /api/admin/users
 GET /api/admin/users/{target_id}
+GET /api/admin/wallets
 GET /api/auth/me
 GET /api/candidates
 GET /api/chat/history
@@ -24,6 +27,7 @@ GET /api/employer/payments
 GET /api/employer/payments/{payment_id}
 GET /api/employer/plan
 GET /api/employer/stats/weekly
+GET /api/employer/wallet
 GET /api/employers/{employer_id}/profile
 GET /api/health
 GET /api/me/export
@@ -58,6 +62,7 @@ PATCH /api/notifications/read-all
 PATCH /api/notifications/{notification_id}/read
 PATCH /api/shifts/{shift_id}
 PATCH /api/shifts/{shift_id}/status
+POST /api/admin/employers/{employer_id}/wallet/adjust
 POST /api/admin/payments/{payment_id}/revoke
 POST /api/admin/plans
 POST /api/admin/users
@@ -77,6 +82,8 @@ POST /api/auth/register
 POST /api/auth/register/verify
 POST /api/chat
 POST /api/employer/checkout
+POST /api/employer/checkout/balance
+POST /api/employer/wallet/topup
 POST /api/payments/mock/{payment_id}/complete
 POST /api/payments/webhook
 POST /api/push-tokens
