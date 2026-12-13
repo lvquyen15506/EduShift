@@ -89,14 +89,14 @@ export default async function Home() {
             </p>
             <div className="landing-actions">
               <Link href="/register" className="landing-button">
-                Tìm ca dành cho bạn <span aria-hidden="true">↗</span>
+                Tìm ca dành cho bạn <span aria-hidden="true">↗︎</span>
               </Link>
               <a href="#cach-hoat-dong">
                 Xem cách hoạt động <span aria-hidden="true">↓</span>
               </a>
             </div>
             <div className="landing-hero-note">
-              <span aria-hidden="true">✳</span> Tự chọn ca bạn muốn nhận. Chủ động với mỗi ngày.
+              <span aria-hidden="true">✳︎</span> Tự chọn ca bạn muốn nhận. Chủ động với mỗi ngày.
             </div>
           </div>
           <div className="landing-hero-visual">
@@ -110,7 +110,7 @@ export default async function Home() {
               />
             </div>
             <div className="landing-photo-shape" aria-hidden="true">
-              ✳
+              ✳︎
             </div>
             <div className="landing-schedule-card">
               <div className="landing-schedule-top">
@@ -146,7 +146,7 @@ export default async function Home() {
                 <strong>Nhân viên phục vụ</strong>
                 <span>Thứ ba · 13:00 – 17:00</span>
               </div>
-              <b>↗</b>
+              <b>↗︎</b>
             </div>
           </div>
         </div>
@@ -157,7 +157,7 @@ export default async function Home() {
                 {[...bandWords, ...bandWords].map((word, index) => (
                   <span key={index}>
                     {word}
-                    <b aria-hidden="true">✳</b>
+                    <b aria-hidden="true">✳︎</b>
                   </span>
                 ))}
               </div>
@@ -308,7 +308,7 @@ export default async function Home() {
             <li>5 lượt đăng ca miễn phí để bắt đầu</li>
           </ul>
           <Link href="/register?role=employer" className="landing-button">
-            Bắt đầu tuyển dụng <span aria-hidden="true">↗</span>
+            Bắt đầu tuyển dụng <span aria-hidden="true">↗︎</span>
           </Link>
         </div>
       </section>
@@ -339,7 +339,7 @@ export default async function Home() {
           </h2>
           <p>Tạo tài khoản EduShift và tìm ca làm phù hợp với nhịp học của bạn.</p>
           <Link href="/register" className="landing-button landing-button-light">
-            Khám phá ca làm <span aria-hidden="true">↗</span>
+            Khám phá ca làm <span aria-hidden="true">↗︎</span>
           </Link>
         </div>
       </section>

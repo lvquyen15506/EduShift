@@ -58,7 +58,7 @@ export default function LandingPricing() {
                 href={plan.code === 'FREE' ? '/register?role=employer' : '/pricing'}
                 className={plan.id === featuredId ? 'landing-button landing-button-light' : undefined}
               >
-                {plan.code === 'FREE' ? 'Bắt đầu miễn phí' : 'Xem gói'} ↗
+                {plan.code === 'FREE' ? 'Bắt đầu miễn phí' : 'Xem gói'} ↗︎
               </Link>
             </article>
           ))}
