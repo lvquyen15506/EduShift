@@ -6,6 +6,7 @@ import { Alert, Button, Empty, Modal, Skeleton, message } from 'antd';
 import { CheckOutlined, HistoryOutlined, WalletOutlined } from '@ant-design/icons';
 import { BrandLogo } from '@/components/Branding';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { getStoredUser } from '@/lib/auth';
 import AppShell from '@/components/AppShell';
 import { formatVnd } from '@/lib/money';
@@ -36,7 +37,7 @@ type Current = {
 };
 export default function Pricing() {
   const router = useRouter();
-  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [plans, setPlans] = useState<Plan[] | null>(() => lastAnswer<Plan[]>('/api/plans'));
   const [error, setError] = useState('');
   const [buying, setBuying] = useState<string | null>(null);
   const [paymentsReady, setPaymentsReady] = useState(false);
@@ -44,7 +45,7 @@ export default function Pricing() {
   const shellRole = useSyncExternalStore(subscribeStorage, readStoredRole, () => null);
   // The employer's current plan: marks its card and stops sending an employer with no posts left
   // back to the shift form.
-  const [current, setCurrent] = useState<Current | null>(null);
+  const [current, setCurrent] = useState<Current | null>(() => lastAnswer<Current>('/api/employer/plan'));
   const [msg, msgHolder] = message.useMessage();
   const [modal, modalHolder] = Modal.useModal();
   const postsExhausted = current?.posts_remaining === 0;

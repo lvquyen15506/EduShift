@@ -8,6 +8,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, WalletOutlined } from '@ant-design/
 import AppShell from '@/components/AppShell';
 import { formatVnDateTime } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { formatVnd } from '@/lib/money';
 
 type Entry = {
@@ -25,7 +26,7 @@ const PRESETS = [50_000, 100_000, 200_000, 500_000, 1_000_000];
 
 export default function WalletPage() {
   const router = useRouter();
-  const [data, setData] = useState<Wallet | null>(null);
+  const [data, setData] = useState<Wallet | null>(() => lastAnswer<Wallet>('/api/employer/wallet'));
   const [error, setError] = useState('');
   const [amount, setAmount] = useState<number | null>(100_000);
   const [paying, setPaying] = useState(false);

@@ -14,6 +14,7 @@ import {
   Spark,
 } from '@/components/charts/RevenueCharts';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { formatVnd } from '@/lib/money';
 
 type Revenue = {
@@ -71,7 +72,9 @@ function Change({ value }: { value: number | null }) {
 }
 
 export default function AdminRevenue() {
-  const [data, setData] = useState<Revenue | null>(null);
+  const [data, setData] = useState<Revenue | null>(() =>
+    lastAnswer<Revenue>('/api/admin/stats/revenue?months=6&include_simulated=false'),
+  );
   const [error, setError] = useState('');
   const [months, setMonths] = useState(6);
   const [withDemo, setWithDemo] = useState(false);

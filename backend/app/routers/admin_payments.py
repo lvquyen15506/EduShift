@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .. import models
 from ..core.deps import get_db, require_role
@@ -17,9 +17,21 @@ router = APIRouter()
 PAYMENT_STATUSES = {'PENDING', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED'}
 
 
-def _admin_row(db: Session, payment: models.EmployerPayment) -> dict:
-    employer = db.query(models.Employer).filter_by(user_id=payment.employer_id).first()
-    revoker = db.get(models.User, payment.revoked_by) if payment.revoked_by else None
+def _admin_row(
+    db: Session,
+    payment: models.EmployerPayment,
+    employers: dict | None = None,
+    revokers: dict | None = None,
+) -> dict:
+    """One payment for the admin; pass `employers`/`revokers` (by id) to avoid a query per row."""
+    if employers is None:
+        employer = db.query(models.Employer).filter_by(user_id=payment.employer_id).first()
+    else:
+        employer = employers.get(payment.employer_id)
+    if revokers is None:
+        revoker = db.get(models.User, payment.revoked_by) if payment.revoked_by else None
+    else:
+        revoker = revokers.get(payment.revoked_by)
     return {
         **payment_dict(payment),
         'employer_id': str(payment.employer_id),
@@ -72,7 +84,16 @@ def admin_payments(
         end = datetime.combine(date_to, datetime.min.time()) + timedelta(days=1)
         query = query.filter(models.EmployerPayment.created_at < end)
     rows = query.order_by(models.EmployerPayment.created_at.desc()).limit(500).all()
-    return [_admin_row(db, p) for p in rows]
+    employer_ids = {p.employer_id for p in rows}
+    employers = {
+        e.user_id: e
+        for e in db.query(models.Employer)
+        .options(joinedload(models.Employer.user))
+        .filter(models.Employer.user_id.in_(employer_ids))
+    }
+    revoker_ids = {p.revoked_by for p in rows if p.revoked_by}
+    revokers = {u.id: u for u in db.query(models.User).filter(models.User.id.in_(revoker_ids))}
+    return [_admin_row(db, p, employers, revokers) for p in rows]
 
 
 @router.get('/api/admin/payments/{payment_id}')

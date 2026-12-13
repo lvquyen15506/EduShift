@@ -13,6 +13,7 @@ import {
 import AppShell from '@/components/AppShell';
 import { fromVnInputs } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { addDays, formatShiftRange, slotOnDay, vnDayKey, weekMonday } from '@/lib/vn-time';
 
 type ScheduleType = 'STUDY' | 'BUSY' | 'FREE' | 'WORK';
@@ -39,7 +40,9 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Không thể hoàn tất thao tác.';
 
 export default function StudentSchedule() {
-  const [items, setItems] = useState<ScheduleItem[] | null>(null);
+  const [items, setItems] = useState<ScheduleItem[] | null>(() =>
+    lastAnswer<ScheduleItem[]>('/api/schedules'),
+  );
   const [error, setError] = useState('');
   const [week, setWeek] = useState(() => weekMonday(vnDayKey(new Date())));
   const [today] = useState(() => vnDayKey(new Date()));

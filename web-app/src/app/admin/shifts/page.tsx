@@ -4,6 +4,7 @@ import { Alert, Card, Empty, Input, Select, Skeleton, Space, Table, Tag } from '
 import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { SHIFT_STATUS_LABELS, shiftStatus } from '@/lib/admin-labels';
 import { formatDateTime, overnightEnd } from '@/lib/vn-time';
 type Shift = {
@@ -17,7 +18,7 @@ type Shift = {
   applicants: number;
 };
 export default function AdminShifts() {
-  const [rows, setRows] = useState<Shift[] | null>(null);
+  const [rows, setRows] = useState<Shift[] | null>(() => lastAnswer<Shift[]>('/api/admin/shifts'));
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');

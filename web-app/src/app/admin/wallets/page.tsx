@@ -17,6 +17,7 @@ import {
 import AppShell from '@/components/AppShell';
 import FinanceTabs from '@/components/admin/FinanceTabs';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { formatVnd } from '@/lib/money';
 import { labelledColumns } from '@/lib/table-cards';
 
@@ -45,9 +46,12 @@ type Detail = { employer_id: string; display_name: string; balance: number; tran
 
 const when = (value: string) => new Date(/[zZ]$/.test(value) ? value : value + 'Z').toLocaleString('vi-VN');
 
+type Wallets = { total_balance: number; employers: Row[] };
 export default function AdminWallets() {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [total, setTotal] = useState(0);
+  const [rows, setRows] = useState<Row[] | null>(
+    () => lastAnswer<Wallets>('/api/admin/wallets?q=')?.employers ?? null,
+  );
+  const [total, setTotal] = useState(() => lastAnswer<Wallets>('/api/admin/wallets?q=')?.total_balance ?? 0);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -60,9 +64,7 @@ export default function AdminWallets() {
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ total_balance: number; employers: Row[] }>(
-        '/api/admin/wallets?q=' + encodeURIComponent(query.trim()),
-      );
+      const data = await api<Wallets>('/api/admin/wallets?q=' + encodeURIComponent(query.trim()));
       setRows(data.employers);
       setTotal(data.total_balance);
       setError('');

@@ -13,6 +13,7 @@ import AppShell from '@/components/AppShell';
 import FitBadge from '@/components/student/FitBadge';
 import type { ShiftFit } from '@/lib/shift-fit';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { formatDateTime, overnightEnd } from '@/lib/vn-time';
 type Shift = ShiftFit & {
   id: string;
@@ -67,7 +68,7 @@ function WeekSummary({ stats }: { stats: Data['stats'] }) {
 }
 
 export default function StudentHome() {
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(() => lastAnswer<Data>('/api/student/dashboard'));
   const [error, setError] = useState('');
   useEffect(() => {
     api<Data>('/api/student/dashboard')

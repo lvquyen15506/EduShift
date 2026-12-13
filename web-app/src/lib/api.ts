@@ -8,6 +8,7 @@ import {
   isPublicPath,
   refreshAccessToken,
 } from '@/lib/auth';
+import { rememberAnswer } from '@/lib/answer-cache';
 
 export { API_URL };
 
@@ -106,5 +107,6 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       response.status,
     );
   }
+  if (!init.method || init.method.toUpperCase() === 'GET') rememberAnswer(path, data);
   return data as T;
 }

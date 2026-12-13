@@ -3,9 +3,9 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .. import models
 from ..core.deps import get_db, require_role
@@ -25,7 +25,7 @@ from ..services.notifications import (
     notification_policy_dict,
     validate_notification_template,
 )
-from ..services.shifts import shift_dict
+from ..services.shifts import WITHDRAWN, utc_aware
 from ..services.stats import admin_weekly
 
 router = APIRouter()
@@ -136,6 +136,9 @@ def admin_users(
         if role not in {'ADMIN', 'STUDENT', 'EMPLOYER'}:
             raise HTTPException(422, 'Vai trò không hợp lệ')
         query = query.filter(models.User.role == role)
+    query = query.options(
+        selectinload(models.User.student_profile), selectinload(models.User.employer_profile)
+    )
     return [admin_user_dict(u) for u in query.order_by(models.User.created_at.desc()).limit(500).all()]
 
 
@@ -330,13 +333,37 @@ def preview_notification_policy(
 
 @router.get('/api/admin/shifts')
 def admin_shifts(user: models.User = Depends(require_role('ADMIN')), db: Session = Depends(get_db)):
-    shifts = (
-        db.query(models.JobShift)
-        .options(joinedload(models.JobShift.applications))
+    """Every shift, with only what the admin table shows: the full description made this megabytes."""
+    applicants = (
+        db.query(models.Application.shift_id, func.count().label('n'))
+        .filter(models.Application.status != WITHDRAWN)
+        .group_by(models.Application.shift_id)
+        .subquery()
+    )
+    rows = (
+        db.query(models.JobShift, func.coalesce(applicants.c.n, 0))
+        .outerjoin(applicants, applicants.c.shift_id == models.JobShift.id)
+        .options(joinedload(models.JobShift.employer))
         .order_by(models.JobShift.created_at.desc())
         .all()
     )
-    return [shift_dict(s) for s in shifts]
+    return [
+        {
+            'id': str(shift.id),
+            'title': shift.title,
+            'location': shift.location,
+            'start_time': utc_aware(shift.start_time),
+            'end_time': utc_aware(shift.end_time),
+            'hourly_rate': shift.hourly_rate,
+            'required_workers': shift.required_workers,
+            'status': shift.status,
+            'employer_id': str(shift.employer_id),
+            'company_name': shift.employer.display_name,
+            'is_simulated': shift.employer.is_simulated,
+            'applicants': count,
+        }
+        for shift, count in rows
+    ]
 
 
 @router.patch('/api/admin/employers/{employer_id}/verify')

@@ -13,6 +13,7 @@ import {
 import AppShell from '@/components/AppShell';
 import AdminCharts from '@/components/charts/AdminCharts';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 type User = { id: string; name: string; email: string | null; role: string; created_at: string };
 type Data = {
   stats: {
@@ -30,7 +31,7 @@ type Data = {
 const PENDING_LINK = '/admin/users?role=EMPLOYER&approval=pending';
 
 export default function AdminDashboard() {
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(() => lastAnswer<Data>('/api/admin/dashboard'));
   const [error, setError] = useState('');
   useEffect(() => {
     api<Data>('/api/admin/dashboard')

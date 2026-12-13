@@ -6,11 +6,14 @@ import { Alert, Card, Empty, Skeleton } from 'antd';
 import { StarFilled } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 
 type Employer = { id: string; name: string; rating: number | null };
 
 export default function FollowedEmployers() {
-  const [rows, setRows] = useState<Employer[] | null>(null);
+  const [rows, setRows] = useState<Employer[] | null>(() =>
+    lastAnswer<Employer[]>('/api/student/followed-employers'),
+  );
   const [error, setError] = useState('');
   useEffect(() => {
     api<Employer[]>('/api/student/followed-employers')

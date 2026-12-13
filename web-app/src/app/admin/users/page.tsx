@@ -23,6 +23,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import AppShell from '@/components/AppShell';
 import { roleLabel } from '@/lib/admin-labels';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { isValidTaxCode, TAX_CODE_RULE_MESSAGE } from '@/lib/tax-code';
 import { isValidNewPassword, PASSWORD_RULE_MESSAGE } from '@/lib/password';
 
@@ -47,8 +48,8 @@ const awaitingApproval = (row: User) => row.role === 'EMPLOYER' && !row.is_verif
 
 const canVerify = (row: User) => row.is_verified || Boolean(row.tax_code) || row.is_simulated;
 export default function AdminUsers() {
-  const [rows, setRows] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<User[]>(() => lastAnswer<User[]>('/api/admin/users') ?? []);
+  const [loading, setLoading] = useState(() => !lastAnswer('/api/admin/users'));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
