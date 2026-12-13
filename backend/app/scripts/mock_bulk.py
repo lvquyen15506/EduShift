@@ -4,10 +4,12 @@ Creates students with a full semester timetable and January exams, businesses wi
 completed work and reviews, and the plans, payments and balances those businesses would have.
 Every account it creates has a username starting with `mock_`, so `--clean` removes all of it.
 
-Local only: refuses to run when APP_ENV=production or when the database is not on this machine.
+Refuses to run when APP_ENV=production unless --production is given, and always when the database
+is not on the same machine (the `db` service or localhost).
 
     python -m app.scripts.mock_bulk            # create (removes an earlier mock set first)
     python -m app.scripts.mock_bulk --clean    # remove the mock set only
+    python -m app.scripts.mock_bulk --production   # allow APP_ENV=production (demo servers only)
 """
 
 import os
@@ -399,8 +401,8 @@ def skewed_date(rng: random.Random, start: date, end: date, power: float = 1.8) 
 
 
 def guard() -> None:
-    if (os.getenv('APP_ENV') or '').strip().lower() == 'production':
-        sys.exit('Refusing to run: APP_ENV=production.')
+    if (os.getenv('APP_ENV') or '').strip().lower() == 'production' and '--production' not in sys.argv:
+        sys.exit('Refusing to run: APP_ENV=production. Pass --production on a demo server only.')
     host = urlparse((os.getenv('DATABASE_URL') or '').replace('postgresql+psycopg', 'postgresql')).hostname
     if host not in {'db', 'localhost', '127.0.0.1', None}:
         sys.exit(f'Refusing to run: database host {host!r} is not local.')
