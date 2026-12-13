@@ -33,7 +33,7 @@ export default function LandingHeader() {
       <div className="landing-head-actions">
         <Link href="/login">Đăng nhập</Link>
         <Link href="/register" className="landing-button landing-button-small">
-          Bắt đầu ngay <span aria-hidden="true">↗</span>
+          Bắt đầu ngay <span aria-hidden="true">↗︎</span>
         </Link>
       </div>
       <button

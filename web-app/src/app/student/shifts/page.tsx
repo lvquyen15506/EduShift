@@ -351,7 +351,7 @@ function ShiftSearch() {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Chỉ đường ↗
+                      Chỉ đường ↗︎
                     </a>
                   </span>
                 </div>

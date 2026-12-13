@@ -139,7 +139,7 @@ export default function ShiftDetail({ params }: { params: Promise<{ id: string }
                     className="profile-inline-link"
                     href={'/profiles/employer/' + encodeURIComponent(shift.employer_id)}
                   >
-                    Xem hồ sơ doanh nghiệp ↗
+                    Xem hồ sơ doanh nghiệp ↗︎
                   </Link>
                 )}
               </div>

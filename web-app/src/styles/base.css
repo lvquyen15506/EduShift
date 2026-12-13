@@ -24,6 +24,8 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-geist-sans), Inter, Arial, sans-serif;
+  /* iPhones draw symbols such as ✳ and ↗ as colour emoji unless told otherwise. */
+  font-variant-emoji: text;
 }
 button,
 a {

@@ -10,7 +10,7 @@ export default function LocationMap({ location, latitude, longitude }: LocationM
       <div className="location-map-head">
         <span>⌖ {location}</span>
         <a href={directions} target="_blank" rel="noreferrer">
-          Chỉ đường với Google Maps ↗
+          Chỉ đường với Google Maps ↗︎
         </a>
       </div>
       {hasCoordinates ? (
@@ -26,7 +26,7 @@ export default function LocationMap({ location, latitude, longitude }: LocationM
           target="_blank"
           rel="noreferrer"
         >
-          Mở địa điểm trên Google Maps ↗
+          Mở địa điểm trên Google Maps ↗︎
         </a>
       )}
     </div>

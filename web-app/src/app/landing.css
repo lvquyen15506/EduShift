@@ -936,7 +936,7 @@
   color: #fff;
 }
 .landing-slide-copy:before {
-  content: '✳';
+  content: '\2733\FE0E';
   position: absolute;
   z-index: -1;
   right: 13px;

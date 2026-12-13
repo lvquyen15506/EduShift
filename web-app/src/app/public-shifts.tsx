@@ -76,7 +76,7 @@ export default function PublicShifts() {
                 {(item.hourly_rate ?? 0).toLocaleString('vi-VN')}đ<small>/giờ</small>
               </strong>
               <Link href="/register">
-                Xem ca <span aria-hidden="true">↗</span>
+                Xem ca <span aria-hidden="true">↗︎</span>
               </Link>
             </div>
           </article>
