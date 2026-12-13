@@ -90,6 +90,10 @@ LEGACY_STATEMENTS = [
 ]
 
 
+# Created by revisions after 0001_baseline, which run next and would find them already there.
+POST_BASELINE_TABLES = {'wallet_transactions'}
+
+
 def apply_legacy_schema(engine: Engine) -> None:
     """Bring a pre-Alembic database up to the 0001_baseline schema state.
 
@@ -103,7 +107,10 @@ def apply_legacy_schema(engine: Engine) -> None:
     from app import models  # noqa: F401  (registers every table on Base.metadata)
     from app.database import Base
 
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(
+        bind=engine,
+        tables=[table for table in Base.metadata.sorted_tables if table.name not in POST_BASELINE_TABLES],
+    )
     with engine.begin() as connection:
         for statement in LEGACY_STATEMENTS:
             connection.execute(text(statement))

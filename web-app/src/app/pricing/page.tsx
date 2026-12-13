@@ -1,13 +1,14 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alert, Button, Empty, Skeleton } from 'antd';
-import { CheckOutlined, HistoryOutlined } from '@ant-design/icons';
+import { Alert, Button, Empty, Modal, Skeleton, message } from 'antd';
+import { CheckOutlined, HistoryOutlined, WalletOutlined } from '@ant-design/icons';
 import { BrandLogo } from '@/components/Branding';
 import { api } from '@/lib/api';
 import { getStoredUser } from '@/lib/auth';
 import AppShell from '@/components/AppShell';
+import { formatVnd } from '@/lib/money';
 
 type Plan = {
   id: string;
@@ -27,8 +28,12 @@ const subscribeStorage = (onChange: () => void) => {
   };
 };
 const readStoredRole = (): string | null => getStoredUser()?.role || null;
-const money = (value: number) =>
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+const money = formatVnd;
+type Current = {
+  plan: { code: string; name: string };
+  posts_remaining: number | null;
+  balance: number;
+};
 export default function Pricing() {
   const router = useRouter();
   const [plans, setPlans] = useState<Plan[] | null>(null);
@@ -39,14 +44,14 @@ export default function Pricing() {
   const shellRole = useSyncExternalStore(subscribeStorage, readStoredRole, () => null);
   // The employer's current plan: marks its card and stops sending an employer with no posts left
   // back to the shift form.
-  const [current, setCurrent] = useState<{
-    plan: { code: string; name: string };
-    posts_remaining: number | null;
-  } | null>(null);
+  const [current, setCurrent] = useState<Current | null>(null);
+  const [msg, msgHolder] = message.useMessage();
+  const [modal, modalHolder] = Modal.useModal();
   const postsExhausted = current?.posts_remaining === 0;
+  const isEmployer = shellRole === 'EMPLOYER';
   useEffect(() => {
     if (shellRole !== 'EMPLOYER') return;
-    api<{ plan: { code: string; name: string }; posts_remaining: number | null }>('/api/employer/plan')
+    api<Current>('/api/employer/plan')
       .then(setCurrent)
       .catch(() => setCurrent(null));
   }, [shellRole]);
@@ -78,12 +83,44 @@ export default function Pricing() {
       setBuying(null);
     }
   }
+  function buyWithBalance(plan: Plan) {
+    if (!current) return;
+    modal.confirm({
+      title: `Mua ${plan.name} bằng số dư?`,
+      content: (
+        <p>
+          Trừ <b>{money(plan.price)}</b> từ số dư. Số dư còn lại: <b>{money(current.balance - plan.price)}</b>
+          . Gói được kích hoạt ngay.
+        </p>
+      ),
+      okText: 'Mua ngay',
+      cancelText: 'Để sau',
+      onOk: async () => {
+        setError('');
+        setBuying(plan.id);
+        try {
+          const result = await api<{ plan: Current }>('/api/employer/checkout/balance', {
+            method: 'POST',
+            body: JSON.stringify({ plan_id: plan.id }),
+          });
+          setCurrent(result.plan);
+          msg.success(`Đã kích hoạt ${plan.name}`);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Không thể mua gói');
+        } finally {
+          setBuying(null);
+        }
+      },
+    });
+  }
   // The first paid plan is the one we point businesses to, as on the landing page.
   const featuredId = plans?.find((plan) => plan.price > 0)?.id;
   const perPost = (plan: Plan) =>
     plan.price ? money(Math.round(plan.price / Math.max(plan.post_limit, 1))) : null;
   const content = (
     <div className="pricing-page">
+      {msgHolder}
+      {modalHolder}
       <div className="pricing-hero">
         <span className="eyebrow">GÓI ĐĂNG CA</span>
         <h1>Bảng giá đăng ca</h1>
@@ -91,13 +128,18 @@ export default function Pricing() {
         {shellRole === 'EMPLOYER' && (
           <div className="pricing-hero-actions">
             {current && (
+              <span className="pricing-balance">
+                <WalletOutlined /> Số dư: {money(current.balance)} · <Link href="/wallet">Nạp tiền</Link>
+              </span>
+            )}
+            {current && (
               <span className="pricing-current">
                 Gói hiện tại: <b>{current.plan.name}</b>
                 {current.posts_remaining !== null && <> · còn {current.posts_remaining} lượt</>}
               </span>
             )}
             <Link href="/payments" className="action-button secondary">
-              <HistoryOutlined /> Lịch sử mua gói
+              <HistoryOutlined /> Lịch sử thanh toán
             </Link>
           </div>
         )}
@@ -119,7 +161,7 @@ export default function Pricing() {
           style={{ marginBottom: 20 }}
         />
       )}
-      <div className="pricing-grid">
+      <div className="pricing-grid" style={{ '--plans': plans?.length || 1 } as CSSProperties}>
         {plans?.map((plan) => {
           const featured = plan.id === featuredId;
           const isCurrent = current?.plan.code === plan.code;
@@ -171,16 +213,46 @@ export default function Pricing() {
                 >
                   {shellRole === 'EMPLOYER' ? 'Đăng ca mới' : 'Bắt đầu miễn phí'} <span>→</span>
                 </Link>
+              ) : isEmployer && current && current.balance >= plan.price ? (
+                <div className="pricing-card-actions">
+                  <Button
+                    className="pricing-button"
+                    type="primary"
+                    icon={<WalletOutlined />}
+                    loading={buying === plan.id}
+                    disabled={Boolean(buying)}
+                    onClick={() => buyWithBalance(plan)}
+                  >
+                    Mua bằng số dư
+                  </Button>
+                  {paymentsReady && (
+                    <button
+                      type="button"
+                      className="pricing-alt"
+                      disabled={Boolean(buying)}
+                      onClick={() => void buy(plan)}
+                    >
+                      hoặc thanh toán online
+                    </button>
+                  )}
+                </div>
               ) : (
-                <Button
-                  className="pricing-button"
-                  type="primary"
-                  loading={buying === plan.id}
-                  disabled={Boolean(buying) || !paymentsReady}
-                  onClick={() => void buy(plan)}
-                >
-                  {paymentsReady ? 'Mua gói ngay' : 'Thanh toán chưa mở'} <span>→</span>
-                </Button>
+                <div className="pricing-card-actions">
+                  <Button
+                    className="pricing-button"
+                    type="primary"
+                    loading={buying === plan.id}
+                    disabled={Boolean(buying) || !paymentsReady}
+                    onClick={() => void buy(plan)}
+                  >
+                    {paymentsReady ? 'Mua gói ngay' : 'Thanh toán chưa mở'} <span>→</span>
+                  </Button>
+                  {isEmployer && current && (
+                    <Link className="pricing-alt" href="/wallet">
+                      Nạp thêm {money(plan.price - current.balance)} để mua bằng số dư
+                    </Link>
+                  )}
+                </div>
               )}
             </article>
           );

@@ -11,9 +11,11 @@ from .. import models
 from ..core import public_cache
 from ..core.config import PAYMENT_ORDER_TTL_MINUTES, payment_orders_per_hour, payments_mode
 from ..core.deps import get_db, require_role
-from ..schemas.plans_payments import CheckoutInput, MockPaymentInput, PlanInput, PlanUpdate
+from ..schemas.plans_payments import CheckoutInput, MockPaymentInput, PlanInput, PlanUpdate, TopupInput
+from ..services import wallet
 from ..services.payments import InvalidCallback, get_provider
 from ..services.plans_payments import (
+    buy_with_balance,
     ensure_subscription,
     expire_stale,
     payment_dict,
@@ -132,14 +134,8 @@ def _own_payment(db: Session, payment_id: uuid.UUID, user: models.User) -> model
     return payment
 
 
-@router.post('/api/employer/checkout', status_code=201)
-def create_checkout(
-    req: CheckoutInput, user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)
-):
-    provider = _require_provider()
-    plan = db.query(models.EmployerPlan).filter_by(id=req.plan_id, is_active=True).first()
-    if not plan or plan.code == 'FREE' or not plan.duration_days:
-        raise HTTPException(404, 'Gói không còn được bán')
+def _create_order(db: Session, user: models.User, provider, **fields) -> dict:
+    """Open a gateway order for the employer, with the hourly cap shared by plans and top-ups."""
     db.query(models.Employer).filter_by(user_id=user.id).with_for_update().one()
     ensure_subscription(db, user.id)
     now = datetime.utcnow()
@@ -147,6 +143,7 @@ def create_checkout(
         db.query(func.count(models.EmployerPayment.id))
         .filter(
             models.EmployerPayment.employer_id == user.id,
+            models.EmployerPayment.provider != 'BALANCE',
             models.EmployerPayment.created_at >= now - timedelta(hours=1),
         )
         .scalar()
@@ -155,15 +152,11 @@ def create_checkout(
         raise HTTPException(429, 'Bạn tạo quá nhiều đơn thanh toán. Vui lòng thử lại sau ít phút.')
     payment = models.EmployerPayment(
         employer_id=user.id,
-        plan_id=plan.id,
-        amount=plan.price,
-        post_limit=plan.post_limit,
-        duration_days=plan.duration_days,
-        plan_name=plan.name,
         status='PENDING',
         provider=provider.name,
         created_at=now,
         expires_at=now + timedelta(minutes=PAYMENT_ORDER_TTL_MINUTES),
+        **fields,
     )
     db.add(payment)
     db.flush()
@@ -173,11 +166,62 @@ def create_checkout(
     db.refresh(payment)
     return {
         'id': str(payment.id),
+        'kind': payment.kind,
         'order_code': payment.provider_ref,
         'amount': payment.amount,
         'status': payment.status,
         'expires_at': payment.expires_at,
         'checkout_url': order.redirect_url,
+    }
+
+
+@router.post('/api/employer/checkout', status_code=201)
+def create_checkout(
+    req: CheckoutInput, user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)
+):
+    provider = _require_provider()
+    plan = db.query(models.EmployerPlan).filter_by(id=req.plan_id, is_active=True).first()
+    if not plan or plan.code == 'FREE' or not plan.duration_days:
+        raise HTTPException(404, 'Gói không còn được bán')
+    return _create_order(
+        db,
+        user,
+        provider,
+        kind='PLAN',
+        plan_id=plan.id,
+        amount=plan.price,
+        post_limit=plan.post_limit,
+        duration_days=plan.duration_days,
+        plan_name=plan.name,
+    )
+
+
+@router.post('/api/employer/wallet/topup', status_code=201)
+def create_topup(
+    req: TopupInput, user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)
+):
+    provider = _require_provider()
+    return _create_order(
+        db, user, provider, kind='TOPUP', amount=req.amount, duration_days=0, plan_name=wallet.TOPUP_LABEL
+    )
+
+
+@router.post('/api/employer/checkout/balance', status_code=201)
+def checkout_with_balance(
+    req: CheckoutInput, user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)
+):
+    payment = buy_with_balance(db, user.id, req.plan_id)
+    return {'payment': payment_dict(payment), 'plan': plan_summary(db, user.id)}
+
+
+@router.get('/api/employer/wallet')
+def employer_wallet(user: models.User = Depends(require_role('EMPLOYER')), db: Session = Depends(get_db)):
+    employer = db.query(models.Employer).filter_by(user_id=user.id).one()
+    return {
+        'balance': employer.balance,
+        'topup_min': wallet.TOPUP_MIN,
+        'topup_max': wallet.TOPUP_MAX,
+        'transactions': wallet.history(db, user.id),
     }
 
 

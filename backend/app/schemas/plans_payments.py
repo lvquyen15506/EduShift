@@ -34,6 +34,17 @@ class CheckoutInput(BaseModel):
     plan_id: uuid.UUID
 
 
+class TopupInput(BaseModel):
+    # Whole thousands only, so amounts read cleanly on the ledger and in bank transfer notes.
+    amount: int = Field(ge=10_000, le=50_000_000, multiple_of=1000)
+
+
+class WalletAdjustInput(BaseModel):
+    direction: str = Field(pattern=r'^(CREDIT|DEBIT)$')
+    amount: int = Field(ge=1000, le=100_000_000)
+    reason: str = Field(min_length=3, max_length=500)
+
+
 PAYMENT_METHOD_PATTERN = r'^(QR|CARD|WALLET)$'
 
 

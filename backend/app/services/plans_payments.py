@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models
+from . import wallet
 
 
 def ensure_subscription(db: Session, employer_id, lock: bool = False) -> models.EmployerSubscription:
@@ -74,6 +75,7 @@ def plan_summary(db: Session, employer_id) -> dict:
         'posts_remaining': remaining,
         'free_posts_used': subscription.free_posts_used,
         'expires_at': None if expired else subscription.expires_at,
+        'balance': db.query(models.Employer.balance).filter_by(user_id=employer_id).scalar() or 0,
     }
 
 
@@ -99,7 +101,9 @@ def payment_dict(p: models.EmployerPayment) -> dict:
         'id': str(p.id),
         'order_code': p.provider_ref,
         'provider': p.provider,
+        'kind': p.kind,
         'is_mock': p.provider == 'MOCK',
+        'paid_with_balance': p.provider == 'BALANCE',
         'plan_name': p.plan_name,
         'amount': p.amount,
         'post_limit': p.post_limit,
@@ -173,7 +177,9 @@ def settle_payment(
     if payment.status != 'PENDING':
         return {'id': str(payment.id), 'status': payment.status}
     status = OUTCOME_STATUS[outcome]
-    if status == 'SUCCEEDED':
+    if status == 'SUCCEEDED' and payment.kind == 'TOPUP':
+        wallet.change_balance(db, payment.employer_id, payment.amount, 'TOPUP', payment_id=payment.id)
+    elif status == 'SUCCEEDED':
         _grant_plan(db, payment)
     payment.status = status
     payment.provider_event_id = event_id
@@ -196,13 +202,30 @@ def revoke_payment(db: Session, payment_id: uuid.UUID, actor: models.User, reaso
         raise HTTPException(409, 'Chỉ thu hồi được giao dịch đã thanh toán thành công')
     if payment.revoked_at is not None:
         raise HTTPException(409, 'Giao dịch này đã được thu hồi')
+    reason = reason.strip()
+    now = datetime.utcnow()
+    if payment.kind == 'TOPUP':
+        wallet.change_balance(
+            db,
+            payment.employer_id,
+            -payment.amount,
+            'TOPUP_REVOKE',
+            payment_id=payment.id,
+            actor_id=actor.id,
+            note=reason,
+            short_message='Không thể thu hồi: doanh nghiệp đã dùng một phần khoản nạp này, số dư hiện '
+            'không đủ để trừ lại.',
+        )
+        return _finish_revoke(db, payment, actor, reason, now, False)
+    if payment.provider == 'BALANCE':
+        # Lock the employer before the subscription, the order every money path uses.
+        wallet.lock_employer(db, payment.employer_id)
     subscription = (
         db.query(models.EmployerSubscription)
         .filter_by(employer_id=payment.employer_id)
         .with_for_update()
         .first()
     )
-    now = datetime.utcnow()
     changed = bool(
         subscription
         and subscription.plan_id == payment.plan_id
@@ -223,6 +246,20 @@ def revoke_payment(db: Session, payment_id: uuid.UUID, actor: models.User, reaso
         else:
             subscription.purchased_post_limit = remaining_limit
             subscription.expires_at = new_expiry
+    if payment.provider == 'BALANCE':
+        wallet.change_balance(
+            db,
+            payment.employer_id,
+            payment.amount,
+            'REFUND',
+            payment_id=payment.id,
+            actor_id=actor.id,
+            note=reason,
+        )
+    return _finish_revoke(db, payment, actor, reason, now, changed)
+
+
+def _finish_revoke(db: Session, payment, actor, reason: str, now: datetime, changed: bool) -> dict:
     payment.revoked_at = now
     payment.revoked_by = actor.id
     payment.revoke_reason = reason.strip() or None
@@ -238,3 +275,35 @@ def revoke_payment(db: Session, payment_id: uuid.UUID, actor: models.User, reaso
     )
     db.commit()
     return {**payment_dict(payment), 'subscription_changed': changed}
+
+
+def buy_with_balance(db: Session, employer_id, plan_id: uuid.UUID) -> models.EmployerPayment:
+    """Pay for a plan from the balance: take the money and grant the plan in one transaction."""
+    plan = db.query(models.EmployerPlan).filter_by(id=plan_id, is_active=True).first()
+    if not plan or plan.code == 'FREE' or not plan.duration_days:
+        raise HTTPException(404, 'Gói không còn được bán')
+    wallet.lock_employer(db, employer_id)
+    ensure_subscription(db, employer_id)
+    now = datetime.utcnow()
+    payment = models.EmployerPayment(
+        employer_id=employer_id,
+        kind='PLAN',
+        plan_id=plan.id,
+        amount=plan.price,
+        post_limit=plan.post_limit,
+        duration_days=plan.duration_days,
+        plan_name=plan.name,
+        status='SUCCEEDED',
+        provider='BALANCE',
+        provider_ref='BAL-' + uuid.uuid4().hex[:10].upper(),
+        method='BALANCE',
+        created_at=now,
+        confirmed_at=now,
+    )
+    db.add(payment)
+    db.flush()
+    wallet.change_balance(db, employer_id, -plan.price, 'PURCHASE', payment_id=payment.id, note=plan.name)
+    _grant_plan(db, payment)
+    db.commit()
+    db.refresh(payment)
+    return payment
