@@ -18,6 +18,7 @@ import {
 import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 
 type Plan = {
   id: string;
@@ -50,7 +51,7 @@ function integerRangeRule(label: string, min: number, max: number) {
   };
 }
 export default function AdminPlans() {
-  const [rows, setRows] = useState<Plan[] | null>(null);
+  const [rows, setRows] = useState<Plan[] | null>(() => lastAnswer<Plan[]>('/api/admin/plans'));
   const [editing, setEditing] = useState<Plan | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);

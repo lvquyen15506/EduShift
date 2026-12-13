@@ -12,6 +12,7 @@ import {
 import { formatDateTime } from '@/lib/vn-time';
 import AppShell from '@/components/AppShell';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { getStoredUser } from '@/lib/auth';
 import { notificationHref } from '@/lib/notification-links';
 type Notification = {
@@ -33,7 +34,9 @@ const kindMeta: Record<string, { color: string; icon: React.ReactNode }> = {
   ATTENDANCE: { color: 'blue', icon: <ClockCircleOutlined /> },
 };
 export default function Notifications() {
-  const [rows, setRows] = useState<Notification[] | null>(null);
+  const [rows, setRows] = useState<Notification[] | null>(() =>
+    lastAnswer<Notification[]>('/api/notifications'),
+  );
   const [error, setError] = useState('');
   const router = useRouter();
   useEffect(() => {

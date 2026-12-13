@@ -7,6 +7,7 @@ import AppShell from '@/components/AppShell';
 import { useNow } from '@/components/student/ApplicationActions';
 import ApplicationCard from '@/components/student/ApplicationCard';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import {
   APPLICATION_TABS,
   applicationTab,
@@ -34,7 +35,9 @@ function MyApplications() {
   const now = useNow();
   const [messageApi, contextHolder] = message.useMessage();
   const requested = params.get('tab');
-  const [rows, setRows] = useState<StudentApplication[] | null>(null);
+  const [rows, setRows] = useState<StudentApplication[] | null>(() =>
+    lastAnswer<StudentApplication[]>('/api/student/applications'),
+  );
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {

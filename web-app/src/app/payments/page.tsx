@@ -6,6 +6,7 @@ import { Alert, Button, Empty, Skeleton, Tag } from 'antd';
 import AppShell from '@/components/AppShell';
 import { formatVnDateTime } from '@/components/employer/vnTime';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 
 type Payment = {
   id: string;
@@ -34,7 +35,7 @@ const money = (value: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 
 export default function Payments() {
-  const [rows, setRows] = useState<Payment[] | null>(null);
+  const [rows, setRows] = useState<Payment[] | null>(() => lastAnswer<Payment[]>('/api/employer/payments'));
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Switch } from 'antd';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import Funnel from './Funnel';
 import WeeklyBars from './WeeklyBars';
 
@@ -14,7 +15,9 @@ type Weekly = {
 /** Growth week by week and the hiring funnel; demo businesses are left out unless the admin asks. */
 export default function AdminCharts() {
   const [withDemo, setWithDemo] = useState(false);
-  const [data, setData] = useState<Weekly | null>(null);
+  const [data, setData] = useState<Weekly | null>(() =>
+    lastAnswer<Weekly>('/api/admin/stats/weekly?include_simulated=false'),
+  );
   useEffect(() => {
     api<Weekly>('/api/admin/stats/weekly?include_simulated=' + withDemo)
       .then(setData)

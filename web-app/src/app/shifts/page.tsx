@@ -9,6 +9,7 @@ import PostShiftButton from '@/components/employer/PostShiftButton';
 import { formatVnDateTime, parseApiDate } from '@/components/employer/vnTime';
 import { formatShiftEnd } from '@/lib/vn-time';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 
 type Shift = {
   id: string;
@@ -27,7 +28,7 @@ const labels: Record<string, string> = {
 };
 
 export default function Shifts() {
-  const [rows, setRows] = useState<Shift[] | null>(null);
+  const [rows, setRows] = useState<Shift[] | null>(() => lastAnswer<Shift[]>('/api/shifts'));
   const [filter, setFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState<string | null>(null);

@@ -18,6 +18,7 @@ import { labelledColumns } from '@/lib/table-cards';
 import AppShell from '@/components/AppShell';
 import FinanceTabs from '@/components/admin/FinanceTabs';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 
 type Payment = {
   id: string;
@@ -76,7 +77,7 @@ function StatusTag({ row }: { row: Payment }) {
 }
 
 export default function AdminPayments() {
-  const [rows, setRows] = useState<Payment[] | null>(null);
+  const [rows, setRows] = useState<Payment[] | null>(() => lastAnswer<Payment[]>('/api/admin/payments?'));
   const [error, setError] = useState('');
   const [status, setStatus] = useState<string | undefined>();
   const [kind, setKind] = useState<string | undefined>();

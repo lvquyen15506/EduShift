@@ -11,16 +11,36 @@ import { useApplicationActions } from '@/components/employer/useApplicationActio
 import { formatVnDate, parseApiDate } from '@/components/employer/vnTime';
 import { useNow } from '@/components/student/ApplicationActions';
 import { api } from '@/lib/api';
+import { lastAnswer } from '@/lib/answer-cache';
 import { closedReason, type HiringShift } from '@/lib/bulk-hiring';
 
+const candidatesUrl = (shiftId: string) => '/api/candidates?shift_id=' + encodeURIComponent(shiftId);
+/** The shift a link asked for, else the first one still hiring, else the first. */
+function pickShift(items: HiringShift[]) {
+  const requested = new URLSearchParams(window.location.search).get('shift_id');
+  return (
+    items.find((item) => item.id === requested)?.id ||
+    items.find((item) => item.status === 'OPEN')?.id ||
+    items[0]?.id ||
+    ''
+  );
+}
 const applicationsUrl = (shiftId: string) => '/api/shifts/' + encodeURIComponent(shiftId) + '/applications';
 export default function Candidates() {
   const router = useRouter();
-  const [shifts, setShifts] = useState<HiringShift[] | null>(null);
-  const [selected, setSelected] = useState('');
-  const [rows, setRows] = useState<Candidate[] | null>(null);
-  const [candidateId, setCandidateId] = useState('');
-  const [applications, setApplications] = useState<EmployerApplication[] | null>(null);
+  const [shifts, setShifts] = useState<HiringShift[] | null>(() => lastAnswer<HiringShift[]>('/api/shifts'));
+  // Coming back to this tab: start from the last answers so the list shows at once.
+  const [selected, setSelected] = useState(() => {
+    const cached = lastAnswer<HiringShift[]>('/api/shifts');
+    return cached ? pickShift(cached) : '';
+  });
+  const [rows, setRows] = useState<Candidate[] | null>(() =>
+    selected ? lastAnswer<Candidate[]>(candidatesUrl(selected)) : null,
+  );
+  const [candidateId, setCandidateId] = useState(() => rows?.[0]?.id || '');
+  const [applications, setApplications] = useState<EmployerApplication[] | null>(() =>
+    selected ? lastAnswer<EmployerApplication[]>(applicationsUrl(selected)) : null,
+  );
   const [filter, setFilter] = useState<'all' | 'high'>('all');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -49,13 +69,7 @@ export default function Candidates() {
     api<HiringShift[]>('/api/shifts')
       .then((items) => {
         setShifts(items);
-        const requested = new URLSearchParams(window.location.search).get('shift_id');
-        setSelected(
-          items.find((item) => item.id === requested)?.id ||
-            items.find((item) => item.status === 'OPEN')?.id ||
-            items[0]?.id ||
-            '',
-        );
+        setSelected(pickShift(items));
       })
       .catch((cause) => setError(cause.message));
   }, [attempt]);
@@ -63,7 +77,7 @@ export default function Candidates() {
     if (!selected) return;
     let cancelled = false;
     currentShift.current = selected;
-    api<Candidate[]>('/api/candidates?shift_id=' + encodeURIComponent(selected))
+    api<Candidate[]>(candidatesUrl(selected))
       .then((items) => {
         if (!cancelled) {
           setRows(items);
