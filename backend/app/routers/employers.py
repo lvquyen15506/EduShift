@@ -3,13 +3,13 @@ from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, joinedload
 
 from .. import models
 from ..core.deps import get_db, require_role
 from ..matching import match_student_shift
-from ..services.account_data import active_students
+from ..services.account_data import students_for_matching
 from ..services.shifts import LOCKED_STATUSES, shift_dict
 from ..services.stats import employer_weekly
 
@@ -35,7 +35,7 @@ def dashboard(user: models.User = Depends(require_role('EMPLOYER')), db: Session
     )
     top_candidates = []
     if active_shift:
-        students = active_students(db).options(selectinload(models.Student.schedules)).all()
+        students = students_for_matching(db, [active_shift]).all()
         for student in students:
             match = match_student_shift(student, active_shift)
             if match['available']:
@@ -49,7 +49,11 @@ def dashboard(user: models.User = Depends(require_role('EMPLOYER')), db: Session
                     }
                 )
         top_candidates.sort(key=lambda candidate: candidate['score'], reverse=True)
-    total_slots = sum(s.required_workers or 1 for s in all_shifts.all())
+    total_slots = (
+        db.query(func.coalesce(func.sum(func.coalesce(models.JobShift.required_workers, 1)), 0))
+        .filter(models.JobShift.employer_id == user.id)
+        .scalar()
+    )
     accepted = (
         db.query(models.Application)
         .join(models.JobShift)

@@ -215,7 +215,10 @@ class SystemSetting(Base):
 
 class Schedule(Base):
     __tablename__ = 'schedules'
-    __table_args__ = (Index('uq_schedules_application_id', 'application_id', unique=True),)
+    __table_args__ = (
+        Index('uq_schedules_application_id', 'application_id', unique=True),
+        Index('ix_schedules_student_start', 'student_id', 'start_time'),
+    )
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     student_id = Column(
         UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False
@@ -234,6 +237,7 @@ class Schedule(Base):
 
 class JobShift(Base):
     __tablename__ = 'shifts'
+    __table_args__ = (Index('ix_shifts_employer_created', 'employer_id', 'created_at'),)
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     employer_id = Column(
         UUID(as_uuid=True), ForeignKey('employers.user_id', ondelete='CASCADE'), nullable=False
@@ -256,7 +260,10 @@ class JobShift(Base):
 
 class Application(Base):
     __tablename__ = 'applications'
-    __table_args__ = (UniqueConstraint('student_id', 'shift_id', name='uq_application_student_shift'),)
+    __table_args__ = (
+        UniqueConstraint('student_id', 'shift_id', name='uq_application_student_shift'),
+        Index('ix_applications_shift_status', 'shift_id', 'status'),
+    )
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     student_id = Column(
         UUID(as_uuid=True), ForeignKey('students.user_id', ondelete='CASCADE'), nullable=False

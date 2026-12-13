@@ -4,12 +4,12 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from fastapi import HTTPException
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from .. import models
 from ..matching import match_student_shift, utc_naive
 from ..schemas.shifts import ShiftDetails, ShiftSlot
-from .account_data import active_students
+from .account_data import students_for_matching
 from .notifications import build_notification
 from .plans_payments import ensure_subscription
 from .shifts import VN_UTC_OFFSET
@@ -131,6 +131,8 @@ def _follow_text(company: str, shifts: list[models.JobShift]) -> tuple[str, str]
 
 def notify_new_shifts(db: Session, employer: models.Employer, shifts: list[models.JobShift]) -> int:
     """Tell each student at most once, however many shifts were posted; returns how many match."""
+    if not shifts:
+        return 0
     followers = {
         row.student_id for row in db.query(models.EmployerFollow).filter_by(employer_id=employer.user_id)
     }
@@ -144,7 +146,7 @@ def notify_new_shifts(db: Session, employer: models.Employer, shifts: list[model
         )
 
     matched = 0
-    for student in active_students(db).options(selectinload(models.Student.schedules)):
+    for student in students_for_matching(db, shifts):
         scored = [(shift, match_student_shift(student, shift)['score']) for shift in shifts]
         matches = [(shift, score) for shift, score in scored if score >= MATCH_SCORE]
         if not matches:

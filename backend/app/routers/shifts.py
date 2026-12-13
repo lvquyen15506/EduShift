@@ -10,7 +10,7 @@ from .. import models
 from ..core.deps import get_db, require_role, user_or_401
 from ..matching import match_student_shift
 from ..schemas.shifts import ShiftBulkCreate, ShiftCreate, ShiftStatusUpdate, ShiftUpdate
-from ..services.account_data import active_students
+from ..services.account_data import students_for_matching
 from ..services.hiring import (
     has_shift_conflict,
     lock_shift_and_invitations,
@@ -277,7 +277,7 @@ def candidates(
         if shift_id:
             raise HTTPException(404, 'Không tìm thấy ca làm')
         return []
-    students = active_students(db).options(selectinload(models.Student.schedules)).all()
+    students = students_for_matching(db, [shift]).all()
     result = []
     for student in students:
         match = match_student_shift(student, shift)

@@ -11,6 +11,21 @@ def distance_km(lat1, lon1, lat2, lon2):
     return 12742 * asin(sqrt(min(1, arc)))
 
 
+# A student "declared" their time when they said anything within this long of a shift.
+DECLARED_WINDOW = timedelta(days=7)
+
+
+def schedule_window(shifts) -> tuple[datetime, datetime]:
+    """The span of schedule rows that matching can look at for these shifts.
+
+    Rows outside it change neither availability (overlap with the shift) nor
+    `schedule_declared` (within DECLARED_WINDOW of the start), so callers may load only this span.
+    """
+    starts = [utc_naive(shift.start_time) for shift in shifts]
+    ends = [utc_naive(shift.end_time) for shift in shifts]
+    return min(starts) - DECLARED_WINDOW, max(max(ends), max(starts) + DECLARED_WINDOW)
+
+
 def utc_naive(value: datetime) -> datetime:
     if value.tzinfo is not None:
         return value.astimezone(UTC).replace(tzinfo=None)
@@ -37,7 +52,7 @@ def schedule_declared(start: datetime, schedules) -> bool:
     WORK rows do not count: EduShift adds them itself when a shift is accepted.
     """
     start = utc_naive(start)
-    week = timedelta(days=7)
+    week = DECLARED_WINDOW
     return any(
         item.type in {'STUDY', 'BUSY', 'FREE'}
         and item.start_time < start + week

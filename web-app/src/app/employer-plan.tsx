@@ -1,9 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Card, Skeleton } from 'antd';
 import { formatVnDate } from '@/components/employer/vnTime';
-import { api } from '@/lib/api';
+import { useCachedApi } from '@/lib/cached-api';
 import { formatVnd } from '@/lib/money';
 
 type PlanInfo = {
@@ -15,13 +14,7 @@ type PlanInfo = {
   balance: number;
 };
 export default function EmployerPlan() {
-  const [info, setInfo] = useState<PlanInfo | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    api<PlanInfo>('/api/employer/plan')
-      .then(setInfo)
-      .catch((e) => setError(e.message));
-  }, []);
+  const { data: info, error } = useCachedApi<PlanInfo>('/api/employer/plan');
   return (
     <Card style={{ marginBottom: 24 }} title="Gói đăng ca">
       {error && <Alert type="error" title={error} />}

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Alert, Card, Empty, Skeleton, Tag } from 'antd';
 import {
@@ -14,7 +14,7 @@ import VerificationNotice, { useAwaitingVerification } from '@/components/employ
 import EmployerPlan from '../employer-plan';
 import PostShiftButton from '@/components/employer/PostShiftButton';
 import EmployerCharts from '@/components/charts/EmployerCharts';
-import { api } from '@/lib/api';
+import { useCachedApi } from '@/lib/cached-api';
 import { getStoredUser } from '@/lib/auth';
 import { formatVnDateTime } from '@/components/employer/vnTime';
 import { overnightEnd } from '@/lib/vn-time';
@@ -42,8 +42,7 @@ const statusLabel: Record<string, string> = {
   DRAFT: 'Bản nháp',
 };
 export default function Dashboard() {
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState('');
+  const { data, error } = useCachedApi<Data>('/api/dashboard');
   // AuthGuard has just stored the account it checked; no second /api/auth/me call needed.
   const companyName = useSyncExternalStore(
     () => () => {},
@@ -51,11 +50,6 @@ export default function Dashboard() {
     () => '',
   );
   const awaitingVerification = useAwaitingVerification();
-  useEffect(() => {
-    api<Data>('/api/dashboard')
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
   return (
     <AppShell>
       <div className="role-page employer-page">

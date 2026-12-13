@@ -1,6 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { useCachedApi } from '@/lib/cached-api';
 import Funnel from './Funnel';
 import WeeklyBars from './WeeklyBars';
 
@@ -11,12 +10,7 @@ type Weekly = {
 
 /** Seats filled week by week and how applications turn into finished shifts, for the signed-in business. */
 export default function EmployerCharts() {
-  const [data, setData] = useState<Weekly | null>(null);
-  useEffect(() => {
-    api<Weekly>('/api/employer/stats/weekly')
-      .then(setData)
-      .catch(() => setData(null));
-  }, []);
+  const { data } = useCachedApi<Weekly>('/api/employer/stats/weekly');
   if (!data) return null;
   return (
     <section className="chart-grid" aria-label="Biểu đồ tuyển dụng">
