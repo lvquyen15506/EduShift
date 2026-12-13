@@ -22,10 +22,11 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import models
 from ..core.security import pwd_context, revoke_user_sessions
+from ..matching import schedule_window
 from .admin import ensure_admin_remains
 from .avatars import avatar_url
 from .notifications import build_notification
@@ -45,6 +46,17 @@ def active_students(db: Session):
         .join(models.User, models.User.id == models.Student.user_id)
         .filter(models.User.deleted_at.is_(None))
     )
+
+
+def students_for_matching(db: Session, shifts):
+    """Active students with only the schedule rows that matching against these shifts can use.
+
+    Loading every row of every student made the dashboard and candidate list take seconds once
+    students had a full semester of classes. The partial `schedules` collection is for reading only.
+    """
+    start, end = schedule_window(shifts)
+    rows = models.Student.schedules.and_(models.Schedule.start_time < end, models.Schedule.end_time > start)
+    return active_students(db).options(selectinload(rows))
 
 
 def _iso(value: datetime | None) -> str | None:
