@@ -526,8 +526,19 @@
   .form-panel .form-actions {
     padding-right: 64px; /* leave the assistant button its corner */
   }
+  .form-panel .form-actions {
+    flex-wrap: nowrap;
+  }
   .form-panel .form-actions button {
-    flex: 1;
+    flex: 0 0 auto;
+    padding: 0 16px;
+  }
+  .form-panel .form-actions button.primary {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 

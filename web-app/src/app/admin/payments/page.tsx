@@ -169,7 +169,10 @@ export default function AdminPayments() {
         </div>
         {error && <Alert type="error" title={error} />}
         <Card className="admin-table-card">
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+          <div
+            className="admin-payment-filters"
+            style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}
+          >
             <Select
               allowClear
               placeholder="Trạng thái"

@@ -9,6 +9,7 @@ import {
   Form,
   Input,
   Modal,
+  Pagination,
   Select,
   Skeleton,
   Space,
@@ -47,7 +48,11 @@ type Approval = '' | 'pending' | 'verified';
 const awaitingApproval = (row: User) => row.role === 'EMPLOYER' && !row.is_verified && !row.deleted_at;
 
 const canVerify = (row: User) => row.is_verified || Boolean(row.tax_code) || row.is_simulated;
+/** Accounts shown per page in the phone card list; the desktop table pages by itself. */
+const CARD_PAGE = 10;
+
 export default function AdminUsers() {
+  const [cardPage, setCardPage] = useState(1);
   const [rows, setRows] = useState<User[]>(() => lastAnswer<User[]>('/api/admin/users') ?? []);
   const [loading, setLoading] = useState(() => !lastAnswer('/api/admin/users'));
   const [busy, setBusy] = useState<string | null>(null);
@@ -142,6 +147,9 @@ export default function AdminUsers() {
         : true,
   );
   const pendingCount = rows.filter(awaitingApproval).length;
+  const cardPages = Math.max(1, Math.ceil(visible.length / CARD_PAGE));
+  const shownPage = Math.min(cardPage, cardPages);
+  const cards = visible.slice((shownPage - 1) * CARD_PAGE, shownPage * CARD_PAGE);
 
   function confirmDelete(row: User) {
     Modal.confirm({
@@ -241,7 +249,10 @@ export default function AdminUsers() {
             placeholder="Username hoặc email"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onSearch={() => void refresh()}
+            onSearch={() => {
+              setCardPage(1);
+              void refresh();
+            }}
             allowClear
           />
           <Select
@@ -259,7 +270,10 @@ export default function AdminUsers() {
           <Select
             aria-label="Lọc theo trạng thái duyệt"
             value={approval}
-            onChange={setApproval}
+            onChange={(value) => {
+              setApproval(value);
+              setCardPage(1);
+            }}
             style={{ width: 190 }}
             options={[
               { value: '', label: 'Mọi trạng thái duyệt' },
@@ -267,7 +281,14 @@ export default function AdminUsers() {
               { value: 'verified', label: 'Đã duyệt' },
             ]}
           />
-          <Button onClick={() => void refresh()}>Lọc</Button>
+          <Button
+            onClick={() => {
+              setCardPage(1);
+              void refresh();
+            }}
+          >
+            Lọc
+          </Button>
         </Space>
         {error && <Alert type="error" title={error} />}
         {loading ? (
@@ -276,7 +297,7 @@ export default function AdminUsers() {
           <Card className="admin-table-card">
             <div className="admin-user-cards">
               {visible.length ? (
-                visible.map((row) => (
+                cards.map((row) => (
                   <div className="admin-user-card" key={row.id}>
                     <div>
                       <b>{row.name}</b>
@@ -294,6 +315,19 @@ export default function AdminUsers() {
                 ))
               ) : (
                 <Empty description="Không có tài khoản nào khớp bộ lọc" />
+              )}
+              {visible.length > CARD_PAGE && (
+                <Pagination
+                  simple
+                  align="center"
+                  current={shownPage}
+                  pageSize={CARD_PAGE}
+                  total={visible.length}
+                  onChange={(next) => {
+                    setCardPage(next);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
               )}
             </div>
             <Table
