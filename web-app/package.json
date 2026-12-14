@@ -13,20 +13,20 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
-    "antd": "^6.7.2",
-    "next": "16.5.0",
+    "antd": "^6.7.3",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.5.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-next": "16.5.1",
+    "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.2",
     "tailwindcss": "^4",
     "typescript": "^5"
