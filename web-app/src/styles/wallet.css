@@ -55,6 +55,10 @@
   font-weight: 800;
   font-size: 14px;
 }
+.wallet-topup,
+.wallet-history {
+  padding: 22px;
+}
 .wallet-topup h2,
 .wallet-history h2 {
   margin: 0 0 16px;
@@ -284,6 +288,10 @@
   .wallet-balance {
     padding: 22px;
   }
+  .wallet-topup,
+  .wallet-history {
+    padding: 18px 16px;
+  }
   .wallet-history li {
     grid-template-columns: 32px minmax(0, 1fr);
   }
@@ -503,9 +511,18 @@
   margin-bottom: 6px;
   font-size: 13.5px;
 }
+.rv-rank li {
+  min-width: 0;
+}
 .rv-rank-head span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-rank-head b {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 .rv-rank-track {
