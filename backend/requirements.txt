@@ -24,7 +24,7 @@ dnspython==2.9.2
     # via email-validator
 email-validator==2.4.0
     # via -r requirements.in
-fastapi==0.165.1
+fastapi==0.167.0
     # via -r requirements.in
 h11==0.16.0
     # via
@@ -45,13 +45,13 @@ markupsafe==3.0.4
     # via mako
 opentelemetry-api==1.45.3
     # via fastapi
-passlib==1.9.6
+passlib[bcrypt]==1.9.6
     # via -r requirements.in
 pillow==13.0.0
     # via -r requirements.in
-psycopg==3.3.9
+psycopg[binary]==3.3.10
     # via -r requirements.in
-psycopg-binary==3.3.9
+psycopg-binary==3.3.10
     # via psycopg
 pydantic==2.14.4
     # via
@@ -61,9 +61,9 @@ pydantic-core==2.50.5
     # via pydantic
 pyjwt==2.15.1
     # via -r requirements.in
-sentry-sdk==3.0.2
+sentry-sdk==3.1.0
     # via -r requirements.in
-sqlalchemy==2.1.9
+sqlalchemy==2.1.10
     # via
     #   -r requirements.in
     #   alembic
@@ -72,14 +72,11 @@ starlette==1.10.0
 typing-extensions==4.16.0
     # via
     #   alembic
-    #   anyio
     #   fastapi
     #   opentelemetry-api
-    #   psycopg
     #   pydantic
     #   pydantic-core
     #   sqlalchemy
-    #   starlette
     #   typing-inspection
 typing-inspection==0.4.5
     # via
@@ -87,5 +84,5 @@ typing-inspection==0.4.5
     #   pydantic
 urllib3==2.8.0
     # via sentry-sdk
-uvicorn==0.55.0
+uvicorn==0.56.0
     # via -r requirements.in
